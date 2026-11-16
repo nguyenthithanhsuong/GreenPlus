@@ -95,22 +95,27 @@ const styles: Record<string, React.CSSProperties> = {
   searchSection: {
     display: "flex",
     alignItems: "center",
-    gap: "16px",
+    gap: "clamp(6px, 2vw, 16px)",
+    width: "100%",
+    minWidth: 0,
   },
   searchBox: {
-    flex: 1,
+    flex: "1 1 0%",
+    minWidth: 0,
     minHeight: "48px",
     borderRadius: "16px",
     border: "1px solid #AAAAAA",
     background: "#F9FAFB",
     display: "flex",
     alignItems: "center",
-    gap: "6px",
-    padding: "0 10px",
+    gap: "4px",
+    padding: "0 8px",
     color: "#AAAAAA",
+    boxSizing: "border-box",
   },
   searchInput: {
     flex: 1,
+    minWidth: 0,
     border: "none",
     outline: "none",
     background: "transparent",
@@ -118,9 +123,10 @@ const styles: Record<string, React.CSSProperties> = {
     color: "#111827",
   },
   sortButton: {
-    minWidth: "124px",
+    flex: "0 0 auto",
+    minWidth: "112px",
     height: "48px",
-    padding: "0 12px",
+    padding: "0 8px",
     borderRadius: "16px",
     border: "1px solid #51B788",
     background: "#FFFFFF",
@@ -129,7 +135,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    gap: "8px",
+    gap: "6px",
     boxSizing: "border-box",
     whiteSpace: "nowrap",
   },
@@ -494,8 +500,8 @@ export default function CategoryProducts({
           <div style={styles.searchSection}>
             <div style={styles.searchBox}>
               <svg
-                width="22"
-                height="22"
+                width="20"
+                height="20"
                 viewBox="0 0 24 24"
                 fill="none"
                 aria-hidden="true"
@@ -517,7 +523,7 @@ export default function CategoryProducts({
               <input
                 value={searchValue}
                 onChange={(event) => setSearchValue(event.target.value)}
-                placeholder="Tìm kiếm Sản phẩm"
+                placeholder="Tìm kiếm"
                 style={styles.searchInput}
               />
             </div>
@@ -530,8 +536,8 @@ export default function CategoryProducts({
             >
               <span style={styles.sortButtonLabel}>{sortLabel}</span>
               <svg
-                width="24"
-                height="24"
+                width="20"
+                height="20"
                 viewBox="0 0 24 24"
                 fill="none"
                 aria-hidden="true"
