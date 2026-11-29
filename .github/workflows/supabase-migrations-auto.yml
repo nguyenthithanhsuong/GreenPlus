@@ -48,7 +48,7 @@ jobs:
           test -n "$SUPABASE_PROJECT_REF" && test -n "$SUPABASE_ACCESS_TOKEN" && test -n "$SUPABASE_DB_PASSWORD" || { echo 'Production Supabase secrets not configured'; exit 1; }
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - uses: supabase/setup-cli@v3
         with:
           version: v2.stable

@@ -27,7 +27,11 @@
 :root[data-gp-theme="dark"] select { background-color: #10241a; color: #f1f9f3; border-color: var(--gp-outline); }
 :root[data-gp-theme="dark"] .gp-muted,
 :root[data-gp-theme="dark"] .gp-page-heading p { color: var(--gp-muted-text); }
-@media (min-width: 1024px) { .gp-theme-switcher { bottom: auto; top: 96px; right: 20px; } }
+@media (min-width: 1024px) {
+  .gp-theme-switcher { bottom: auto; top: 96px; right: 20px; }
+  /* On desktop the fixed trigger is near the top: open below it, not above the viewport. */
+  .gp-theme-options { top: calc(100% + 8px); bottom: auto; }
+}
 @media (prefers-reduced-motion: reduce) { .gp-theme-options, .gp-theme-trigger { transition: none; } }
 :root[data-gp-theme="light"] { --background: #fff; --foreground: #171717; }
 :root[data-gp-theme="dark"] { --background: #0e1e17; --foreground: #edf8ef; }
