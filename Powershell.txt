@@ -1,0 +1,310 @@
+# ============================================================
+# GREENPLUS V2.0 - TỔNG HỢP CÁC LỆNH HỮU DỤNG
+# CI/CD - TESTING - DOCKER - SUPABASE - DEVELOPMENT - GIT
+# ============================================================
+# Lưu ý: Các lệnh bên dưới là những lựa chọn độc lập.
+# Chỉ copy và chạy lệnh cần dùng, không chạy tất cả cùng lúc.
+# ============================================================
+
+# THƯ MỤC GỐC DỰ ÁN
+cd F:\2026-2027\GreenPlus\GreenPlus
+
+
+# ============================================================
+# 1. KIỂM THỬ CI/CD TRƯỚC KHI PUSH GITHUB
+# ============================================================
+
+# Lệnh kiểm tra CI/CD nhanh:
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File .\scripts\testing\local-ci-parity.ps1 `
+  -Mode Quick
+
+
+# Lệnh kiểm thử CI/CD đầy đủ trước khi push (KHUYẾN NGHỊ):
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File .\scripts\testing\local-ci-parity.ps1 `
+  -Mode Full `
+  -IncludeActionlint `
+  -IncludeDockerReadOnly
+
+
+# Lệnh kiểm thử toàn bộ 3 ứng dụng web, bao gồm Playwright:
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File .\scripts\testing\local-ci-parity.ps1 `
+  -Mode Web
+
+
+# Lệnh chỉ kiểm thử Web Admin:
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File .\scripts\testing\local-ci-parity.ps1 `
+  -Mode Web `
+  -App admin
+
+
+# Lệnh chỉ kiểm thử Web Client:
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File .\scripts\testing\local-ci-parity.ps1 `
+  -Mode Web `
+  -App client
+
+
+# Lệnh chỉ kiểm thử Web Shipper:
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File .\scripts\testing\local-ci-parity.ps1 `
+  -Mode Web `
+  -App shipper
+
+
+# Lệnh kiểm thử Web nhanh, bỏ qua cài đặt lại dependencies và Chromium:
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File .\scripts\testing\local-ci-parity.ps1 `
+  -Mode Web `
+  -SkipNpmCi `
+  -SkipBrowserInstall
+
+
+# ============================================================
+# 2. KIỂM TRA CHẤT LƯỢNG MÃ NGUỒN
+# ============================================================
+
+# Lệnh kiểm tra tổng hợp source, TypeScript, ESLint, test và build:
+npm run check-all
+
+
+# Lệnh chạy toàn bộ unit tests:
+npm test
+
+
+# Lệnh kiểm tra TypeScript của 3 ứng dụng:
+npm run typecheck
+
+
+# Lệnh kiểm tra ESLint của 3 ứng dụng:
+npm run lint
+
+
+# Lệnh build production của 3 ứng dụng:
+npm run build
+
+
+# Lệnh tổng hợp báo cáo lỗi ESLint và TypeScript:
+npm run ci:quality-report
+
+
+# ============================================================
+# 3. KIỂM TRA SUPABASE VÀ MIGRATION
+# ============================================================
+
+# Lệnh kiểm tra migration SQL và checksum tại local:
+npm run supabase:migrations:check
+
+
+# Lệnh đối chiếu migration Local và Supabase Cloud (CHỈ ĐỌC):
+npm run supabase:migrations:status
+
+
+# Lệnh kiểm tra cấu hình Supabase Storage:
+npm run supabase:storage:check
+
+
+# Lệnh xem danh sách migration trên Supabase Cloud (CHỈ ĐỌC):
+npx supabase migration list --remote
+
+
+# Lệnh xem trước migration sẽ được áp dụng (KHÔNG GHI DATABASE):
+npx supabase db push --dry-run --remote
+
+
+# ============================================================
+# 4. KIỂM TRA DOCKER VÀ POSTGRESQL
+# ============================================================
+
+# Lệnh xem kế hoạch PostgreSQL 17 migrations (KHÔNG CẦN DOCKER):
+npm run docker:three-tier:full-plan
+
+
+# Lệnh xác minh 5 schema PostgreSQL 17 thực tế (CHỈ ĐỌC):
+npm run docker:three-tier:full-check
+
+
+# Lệnh kiểm tra Docker Three-tier:
+npm run docker:three-tier:check
+
+
+# Lệnh audit Docker Three-tier:
+npm run docker:three-tier:audit
+
+
+# Lệnh kiểm tra danh sách cửa hàng/tenant trong Docker:
+npm run docker:three-tier:stores
+
+
+# Lệnh xem trạng thái tất cả Docker containers:
+docker ps -a
+
+
+# Lệnh xem Docker containers đang chạy:
+docker ps
+
+
+# ============================================================
+# 5. KIỂM THỬ CI/CD NÂNG CAO
+# ============================================================
+
+# Lệnh kiểm tra CI Rules và GitHub Actions bằng Actionlint:
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File .\scripts\testing\local-ci-parity.ps1 `
+  -Mode Quick `
+  -IncludeActionlint
+
+
+# Lệnh chạy Full CI kèm kiểm thử AI Assist:
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File .\scripts\testing\local-ci-parity.ps1 `
+  -Mode Full `
+  -IncludeAI
+
+
+# Lệnh chạy Full CI kèm kiểm thử Supabase Local/pgTAP:
+# Chỉ dùng với database local dành riêng cho kiểm thử.
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File .\scripts\testing\local-ci-parity.ps1 `
+  -Mode Full `
+  -IncludeSupabaseLocal
+
+
+# Lệnh chạy Full CI kèm build Docker images:
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File .\scripts\testing\local-ci-parity.ps1 `
+  -Mode Full `
+  -IncludeDockerBuild
+
+
+# ============================================================
+# 6. CHẠY DỰ ÁN GREENPLUS
+# ============================================================
+
+# Lệnh khởi động toàn bộ hệ thống (có thể cập nhật Docker local):
+npm run dev:all
+
+
+# Lệnh khởi động nhanh các ứng dụng web:
+npm run dev:fast
+
+
+# ============================================================
+# 7. KIỂM TRA GIT TRƯỚC KHI PUSH
+# ============================================================
+
+# Lệnh xem các file đã thay đổi:
+git status --short
+
+
+# Lệnh kiểm tra whitespace và lỗi Git diff:
+git diff --check
+
+
+# Lệnh thống kê những thay đổi chưa commit:
+git diff --stat
+
+
+# Lệnh xem chi tiết nội dung thay đổi:
+git diff
+
+
+# Lệnh xem branch hiện tại:
+git branch --show-current
+
+
+# Lệnh xem 5 commit gần nhất:
+git log -5 --oneline
+
+
+# ============================================================
+# 8. ĐÓNG GÓI SOURCE CODE
+# ============================================================
+
+# Lệnh đóng gói source GreenPlus thành ZIP:
+npm run zip:source
+
+
+# ============================================================
+# 9. KIỂM THỬ RIÊNG CÁC VẤN ĐỀ CI/CD ĐÃ TỪNG GẶP
+# ============================================================
+
+# Lệnh kiểm tra migration safety và Supabase CLI:
+node --test `
+  tests/ci-migration-safety.test.mjs `
+  tests/supabase-status-cli-invocation.test.mjs
+
+
+# Lệnh kiểm tra lỗi theme desktop và local CI script:
+node --test `
+  tests/theme-switcher-desktop-viewport.test.mjs `
+  tests/local-ci-parity-contract.test.mjs
+
+
+# Lệnh kiểm tra cấu hình CI/CD:
+node scripts/ci/validate-ci.mjs
+
+
+# Lệnh kiểm tra migration gate (KHÔNG KẾT NỐI CLOUD):
+node scripts/ci/supabase-migration-gate.mjs --static
+
+
+# ============================================================
+# 10. GỢI Ý CHỌN LỆNH THEO TÌNH HUỐNG
+# ============================================================
+
+# Vừa sửa vài file:
+#   -Mode Quick
+
+# Vừa sửa giao diện một ứng dụng:
+#   -Mode Web -App admin
+#   -Mode Web -App client
+#   -Mode Web -App shipper
+
+# Vừa sửa giao diện cả 3 ứng dụng:
+#   -Mode Web
+
+# Trước khi push GitHub:
+#   -Mode Full -IncludeActionlint -IncludeDockerReadOnly
+
+# Vừa sửa SQL migration:
+#   npm run supabase:migrations:check
+
+# Kiểm tra Supabase Cloud có đồng bộ migration không:
+#   npm run supabase:migrations:status
+
+# Kiểm tra PostgreSQL 17:
+#   npm run docker:three-tier:full-check
+
+# Kiểm tra source nhưng không chạy Playwright:
+#   npm run check-all
+
+# Chạy toàn bộ GreenPlus:
+#   npm run dev:all
+
+
+# ============================================================
+# LƯU Ý AN TOÀN
+# ============================================================
+
+# 1. Local CI chỉ mô phỏng các gate được hỗ trợ, không thay thế
+#    hoàn toàn GitHub Actions chạy trên Ubuntu.
+
+# 2. Các bước SKIPPED/PARTIAL không được xem là PASS.
+
+# 3. Không dùng db push, full-migrate, reset database hoặc
+#    xóa Docker volumes như bước kiểm thử mặc định.
+
+# 4. Khi chạy CI trên máy cá nhân, luôn phân biệt database
+#    local, database kiểm thử và Supabase production.
+
+# 5. Trước khi push, ưu tiên chạy Full CI và kiểm tra báo cáo:
+#    artifacts/testing/local-ci-parity/report.md
+#    artifacts/testing/local-ci-parity/report.json
+
+# ============================================================
+# GREENPLUS V2.0 - END
+# ============================================================

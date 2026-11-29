@@ -14,15 +14,21 @@ export function asPortalRole(value: unknown): PortalRole | null {
 export const ROLE_PAGES: Record<PortalRole, readonly string[]> = {
   admin: [
     "/dashboard",
+    "/audit",
     "/users",
     "/roles",
     "/greencreators",
     "/settings",
     "/settings/stores",
+    "/system",
     "/settings/tenant-demo",
+    "/ai/chat",
+    "/ai/knowledge",
+    "/ai/docker-preview",
   ],
   manager: [
     "/dashboard",
+    "/audit",
     "/users",
     "/suppliers",
     "/products",
@@ -38,6 +44,13 @@ export const ROLE_PAGES: Record<PortalRole, readonly string[]> = {
     "/reports",
     "/settings",
     "/settings/store",
+    "/ai",
+    "/ai/chat",
+    "/ai/alerts",
+    "/ai/complaints",
+    "/ai/knowledge",
+    "/ai/promotions",
+    "/ai/support",
   ],
   employee: [
     "/dashboard",
@@ -50,9 +63,13 @@ export const ROLE_PAGES: Record<PortalRole, readonly string[]> = {
     "/orders",
     "/complaints",
     "/settings",
+    "/ai/chat",
+    "/ai/support",
   ],
 };
 const parentFor = (path: string) => {
+  if (path.startsWith("/ai/")) return "/ai/" + path.split("/").filter(Boolean)[1];
+  if (path === "/ai") return "/ai";
   if (path.startsWith("/settings/tenant-demo")) return "/settings/tenant-demo";
   if (path.startsWith("/settings/stores")) return "/settings/stores";
   if (path.startsWith("/settings/store")) return "/settings/store";
@@ -67,6 +84,14 @@ export function canAccessApi(role: PortalRole, path: string, method: string) {
   const domain = "/" + path.replace(/^\/api\//, "").split("/")[0];
   if (domain === "/permissions" || domain === "/health") return true;
   if (domain === "/shipper") return false;
+  if (domain === "/ai") {
+    if (path === "/api/ai/health") return role === "admin";
+    return role !== "admin" || path.startsWith("/api/ai/chat") ||
+      path.startsWith("/api/ai/knowledge") || path.startsWith("/api/ai/docker-preview") || path === "/api/ai/health";
+  }
+  if (domain === "/support") return role !== "admin";
+  if (domain === "/activity") return method === "GET";
+  if (domain === "/audit") return (role === "admin" || role === "manager") && method === "GET";
   if (domain === "/tenant-demo") return role === "admin";
   if (domain === "/roles" || domain === "/stores")
     return role === "admin" || (method === "GET" && role === "manager");

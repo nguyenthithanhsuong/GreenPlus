@@ -73,6 +73,7 @@ const styles: {
 };
 
 const navItems: NavItem[] = [
+  { label: "AI", href: "/ai/chat", icon: <span aria-hidden="true" style={{fontSize:22}}>✦</span> },
   {
     label: "Trang chủ",
     href: "/dashboard",
@@ -177,7 +178,7 @@ const NavigationBar = () => {
   const pathname = usePathname();
 
   return (
-    <nav style={styles.navBar}>
+    <nav className="gp-client-nav" aria-label="Điều hướng chính" style={styles.navBar}>
       <div style={styles.navList}>
         {navItems.map((item) => {
           const isActive = pathname === item.href;
