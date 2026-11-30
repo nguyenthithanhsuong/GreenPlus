@@ -10,6 +10,7 @@ import NavigationBar from "../../dashboard/components/NavigationBar";
 import PurchaseModeSelector from "./PurchaseModeSelector";
 import SubscriptionModal from "./SubscriptionModal";
 import GroupPurchaseModal from "./GroupPurchaseModal";
+import { getSafeInternalHref } from "../../shared/safe-internal-href";
 import { useAuthStore } from "@/lib/stores/authStore";
 import {
   SCREEN_BACKGROUND_GRADIENT,
@@ -970,6 +971,12 @@ export default function ProductDetail({
       router.push("/group-purchase/create");
     }, 500);
   };
+
+  const fallbackBackHref = product?.category.id
+    ? `/category-products/${encodeURIComponent(product.category.id)}?name=${encodeURIComponent(product.category.name ?? "Danh mục")}`
+    : "/dashboard";
+  const safeBackHref = getSafeInternalHref(backHref, fallbackBackHref);
+
   if (!productId) {
     return (
       <div style={styles.page}>
@@ -1049,12 +1056,7 @@ export default function ProductDetail({
       <div style={styles.container}>
         <header style={styles.topNav}>
           <Link
-            href={
-              backHref ??
-              (product?.category.id
-                ? `/category-products/${product.category.id}?name=${encodeURIComponent(product.category.name ?? "Danh mục")}`
-                : "/dashboard")
-            }
+            href={safeBackHref}
             style={styles.iconButton}
             aria-label="Quay lại"
           >

@@ -3,6 +3,7 @@
 import { storeFetch } from "@/lib/stores/store-fetch";
 import { STORE_CHANGE_EVENT } from "@/lib/stores/store-selection";
 import StoreSelector from "../../stores/StoreSelector";
+import { getSafeInternalHref } from "../../shared/safe-internal-href";
 import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
 import NavigationBar from "../../dashboard/components/NavigationBar";
@@ -286,7 +287,11 @@ export default function CategoryProducts({
   const [error, setError] = useState<string | null>(null);
   const [searchValue, setSearchValue] = useState(initialKeyword ?? "");
   const [sortValue, setSortValue] = useState<ProductSort>(() => {
-    if (initialSort === "price_asc" || initialSort === "price_desc") {
+    if (
+      initialSort === "price_asc" ||
+      initialSort === "price_desc" ||
+      initialSort === "oldest"
+    ) {
       return initialSort;
     }
 
@@ -470,12 +475,34 @@ export default function CategoryProducts({
     return products[0]?.categoryName ?? "Sản phẩm theo danh mục";
   }, [categoryId, categoryName, products]);
 
+  const safeParentHref = getSafeInternalHref(backHref, "/dashboard");
+  const productListHref = useMemo(() => {
+    const query = new URLSearchParams();
+    query.set("name", categoryName ?? resolvedCategoryName);
+    query.set("backTo", safeParentHref);
+
+    if (searchValue.trim()) {
+      query.set("keyword", searchValue.trim());
+    }
+
+    query.set("sort", sortValue);
+
+    return `/category-products/${encodeURIComponent(categoryId)}?${query.toString()}`;
+  }, [
+    categoryId,
+    categoryName,
+    resolvedCategoryName,
+    safeParentHref,
+    searchValue,
+    sortValue,
+  ]);
+
   return (
     <div style={styles.page}>
       <div style={styles.container}>
         <header style={styles.topNav}>
           <Link
-            href={backHref ?? "/dashboard"}
+            href={safeParentHref}
             style={styles.iconButton}
             aria-label="Quay lại Dashboard"
           >
@@ -578,7 +605,7 @@ export default function CategoryProducts({
                   }}
                 >
                   <Link
-                    href={`/product-detail/${product.productId}?backTo=${encodeURIComponent(backHref ?? "/dashboard")}`}
+                    href={`/product-detail/${encodeURIComponent(product.productId)}?backTo=${encodeURIComponent(productListHref)}`}
                     style={styles.productLink}
                   >
                     <article style={styles.productCard}>
