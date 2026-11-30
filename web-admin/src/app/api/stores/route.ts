@@ -6,7 +6,6 @@ import {
   portalActor,
   managerStoreIds,
 } from "../../../../backend/core/manager-scope";
-import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AppError, toErrorMessage } from "../../../../backend/core/errors";
 import { storesManagementFacade } from "../../../../backend/modules/stores/facades/stores-management.facade";
@@ -42,7 +41,7 @@ export async function GET(request: Request) {
     logger.error("List stores unexpected error", {
       error: toErrorMessage(error),
     });
-    return NextResponse.json({ error: toErrorMessage(error) }, { status: 500 });
+    return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }
 
@@ -125,6 +124,6 @@ export async function POST(request: Request) {
     logger.error("Create store unexpected error", {
       error: toErrorMessage(error),
     });
-    return NextResponse.json({ error: toErrorMessage(error) }, { status: 500 });
+    return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }

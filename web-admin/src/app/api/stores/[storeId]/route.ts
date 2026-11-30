@@ -3,7 +3,6 @@ import {
   LocationError,
 } from "../../../../../../packages/location/index.mjs";
 import { portalActor } from "../../../../../backend/core/manager-scope";
-import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AppError, toErrorMessage } from "../../../../../backend/core/errors";
 import { storesManagementFacade } from "../../../../../backend/modules/stores/facades/stores-management.facade";
@@ -106,7 +105,7 @@ export async function PUT(request: Request, context: Context) {
       storeId,
       error: toErrorMessage(error),
     });
-    return NextResponse.json({ error: toErrorMessage(error) }, { status: 500 });
+    return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }
 
@@ -163,7 +162,7 @@ export async function PATCH(request: Request, context: Context) {
       storeId,
       error: toErrorMessage(error),
     });
-    return NextResponse.json({ error: toErrorMessage(error) }, { status: 500 });
+    return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }
 
@@ -198,6 +197,6 @@ export async function DELETE(request: Request, context: Context) {
       storeId,
       error: toErrorMessage(error),
     });
-    return NextResponse.json({ error: toErrorMessage(error) }, { status: 500 });
+    return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }

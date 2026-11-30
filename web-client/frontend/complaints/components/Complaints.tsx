@@ -383,7 +383,6 @@ export default function Complaints() {
         setComplaints((data.items ?? []) as ComplaintResponse[]);
       } catch (err) {
         if ((err as Error).name === "AbortError") return;
-        console.error("loadComplaints error", err);
       } finally {
         setLoadingComplaints(false);
       }
@@ -456,7 +455,7 @@ export default function Complaints() {
           const d = await resp.json();
           setComplaints((d.items ?? []) as ComplaintResponse[]);
         }
-      } catch (e) {}
+      } catch {}
     } catch (requestError) {
       setError(
         requestError instanceof Error

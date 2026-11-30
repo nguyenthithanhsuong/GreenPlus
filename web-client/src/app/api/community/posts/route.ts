@@ -1,4 +1,3 @@
-import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AppError, toErrorMessage } from "../../../../../backend/core/errors";
 import { communityPostFacade } from "../../../../../backend/modules/community-posts/facades/community-post.facade";
@@ -120,7 +119,7 @@ export async function POST(request: Request) {
       error: toErrorMessage(error),
     });
 
-    return NextResponse.json({ error: toErrorMessage(error) }, { status: 500 });
+    return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }
 
@@ -198,7 +197,7 @@ export async function GET(request: Request) {
       error: toErrorMessage(error),
     });
 
-    return NextResponse.json({ error: toErrorMessage(error) }, { status: 500 });
+    return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }
 
@@ -283,7 +282,7 @@ export async function PUT(request: Request) {
       error: toErrorMessage(error),
     });
 
-    return NextResponse.json({ error: toErrorMessage(error) }, { status: 500 });
+    return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }
 
@@ -350,6 +349,6 @@ export async function DELETE(request: Request) {
       error: toErrorMessage(error),
     });
 
-    return NextResponse.json({ error: toErrorMessage(error) }, { status: 500 });
+    return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }
