@@ -37,33 +37,47 @@ function subscribePreference(onChange: () => void) {
 }
 const serverPreference = (): ThemePreference => "system";
 
-export default function ThemePreferences() {
+export default function ThemePreferences({ control = true }: { control?: boolean }) {
   const preference = useSyncExternalStore(subscribePreference, preferenceSnapshot, serverPreference);
-  const [expanded, setExpanded] = useState(false);
+  const [systemPrefersDark, setSystemPrefersDark] = useState(false);
 
   useEffect(() => {
     applyTheme(preference);
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onSchemeChange = () => { if (preference === "system") applyTheme(preference); };
+    setSystemPrefersDark(media.matches);
+    const onSchemeChange = () => {
+      setSystemPrefersDark(media.matches);
+      if (preference === "system") applyTheme(preference);
+    };
     media.addEventListener("change", onSchemeChange);
     return () => media.removeEventListener("change", onSchemeChange);
   }, [preference]);
+
+  const isDark = preference === "dark" || (preference === "system" && systemPrefersDark);
 
   function choose(next: ThemePreference) {
     try { localStorage.setItem(STORAGE_KEY, next); } catch { /* local storage disabled */ }
     window.dispatchEvent(new Event("greenplus-theme-change"));
     applyTheme(next);
-    setExpanded(false);
   }
 
-  return <div className="gp-theme-switcher" data-gp-theme-control>
-    <button className="gp-theme-trigger" type="button" aria-label="Tùy chọn giao diện" aria-haspopup="true"
-      aria-expanded={expanded} onClick={() => setExpanded(!expanded)} title="Giao diện sáng/tối">
-      <span aria-hidden="true">◐</span><span className="gp-theme-trigger-caption">Giao diện</span>
+  if (!control) return null;
+
+  return <section className="gp-theme-preferences" data-gp-theme-control aria-labelledby="gp-theme-title">
+    <div className="gp-theme-preferences-copy">
+      <h2 id="gp-theme-title" className="gp-theme-preferences-title">Giao diện</h2>
+      <p className="gp-theme-preferences-description">Chọn giao diện sáng hoặc tối trên thiết bị này.</p>
+    </div>
+    <button
+      className="gp-theme-toggle"
+      type="button"
+      role="switch"
+      aria-checked={isDark}
+      aria-label={isDark ? "Tắt giao diện tối" : "Bật giao diện tối"}
+      onClick={() => choose(isDark ? "light" : "dark")}
+    >
+      <span className="gp-theme-toggle-icon" aria-hidden="true">{isDark ? "☾" : "☼"}</span>
+      <span>{isDark ? "Đang bật tối" : "Đang bật sáng"}</span>
     </button>
-    {expanded ? <div role="group" aria-label="Chọn chế độ giao diện" className="gp-theme-options">
-      {([ ["light", "Sáng"], ["dark", "Tối"], ["system", "Theo thiết bị"] ] as const).map(([value, label]) =>
-        <button key={value} type="button" aria-pressed={preference === value} onClick={() => choose(value)}>{label}</button>)}
-    </div> : null}
-  </div>;
+  </section>;
 }

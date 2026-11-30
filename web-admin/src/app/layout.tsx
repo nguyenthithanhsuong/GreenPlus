@@ -31,7 +31,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <AppProviders>{children}</AppProviders>
-        <ThemePreferences />
+        <ThemePreferences control={false} />
       </body>
     </html>
   );

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import NavigationBar from "../../dashboard/components/NavigationBar";
+import ThemePreferences from "../../../../packages/support-ui/ThemePreferences";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { signOutCustomerSession } from "@/lib/sign-out-customer";
 import {
@@ -242,6 +243,8 @@ export default function ProfileMenuPage() {
             </div>
             <p style={styles.heroText}>{displayName}</p>
           </section>
+
+          <ThemePreferences />
 
           {logoutError ? <p role="alert" className="px-4 text-sm text-red-700">{logoutError}</p> : null}
           {menuItems.map((item) => (

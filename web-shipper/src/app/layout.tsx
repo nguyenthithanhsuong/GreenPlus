@@ -28,7 +28,7 @@ export default function RootLayout({
       <body>
         <PwaRegister />
         {children}
-        <ThemePreferences />
+        <ThemePreferences control={false} />
       </body>
     </html>
   );

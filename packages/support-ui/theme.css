@@ -4,11 +4,14 @@
    recolouring images, maps, video, QR codes or brand identity. */
 :root[data-gp-theme="light"] { color-scheme: light; --gp-canvas: #f4faf6; --gp-surface: #fff; --gp-on-surface: #16372b; --gp-outline: #d5e9dc; --gp-muted-text: #526b5b; }
 :root[data-gp-theme="dark"] { color-scheme: dark; --gp-canvas: #0e1e17; --gp-surface: #172e23; --gp-on-surface: #edf8ef; --gp-outline: #335543; --gp-muted-text: #c6d9cd; }
-.gp-theme-switcher { position: fixed; bottom: calc(82px + env(safe-area-inset-bottom, 0px)); right: max(14px, env(safe-area-inset-right, 0px)); z-index: 900; font-family: Arial, Helvetica, sans-serif; }
-.gp-theme-trigger { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--gp-outline); border-radius: 999px; background: var(--gp-surface); color: var(--gp-on-surface); min-height: 44px; padding: 9px 14px; font-size: 14px; font-weight: 700; box-shadow: 0 6px 22px #122c1e2a; }
-.gp-theme-options { position: absolute; bottom: calc(100% + 8px); right: 0; display: grid; width: 172px; border: 1px solid var(--gp-outline); border-radius: 14px; background: var(--gp-surface); box-shadow: 0 12px 36px #001b162f; padding: 5px; }
-.gp-theme-options button { display: block; border: 0; border-radius: 9px; padding: 12px; color: var(--gp-on-surface); background: transparent; text-align: left; font-size: 14px; cursor: pointer; }
-.gp-theme-options button:hover, .gp-theme-options button[aria-pressed="true"] { background: #13875e; color: #fff; }
+.gp-theme-preferences { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:15px; border:1px solid var(--gp-outline); border-radius:16px; background:var(--gp-surface); color:var(--gp-on-surface); }
+.gp-theme-preferences-copy { min-width:0; }
+.gp-theme-preferences-title { margin:0; color:var(--gp-on-surface); font-size:15px; font-weight:800; }
+.gp-theme-preferences-description { margin:5px 0 0; color:var(--gp-muted-text); font-size:12px; line-height:1.45; }
+.gp-theme-toggle { display:inline-flex; flex-shrink:0; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:9px 13px; border:1px solid #13875e; border-radius:999px; background:#13875e; color:#fff; font-size:13px; font-weight:750; cursor:pointer; transition:background-color .16s ease,box-shadow .16s ease; }
+.gp-theme-toggle:hover { background:#0e6e4b; }
+.gp-theme-toggle:focus-visible { outline:3px solid #76e5a4; outline-offset:3px; }
+.gp-theme-toggle-icon { font-size:18px; line-height:1; }
 :root[data-gp-theme="dark"] body { background: var(--gp-canvas); color: var(--gp-on-surface); }
 :root[data-gp-theme="dark"] .gp-phone-frame,
 :root[data-gp-theme="dark"] .gp-topbar,
@@ -27,12 +30,8 @@
 :root[data-gp-theme="dark"] select { background-color: #10241a; color: #f1f9f3; border-color: var(--gp-outline); }
 :root[data-gp-theme="dark"] .gp-muted,
 :root[data-gp-theme="dark"] .gp-page-heading p { color: var(--gp-muted-text); }
-@media (min-width: 1024px) {
-  .gp-theme-switcher { bottom: auto; top: 96px; right: 20px; }
-  /* On desktop the fixed trigger is near the top: open below it, not above the viewport. */
-  .gp-theme-options { top: calc(100% + 8px); bottom: auto; }
-}
-@media (prefers-reduced-motion: reduce) { .gp-theme-options, .gp-theme-trigger { transition: none; } }
+@media (max-width: 420px) { .gp-theme-preferences { align-items:stretch; flex-direction:column; gap:12px; } .gp-theme-toggle { width:100%; } }
+@media (prefers-reduced-motion: reduce) { .gp-theme-toggle { transition:none; } }
 :root[data-gp-theme="light"] { --background: #fff; --foreground: #171717; }
 :root[data-gp-theme="dark"] { --background: #0e1e17; --foreground: #edf8ef; }
 

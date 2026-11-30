@@ -22,6 +22,7 @@ import {
   UserRound,
 } from "lucide-react";
 import ShipperShell from "../shared/ShipperShell";
+import ThemePreferences from "../../../../packages/support-ui/ThemePreferences";
 import Modal from "../shared/Modal";
 import InfoRow from "../shared/InfoRow";
 import type { Delivery } from "../../lib/delivery-types";
@@ -389,6 +390,10 @@ export default function ProfileScreen() {
             Shipper — chỉ xem đơn được phân công
           </InfoRow>
         </dl>
+      </section>
+
+      <section className="mt-4" aria-label="Cài đặt giao diện">
+        <ThemePreferences />
       </section>
 
       <section className="gp-card mt-4 p-4" aria-label="Bảo mật tài khoản">
