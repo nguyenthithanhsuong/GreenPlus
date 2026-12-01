@@ -1,3 +1,5 @@
+import { cookieToken, revokeSession } from "../../../../../../packages/supabase-shared/src/account-security.mjs";
+import { supabaseServer } from "../../../../../backend/core/supabase";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -7,6 +9,8 @@ export async function POST(request: Request) {
   if (origin && origin !== new URL(request.url).origin) {
     return NextResponse.json({ error: "Nguồn yêu cầu không hợp lệ" }, { status: 403 });
   }
+  const token = cookieToken(request,"gp_admin_auth");
+  if(token) { try { await revokeSession(supabaseServer,token); } catch { return NextResponse.json({error:"Session revocation unavailable"},{status:503}); } }
   const response = NextResponse.json(
     { signedOut: true },
     { headers: { "Cache-Control": "private, no-store" } },

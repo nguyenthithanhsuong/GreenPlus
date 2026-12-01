@@ -7,7 +7,7 @@ const headers = { "Cache-Control": "private, no-store" };
 /** Status API for login-screen navigation. Never trust persisted localStorage as a session. */
 export async function GET(request: Request) {
   let id: string;
-  try { id = requireCustomerIdentity(request).userId; }
+  try { id = (await requireCustomerIdentity(request)).userId; }
   catch (error) { return Response.json({ authenticated: false }, { status: error instanceof AppError && error.statusCode === 500 ? 503 : 401, headers }); }
   try {
     const { data, error } = await supabaseServer.from("users").select("user_id,status,roles(role_name)").eq("user_id",id).maybeSingle();

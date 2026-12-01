@@ -8,7 +8,7 @@ import {
 } from "../../../../../backend/core/request-auth";
 
 export async function PUT(request: Request) {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
 
   try {
@@ -33,12 +33,7 @@ export async function PUT(request: Request) {
       );
     }
 
-    if (
-      status !== "active" &&
-      status !== "inactive" &&
-      status !== "banned" &&
-      status !== "suspended"
-    ) {
+    if (status !== "inactive") {
       logger.error("Update account status failed - invalid status", {
         userId,
         status,

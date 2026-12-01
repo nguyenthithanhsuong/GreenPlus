@@ -1,0 +1,17 @@
+BEGIN;
+SELECT plan(13);
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.gp_customer_addresses'::regclass),'address RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.gp_shipper_availability'::regclass),'availability RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.gp_delivery_positions'::regclass),'location RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.gp_guest_quota'::regclass),'guest quota RLS');
+SELECT ok(NOT has_table_privilege('anon','public.gp_customer_addresses','SELECT'),'anon cannot read addresses');
+SELECT ok(NOT has_table_privilege('authenticated','public.gp_delivery_positions','SELECT'),'authenticated cannot bypass API to read positions');
+SELECT ok(NOT has_function_privilege('anon','public.gp_write_address(uuid,uuid,text,text,text,double precision,double precision,boolean)','EXECUTE'),'anon cannot mutate address');
+SELECT ok(NOT has_function_privilege('authenticated','public.gp_publish_delivery_position(uuid,uuid,double precision,double precision)','EXECUTE'),'authenticated cannot forge position actor');
+SELECT ok(NOT has_function_privilege('authenticated','public.gp_read_delivery_position(uuid,uuid)','EXECUTE'),'authenticated cannot forge reader actor');
+SELECT ok(has_function_privilege('service_role','public.gp_read_delivery_position(uuid,uuid)','EXECUTE'),'server may call reader');
+SELECT is(public.gp_read_delivery_position('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-000000000000'),NULL::jsonb,'unknown order has no position');
+SELECT is(public.gp_consume_guest_quota('00000000-0000-0000-0000-000000000000'),false,'unknown store denied');
+SELECT throws_ok($$SELECT public.gp_set_shipper_availability('00000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-000000000000',true)$$,'42501','Not authorized','unknown shipper denied');
+SELECT * FROM finish();
+ROLLBACK;

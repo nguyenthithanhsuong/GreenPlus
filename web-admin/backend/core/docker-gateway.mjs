@@ -34,7 +34,7 @@ export function dockerGatewayConfiguration(env = process.env) {
   }
   const local = ["127.0.0.1", "localhost"].includes(url.hostname.toLowerCase());
   if (local) {
-    if (url.protocol !== "http:" || url.port !== "4100")
+    if (url.protocol !== "http:" || (url.port !== "4100" && !(url.port === "4101" && env.GREENPLUS_NEON_DEMO === "true")))
       return unavailable("Local Docker must use http://127.0.0.1:4100");
     if (env.VERCEL === "1") return unavailable("Vercel cannot reach a localhost Docker gateway");
     return { configured: true, mode: "local", url: url.origin, key, accessId: "", accessSecret: "" };

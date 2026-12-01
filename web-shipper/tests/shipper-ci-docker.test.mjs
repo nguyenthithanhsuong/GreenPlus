@@ -8,7 +8,7 @@ test('Shipper matrix is independent, its tests run, all gates block Docker publi
  const matrix = workflow.match(/(?:^|\n)  frontend-ci:[\s\S]*?(?=\n  backend-ci:)/)?.[0];
  assert.ok(matrix, 'frontend matrix job must exist');
  assert.match(matrix, /app:\s*shipper\b/);
- assert.match(matrix, /node:\s*['"]22['"]/);
+ assert.match(matrix, /node:\s*['"]24['"]/);
  assert.match(matrix, /label:\s*['"]Shipper CI['"]/);
  assert.match(matrix, /fail-fast:\s*false/);
  assert.match(workflow,/npm run lint -w web-\$\{\{ matrix\.app \}\}/);

@@ -13,7 +13,7 @@ import { logger } from "@/lib/logger";
 
 export const GET = withSentry(async (request: Request) => {
   const { searchParams } = new URL(request.url);
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const userId = assertCustomerId(
     searchParams.get("userId") ?? undefined,
     identity.userId,
@@ -40,7 +40,7 @@ export const GET = withSentry(async (request: Request) => {
 });
 
 export const PUT = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const body = (await request.json()) as {
     userId?: string;
     name?: string;

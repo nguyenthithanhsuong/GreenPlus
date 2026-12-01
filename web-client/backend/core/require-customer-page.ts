@@ -12,7 +12,7 @@ export async function requireCustomerPage(): Promise<void> {
     const request = new Request("http://greenplus.invalid/", {
       headers: { Cookie: `gp_customer_auth=${encodeURIComponent(token)}` },
     });
-    customerId = requireCustomerIdentity(request).userId;
+    customerId = (await requireCustomerIdentity(request)).userId;
   } catch (error) {
     if (error instanceof AppError && error.statusCode === 401) redirect("/login");
     throw error;

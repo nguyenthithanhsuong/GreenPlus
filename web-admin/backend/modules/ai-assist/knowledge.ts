@@ -13,7 +13,7 @@ function isUnreviewedAnswer(value: string): boolean {
 
 export async function listKnowledge(storeId: string, onlyEnabled = true, role?: string, includeArchived = false) {
   let query = aiDb().from("ai_knowledge")
-    .select("id,store_id,question,answer,audience,enabled,review_status,reviewed_at,updated_at,deleted_at")
+    .select("id,store_id,question,answer,audience,enabled,review_status,reviewed_at,updated_at,deleted_at,guest_visible")
     .eq("store_id", storeId)
     .order("updated_at", { ascending: false }).limit(1000);
   // Reviewers must also see archived rows: the unique (store_id,question) constraint

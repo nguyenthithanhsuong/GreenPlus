@@ -19,6 +19,7 @@ export default function ShipperLogin() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState("");
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,7 +33,7 @@ export default function ShipperLogin() {
       const response = await fetch("/api/auth/sign-in", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, otp }),
       });
       const data = await response.json();
       if (!response.ok)
@@ -159,7 +160,8 @@ export default function ShipperLogin() {
                 )}
                 <span>{busy ? "Đang xác thực..." : "Đăng nhập"}</span>
               </button>
-            </form>
+            <div><label htmlFor="gp-otp">Mã xác thực 2FA (nếu đã bật)</label><input id="gp-otp" className="w-full rounded border p-2" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={e=>setOtp(e.target.value)} /></div></form>
+              <p><a href="/account-security">Đăng nhập Google / Quên mật khẩu / Bảo mật tài khoản</a></p>
           </section>
           <p className={styles.footnote}>
             <ShieldCheck size={17} aria-hidden="true" />

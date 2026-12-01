@@ -1,5 +1,7 @@
 export type LoyaltyAwardInput = {
   orderId: string;
+  userId: string;
+  storeId: string;
 };
 
 export type LoyaltyAwardResult = {

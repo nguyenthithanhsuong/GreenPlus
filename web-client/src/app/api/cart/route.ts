@@ -18,7 +18,7 @@ type CartMutationBody = {
 };
 
 export const GET = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const { searchParams } = new URL(request.url);
   const store = await resolveStoreContext(
     searchParams.get("storeId"),
@@ -51,7 +51,7 @@ export const GET = withSentry(async (request: Request) => {
 });
 
 export const POST = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const body = (await request.json()) as CartMutationBody;
   const store = await resolveStoreContext(body.storeId, identity);
 
@@ -102,7 +102,7 @@ export const POST = withSentry(async (request: Request) => {
 });
 
 export const PUT = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const body = (await request.json()) as CartMutationBody;
   const store = await resolveStoreContext(body.storeId, identity);
 
@@ -153,7 +153,7 @@ export const PUT = withSentry(async (request: Request) => {
 });
 
 export const DELETE = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const body = (await request.json()) as CartMutationBody;
   const store = await resolveStoreContext(body.storeId, identity);
 

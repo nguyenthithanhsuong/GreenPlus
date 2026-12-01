@@ -25,7 +25,7 @@ type CancelBody = {
 };
 
 export async function PUT(request: Request, context: Context) {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
   let orderId = "";
 

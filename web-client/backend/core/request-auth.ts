@@ -1,3 +1,5 @@
+import { sessionIsActive } from "../../../packages/supabase-shared/src/account-security.mjs";
+import { supabaseServer } from "./supabase";
 import { createHmac, timingSafeEqual } from "crypto";
 import { AppError } from "./errors";
 
@@ -36,13 +38,13 @@ function readAccessToken(request: Request): string {
   return readCookie(request, "gp_customer_auth");
 }
 
-export function requireCustomerIdentity(
+export async function requireCustomerIdentity(
   request: Request,
-): CustomerTokenPayload {
+): Promise<CustomerTokenPayload> {
   const token = readAccessToken(request);
   const [prefix, payloadEncoded, signature] = token.split(".");
 
-  if (prefix !== "gpc1" || !payloadEncoded || !signature) {
+  if (token.split(".").length !== 3 || prefix !== "gpc1" || !payloadEncoded || !signature) {
     throw new AppError("Unauthorized", 401);
   }
 
@@ -74,7 +76,11 @@ export function requireCustomerIdentity(
       throw new Error("Invalid token payload");
     }
 
-    return parsed as CustomerTokenPayload;
+    const identity=parsed as CustomerTokenPayload;
+    if (!(await sessionIsActive(supabaseServer,token,identity.userId,"client"))) throw new Error("Revoked session");
+    const {data,error}=await supabaseServer.from("users").select("status,roles!inner(is_customer)").eq("user_id",identity.userId).eq("roles.is_customer",true).maybeSingle();
+    if(error || !data || data.status!=="active") throw new Error("Account unavailable");
+    return identity;
   } catch {
     throw new AppError("Unauthorized", 401);
   }

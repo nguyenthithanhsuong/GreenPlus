@@ -33,10 +33,10 @@ export const canonicalTableNames = Object.freeze([...new Set(observed.flatMap(m 
 // tenant-scoped support tables. The checksum-pinned migration manifest remains
 // the authority; this explicit inventory guard catches an unreviewed change
 // BEFORE any Docker schema writes.
-const requiredSupportTables = Object.freeze(['support_inquiries', 'support_inquiry_messages']);
+const requiredSupportTables = Object.freeze(['support_inquiries', 'support_inquiry_messages', 'gp_customer_addresses', 'gp_shipper_availability', 'gp_delivery_positions', 'gp_guest_quota']);
 function assertCanonicalTableInventory() {
-  if (canonicalTableNames.length !== 46 || requiredSupportTables.some(t => !canonicalTableNames.includes(t))) {
-    throw Error('Expected canonical table inventory changed (46 tables incl. 0022 support); update verifier deliberately.');
+  if (canonicalTableNames.length !== 54 || requiredSupportTables.some(t => !canonicalTableNames.includes(t))) {
+    throw Error('Expected canonical table inventory changed (54 tables incl. account and business security); update verifier deliberately.');
   }
 }
 const mode = process.argv.includes('--check') ? 'check' : process.argv.includes('--plan') ? 'plan' : 'apply';
@@ -49,8 +49,8 @@ function assertManifest() {
       throw Error(`Supabase migration history drift at ${m.name}: expected ${expected.name}/${expected.sha256}. Auto-apply blocked.`);
     }
   }
-  if (observed.length !== 23 || fileNames[0] !== '0001_baseline_greenplus.sql' || !fileNames.at(-1).startsWith('0023_')) {
-    throw Error('This release mirrors only 0001–0023; review new migrations and test DB behavior before deploying.');
+  if (observed.length !== 25 || fileNames[0] !== '0001_baseline_greenplus.sql' || !fileNames.at(-1).startsWith('0025_')) {
+    throw Error('This release mirrors only 0001–0025; review new migrations and test DB behavior before deploying.');
   }
   assertCanonicalTableInventory();
 }
@@ -147,6 +147,8 @@ export function buildCanonicalVerificationSql(schema) {
       AND EXISTS (SELECT 1 FROM pg_class WHERE oid=to_regclass(${escaped(`${schema}.users`)}) AND relrowsecurity)
       AND EXISTS (SELECT 1 FROM pg_class WHERE oid=to_regclass(${escaped(`${schema}.support_inquiries`)}) AND relrowsecurity)
       AND EXISTS (SELECT 1 FROM pg_class WHERE oid=to_regclass(${escaped(`${schema}.support_inquiry_messages`)}) AND relrowsecurity)
+      ${requiredSupportTables.slice(2).map(name=>`AND EXISTS (SELECT 1 FROM pg_class WHERE oid=to_regclass(${escaped(schema+'.'+name)}) AND relrowsecurity)`).join('\n      ')}
+      AND to_regprocedure(${escaped(`${schema}.gp_read_delivery_position(uuid,uuid)`)}) IS NOT NULL
       THEN 'PASS' ELSE 'FAIL' END;`;
 }
 // psql -q only silences command tags: plain SELECT output still contains a
@@ -164,13 +166,14 @@ export function buildCanonicalVerificationCopySql(schema) {
 export function buildCanonicalFailureDiagnosticsCopySql(schema) {
   if (!['public', 'pro_a', 'pro_b'].includes(schema)) throw Error('Invalid target schema');
   const expectedList = canonicalTableNames.map(name => escaped(name)).join(',');
-  const rlsTables = ['users', 'support_inquiries', 'support_inquiry_messages'];
+  const rlsTables = ['users', ...requiredSupportTables];
   const rlsFailures = rlsTables.map(name =>
     `SELECT ${escaped('RLS disabled or table missing: ' + name)} AS reason WHERE NOT EXISTS (SELECT 1 FROM pg_class WHERE oid=to_regclass(${escaped(schema + '.' + name)}) AND relrowsecurity)`
   );
   const functions = [
     'checkout_cart(uuid,uuid,text,text,numeric,text,text)',
     'gp_consume_submission_quota(uuid,uuid,text,integer)',
+    'gp_read_delivery_position(uuid,uuid)',
   ];
   const rpcFailures = functions.map(name =>
     `SELECT ${escaped('RPC missing: ' + name)} AS reason WHERE to_regprocedure(${escaped(schema + '.' + name)}) IS NULL`
@@ -248,7 +251,7 @@ async function main() {
     verifyHistory(readHistory(t), t, true);
     verifyCanonicalObjects(t);
   }
-  console.log('Canonical 0001–0023 SQL migrations applied/verified in all five new PG17 scopes. Legacy PG16 volumes unchanged.');
+  console.log('Canonical 0001–0025 SQL migrations applied/verified in all five new PG17 scopes. Legacy PG16 volumes unchanged.');
   console.log('NOT FULL SERVICE PARITY: Supabase Auth, Realtime, Storage and application API routing remain separate. Do not cut over production.');
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

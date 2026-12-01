@@ -76,6 +76,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +104,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(
             isLogin
-              ? { email, password }
+              ? { email, password, otp }
               : { name, email, password, confirmPassword },
           ),
         },
@@ -360,7 +361,8 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                 >
                   {loading ? "Vui lòng chờ..." : copy.submitLabel}
                 </button>
-              </form>
+              {isLogin && <div><label htmlFor="gp-otp">Mã xác thực 2FA (nếu đã bật)</label><input id="gp-otp" className="w-full rounded border p-2" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={e=>setOtp(e.target.value)} /></div>}</form>
+              <p><a href="/account-security">Đăng nhập Google / Quên mật khẩu / Bảo mật tài khoản</a></p>
 
               {/* <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-slate-600">

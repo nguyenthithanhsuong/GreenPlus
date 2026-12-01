@@ -1,4 +1,4 @@
-import { callAiService } from "./ai-client.mjs";
+import { runChat } from "./chat-runtime.mjs";
 import { readAuthorizedOrderStatus } from "./order-insights.mjs";
 import { safeText, validUuid, hourlyLimit } from "./policy.mjs";
 import { chatPreferences } from "./chat-levels.mjs";
@@ -47,9 +47,9 @@ export async function askStoreChat(db, actor, message, prior, level = "low", loc
     .eq("store_id",actor.storeId).eq("enabled",true).eq("review_status","approved").is("deleted_at",null)
     .in("audience",audiencesForRole(actor.role)).limit(75));
   // Never send protected order data to an external LLM. Only authorized status is returned locally.
-  const response = orderInsight ?? await callAiService("chat",{store_id:actor.storeId,role:actor.role,question,
-    knowledge:knowledge.map((entry)=>({id:entry.id,question:entry.question,answer:entry.answer})),history,...preferences},
-    {timeoutMs:14000});
+  const payload={store_id:actor.storeId,role:actor.role,question,
+    knowledge:knowledge.map((entry)=>({id:entry.id,question:entry.question,answer:entry.answer})),history,...preferences};
+  const response=orderInsight ?? await runChat(payload);
   const answer = safeText(response.answer,6000);
   if (!answer || !Array.isArray(response.sources)) throw new ChatError("AI trả dữ liệu không hợp lệ",503);
   const sources=response.sources.filter((id)=>typeof id==="string" && knowledge.some((entry)=>entry.id===id));

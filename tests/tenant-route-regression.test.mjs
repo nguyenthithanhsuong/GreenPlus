@@ -5,7 +5,7 @@ const read=(path)=>readFileSync(new URL(`../${path}`,import.meta.url),'utf8');
 
 test('public auth/health must not require an existing admin cookie',()=>{
   const wrapper=read('web-admin/src/lib/with-sentry.ts');
-  assert.match(wrapper,/if \(options\.publicRoute\) return await handler/);
+  assert.match(wrapper,/if \(options\.publicRoute\) return sanitizeResponse\(await handler/);
   for(const file of ['auth/sign-in/route.ts','auth/route.ts','health/route.ts']){
     assert.match(read(`web-admin/src/app/api/${file}`),/publicRoute:\s*true/);
   }

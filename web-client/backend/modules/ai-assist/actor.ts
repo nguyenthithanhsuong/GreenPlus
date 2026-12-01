@@ -4,7 +4,7 @@ import { supabaseServer } from "../../core/supabase";
 import { canAi } from "../../../../packages/ai-core/policy.mjs";
 
 export async function requireCustomerAi(request:Request,ability:string,requestedStore?:string|null) {
-  const identity=requireCustomerIdentity(request);
+  const identity=await requireCustomerIdentity(request);
   const {data,error}=await supabaseServer.from("users").select("user_id,status,roles(is_customer)")
     .eq("user_id",identity.userId).maybeSingle();
   const role=Array.isArray(data?.roles)?data.roles[0]:data?.roles;

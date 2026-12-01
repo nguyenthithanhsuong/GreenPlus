@@ -8,6 +8,8 @@ import {
 
 const PUBLIC = [
   "/login",
+  "/account-security", // Public entry; actions enforce their own authentication.
+  "/api/account-security",
   "/api/auth",
   "/api/shipper/auth",
   "/api/health",

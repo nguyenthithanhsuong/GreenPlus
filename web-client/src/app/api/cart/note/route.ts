@@ -20,7 +20,7 @@ type NoteBody = {
 };
 
 export const PUT = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const body = (await request.json()) as NoteBody;
   const store = await resolveStoreContext(body.storeId, identity);
 

@@ -42,6 +42,7 @@ export async function POST(request: Request) {
     const { user, token } = await signInShipper(
       body.email.trim(),
       body.password,
+      typeof body.otp === "string" ? body.otp : undefined,
     );
     const response = NextResponse.json(
       { user },

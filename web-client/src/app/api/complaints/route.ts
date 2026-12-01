@@ -19,7 +19,7 @@ type ComplaintBody = {
 };
 
 export const POST = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const body = (await request.json()) as ComplaintBody;
 
   const userId = assertCustomerId(body.userId ?? body.user_id, identity.userId);
@@ -76,7 +76,7 @@ export const POST = withSentry(async (request: Request) => {
 });
 
 export const GET = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const url = new URL(request.url);
 
   const userId = assertCustomerId(

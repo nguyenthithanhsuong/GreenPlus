@@ -1,0 +1,9 @@
+export function requestLocale(request:Request):'vi'|'en';
+export function failure(code:string,status:number):Error;
+export function businessResponse(request:Request,error:unknown):Response;
+export function rpcResult<T>(result:{data:T,error:unknown}):T;
+export function uuid(value:unknown):string;
+export function coordinate(value:unknown,min:number,max:number):number;
+export function addressInput(body:Record<string,unknown>):{p_id:string|null,p_label:string,p_address:string,p_lat:number,p_lon:number,p_default:boolean};
+export function businessBody(request:Request):Promise<Record<string,unknown>>;
+export function ok(data:unknown):Response;

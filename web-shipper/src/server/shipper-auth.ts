@@ -1,3 +1,5 @@
+import { enforceTotp } from "../../../packages/supabase-shared/src/account-actions.mjs";
+import { consumeLoginAttempt, registerSession, sessionIsActive } from "../../../packages/supabase-shared/src/account-security.mjs";
 import * as Sentry from "@sentry/nextjs";
 import { logger } from "../lib/logger";
 // Server-only: imported exclusively by Next.js route handlers.
@@ -49,6 +51,7 @@ function dbError(): never {
 export async function signInShipper(
   email: string,
   password: string,
+  otp?: string,
 ): Promise<{ user: ShipperUser; token: string }> {
   let secret: string;
   try {
@@ -61,10 +64,11 @@ export async function signInShipper(
     );
   }
   const db = shipperDb();
+  try { await consumeLoginAttempt(db,email); } catch(error) { throw new ShipperError("Login unavailable or rate limited",Number((error as {status?:number}).status)||503,"LOGIN_LIMIT"); }
   const { data, error } = await db
     .from("users")
     .select(`${basicFields},password,roles!inner(is_shipper)`)
-    .ilike("email", email.toLowerCase())
+    .eq("email", email.trim().toLowerCase())
     .eq("roles.is_shipper", true)
     .limit(1)
     .maybeSingle();
@@ -100,6 +104,8 @@ export async function signInShipper(
     image_url: user.image_url ?? null,
   };
   const token = createSharedShipperToken(publicUser, secret);
+  try { await enforceTotp(db,user.user_id,"shipper",otp); } catch(error) { throw new ShipperError(error instanceof Error?error.message:"MFA unavailable",Number((error as {status?:number}).status)||503,"MFA_REQUIRED"); }
+  await registerSession(db,token,user.user_id,"shipper",28800);
   return { user: publicUser, token };
 }
 
@@ -122,6 +128,7 @@ export async function requireShipper(): Promise<ShipperUser> {
       401,
       "SESSION_INVALID",
     );
+  if (!token || !(await sessionIsActive(shipperDb(),token,userId,"shipper"))) throw new ShipperError("Session revoked",401,"SESSION_INVALID");
   // Never trust only cookie claims: check current shipper role and active status every request.
   const { data, error } = await shipperDb()
     .from("users")

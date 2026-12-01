@@ -99,7 +99,7 @@ test('read-only CI gate and Client workspace tests are wired into root and Actio
   assert.doesNotMatch(pkg.scripts['check-all'], /lint-fix|prettier --write/);
   assert.match(ci, /Client checkout and multi-tenant tests/);
   assert.match(ci, /matrix\.app == 'client'/);
-  assert.match(ci, /app: client, node: '22'/);
+  assert.match(ci, /app: client, node: '24'/);
 });
 
 test('fault injection matches real paths on Windows and POSIX', () => {

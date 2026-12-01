@@ -1,0 +1,8 @@
+import { requireShipper } from "../../../../server/shipper-auth";
+import { shipperDb } from "../../../../server/shipper-db";
+import { businessBody,businessResponse,rpcResult,uuid,ok,failure } from "../../../../../../packages/supabase-shared/src/business-api.mjs";
+export const runtime="nodejs";
+export const dynamic="force-dynamic";
+
+export async function GET(request:Request){try{const user=await requireShipper();const db=shipperDb();const membership=rpcResult(await db.from('store_members').select('store_id').eq('user_id',user.user_id).eq('status','active'));const ids=(membership??[]).map(m=>m.store_id);if(!ids.length)return ok({items:[]});const items=rpcResult(await db.from('gp_shipper_availability').select('store_id,available,updated_at').eq('user_id',user.user_id).in('store_id',ids));return ok({items});}catch(e){return businessResponse(request,e);}}
+export async function POST(request:Request){try{const user=await requireShipper();const body=await businessBody(request);if(typeof body.available!=='boolean')throw failure('INVALID',400);return ok(rpcResult(await shipperDb().rpc('gp_set_shipper_availability',{p_user:user.user_id,p_store:uuid(body.storeId),p_available:body.available})));}catch(e){return businessResponse(request,e);}}

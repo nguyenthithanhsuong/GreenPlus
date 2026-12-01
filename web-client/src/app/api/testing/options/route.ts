@@ -4,6 +4,7 @@ import {AppError} from "../../../../../backend/core/errors";
 import { testingOptionsFacade } from "../../../../../backend/modules/testing/facades/testing-options.facade";
 
 export const GET = withSentry(async () => {
+  if (process.env.NODE_ENV === "production" || process.env.GREENPLUS_ENABLE_TEST_OPTIONS !== "true") return NextResponse.json({error:"Not found"},{status:404});
   try {
     const options = await testingOptionsFacade.getAllOptions();
     return NextResponse.json(options, { status: 200 });

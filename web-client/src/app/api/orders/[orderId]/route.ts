@@ -31,7 +31,7 @@ type UpdateOrderBody = {
 };
 
 export const GET = withSentry(async (request: Request, context: Context) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
   let orderId = "";
 
@@ -99,7 +99,7 @@ export const GET = withSentry(async (request: Request, context: Context) => {
 });
 
 export const PUT = withSentry(async (request: Request, context: Context) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
   let orderId = "";
 

@@ -1,3 +1,5 @@
+import { cookieToken, revokeSession } from "../../../../../../packages/supabase-shared/src/account-security.mjs";
+import { shipperDb } from "../../../../server/shipper-db";
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE } from "../../../../lib/shipper-session";
 export async function POST(request: Request) {
@@ -8,6 +10,8 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   }
+  const token = cookieToken(request,SESSION_COOKIE);
+  if(token) { try { await revokeSession(shipperDb(),token); } catch { return NextResponse.json({error:"Session revocation unavailable"},{status:503}); } }
   const response = NextResponse.json(
     { signedOut: true },
     { headers: { "Cache-Control": "no-store" } },

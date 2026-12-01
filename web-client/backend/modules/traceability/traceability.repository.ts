@@ -4,6 +4,7 @@ type RelObj = Record<string, unknown> | Record<string, unknown>[] | null;
 
 export type BatchRow = {
   batch_id: string;
+  store_id: string | null;
   product_id: string;
   supplier_id: string;
   harvest_date: string;
@@ -13,12 +14,14 @@ export type BatchRow = {
 export type ProductRow = {
   product_id: string;
   name: string;
+  store_id: string | null;
   status: "active" | "inactive";
   image_url: string | null;
 };
 
 export type SupplierRow = {
   supplier_id: string;
+  store_id: string | null;
   name: string;
   address: string;
   certificate: string | null;
@@ -28,7 +31,7 @@ export class TraceabilityRepository {
   async findBatchById(batchId: string): Promise<BatchRow | null> {
     const { data, error } = await supabaseServer
       .from("batches")
-      .select("batch_id,product_id,supplier_id,harvest_date,expire_date")
+      .select("batch_id,store_id,product_id,supplier_id,harvest_date,expire_date")
       .eq("batch_id", batchId)
       .maybeSingle();
 
@@ -42,7 +45,7 @@ export class TraceabilityRepository {
   async findProductById(productId: string): Promise<ProductRow | null> {
     const { data, error } = await supabaseServer
       .from("products")
-      .select("product_id,name,status,image_url")
+      .select("product_id,store_id,name,status,image_url")
       .eq("product_id", productId)
       .maybeSingle();
 
@@ -56,7 +59,7 @@ export class TraceabilityRepository {
   async findSupplierById(supplierId: string): Promise<SupplierRow | null> {
     const { data, error } = await supabaseServer
       .from("suppliers")
-      .select("supplier_id,name,address,certificate")
+      .select("supplier_id,store_id,name,address,certificate")
       .eq("supplier_id", supplierId)
       .maybeSingle();
 

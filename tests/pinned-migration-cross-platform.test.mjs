@@ -21,7 +21,7 @@ test('original historical SQL hashes remain pinned across Windows CRLF and Linux
 });
 test('migration lock and Docker manifest share the exact reviewed hashes (including 0023)',()=>{
   assert.equal(verifyImmutableBaseline(inventoryMigrations()),true);
-  assert.equal(manifest.migrations.length,23);
+  assert.equal(manifest.migrations.length,25);
   for(const row of manifest.migrations){
     const source=readFileSync(resolve(root,'supabase/migrations',row.name),'utf8');
     assert.equal(pinnedMigrationSha256(row.name,source),row.sha256);

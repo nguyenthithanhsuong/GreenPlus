@@ -8,7 +8,7 @@ export const runtime='nodejs';
 export async function POST(request:Request) {
   try {
     requireJsonOrigin(request);
-    const identity=requireCustomerIdentity(request);
+    const identity=await requireCustomerIdentity(request);
     const input=await request.json() as {storeId?:string;deliveryAddress?:string};
     if(typeof input.deliveryAddress!=='string'||input.deliveryAddress.length<12||input.deliveryAddress.length>255)
       return Response.json({error:'Nhập địa chỉ giao hàng hợp lệ'}, {status:400});

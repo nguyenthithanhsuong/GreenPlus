@@ -5,11 +5,13 @@ interface LogPayload {
   context?: Record<string, unknown>;
 }
 const SENSITIVE =
-  /password|token|secret|authorization|cookie|key|otp|email|phone|payload|address|session|request|body|user[_-]?id|actor[_-]?id|customer[_-]?id|card|cvv|iban/i;
+  /password|token|secret|authorization|cookie|key|otp|email|phone|payload|address|session|request|body|user[_-]?id|actor[_-]?id|customer[_-]?id|qr[_-]?code|latitude|longitude|message|stack|card|cvv|iban/i;
 function redactString(value: string): string {
   return value.slice(0,500)
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')
+    .replace(/\b(?:gpv1|gpc1)\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '[SESSION]')
     .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '[JWT]')
+    .replace(/postgres(?:ql)?:\/\/[^\s]+/gi, '[DB_URL]')
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[EMAIL]')
     .replace(/(?<!\d)(?:\+?84|0)[\s.-]?(?:\d[\s.-]?){9,10}(?!\d)/g, '[PHONE]')
     .replace(/https?:\/\/[^\s]+/gi, '[URL]');

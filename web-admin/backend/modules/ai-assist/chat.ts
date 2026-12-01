@@ -1,4 +1,4 @@
-import { callAiService } from "../../../../packages/ai-core/ai-client.mjs";
+import { runChat } from "../../../../packages/ai-core/chat-runtime.mjs";
 import { readAuthorizedOrderStatus } from "../../../../packages/ai-core/order-insights.mjs";
 import { safeText, validUuid } from "../../../../packages/ai-core/policy.mjs";
 import { chatPreferences } from "../../../../packages/ai-core/chat-levels.mjs";
@@ -57,9 +57,8 @@ export async function askAi(actor:AiActor,question:unknown,conversationId?:unkno
     .eq("enabled",true).eq("review_status","approved").is("deleted_at",null)
     .in("audience",knowledgeAudiencesForRole(actor.role)).limit(75);
   const knowledge=resultOrFail(approved,knowledgeError);
-  const response=orderInsight??await callAiService("chat",{store_id:actor.storeId,role:actor.role,question:query,
-    knowledge:knowledge.map((row)=>({id:row.id,question:row.question,answer:row.answer})),history,...preferences},
-    {timeoutMs:14000});
+  const response=orderInsight??await runChat({store_id:actor.storeId,role:actor.role,question:query,
+    knowledge:knowledge.map((row)=>({id:row.id,question:row.question,answer:row.answer})),history,...preferences});
   const answer=safeText(response.answer,6000);
   if (!answer || !Array.isArray(response.sources)) throw new AiError("Phản hồi AI không hợp lệ",503);
   const sources=response.sources.filter((id):id is string=>typeof id==="string" && knowledge.some((row)=>row.id===id));
