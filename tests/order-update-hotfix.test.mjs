@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const source = p => readFileSync(new URL('../'+p, import.meta.url),'utf8');
+test('customer order update retains payment verification and only writes an owned order note',()=>{
+ const service=source('web-client/backend/modules/orders/order.service.ts');
+ const repo=source('web-client/backend/modules/orders/order.repository.ts').split('async updateOrderFields(')[1];
+ const route=source('web-client/src/app/api/orders/[orderId]/route.ts');
+ assert.match(service,/async updateOrder\(input: UpdateOrderInput\)/);
+ assert.match(service,/Payment must be verified by the payment provider/);
+ assert.match(service,/order.user_id !== userId/);
+ assert.match(service,/order.store_id !== input.storeId/);
+ assert.match(service,/Delivery address and fee cannot be changed after checkout/);
+ assert.match(service,/if \(!updated\) throw new AppError/);
+ assert.match(repo,/\.update\(\{ note: input.note \}\)/);
+ for(const col of ['order_id','store_id','user_id','status']) assert.ok(repo.includes(`.eq("${col}",`));
+ assert.match(repo,/expectedStatus !== "pending" && input.expectedStatus !== "confirmed"/);
+ assert.match(route,/requireCustomerIdentity\(request\)/);
+ assert.match(route,/assertCustomerId/);
+ assert.doesNotMatch(route,/Number\(deliveryFeeRaw\)/);
+});

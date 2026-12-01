@@ -1,5 +1,8 @@
 "use client";
 
+import { AuthOptions, OtpField } from "../../../../packages/support-ui/AuthOptions";
+import { needsOtp, loginFeedback } from "../../../../packages/support-ui/auth-feedback.mjs";
+
 import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -20,6 +23,7 @@ export default function ShipperLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
+  const [otpRequired, setOtpRequired] = useState(false);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -36,8 +40,10 @@ export default function ShipperLogin() {
         body: JSON.stringify({ email, password, otp }),
       });
       const data = await response.json();
-      if (!response.ok)
-        throw new Error(data.error || "Đăng nhập không thành công");
+      if (!response.ok) {
+        if (needsOtp(response.status, data.error)) setOtpRequired(true);
+        throw new Error(loginFeedback(response.status, data.error));
+      }
       router.replace("/");
       router.refresh();
     } catch (e) {
@@ -70,7 +76,7 @@ export default function ShipperLogin() {
             </span>
             <h1 className={styles.title}>Chào mừng Shipper!</h1>
             <p className={styles.subtitle}>
-              Đăng nhập để quản lý những đơn giao hàng của bạn.
+              Dành cho Shipper và Admin (xem giao diện, không thao tác giao hàng).
             </p>
           </div>
 
@@ -103,7 +109,7 @@ export default function ShipperLogin() {
                     autoComplete="username"
                     placeholder="shipper@example.com"
                     value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    onChange={(event) => { setEmail(event.target.value); setOtpRequired(false); setOtp(""); }}
                     required
                   />
                 </div>
@@ -124,7 +130,7 @@ export default function ShipperLogin() {
                     type={visible ? "text" : "password"}
                     autoComplete="current-password"
                     value={password}
-                    onChange={(event) => setPassword(event.target.value)}
+                    onChange={(event) => { setPassword(event.target.value); setOtpRequired(false); setOtp(""); }}
                     required
                   />
                   <button
@@ -148,6 +154,7 @@ export default function ShipperLogin() {
                   <span>{error}</span>
                 </p>
               )}
+              {otpRequired && <OtpField value={otp} onChange={setOtp}/>}
               <button className={styles.submit} type="submit" disabled={busy}>
                 {busy ? (
                   <LoaderCircle
@@ -160,8 +167,8 @@ export default function ShipperLogin() {
                 )}
                 <span>{busy ? "Đang xác thực..." : "Đăng nhập"}</span>
               </button>
-            <div><label htmlFor="gp-otp">Mã xác thực 2FA (nếu đã bật)</label><input id="gp-otp" className="w-full rounded border p-2" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={e=>setOtp(e.target.value)} /></div></form>
-              <p><a href="/account-security">Đăng nhập Google / Quên mật khẩu / Bảo mật tài khoản</a></p>
+            </form>
+            <AuthOptions/> 
           </section>
           <p className={styles.footnote}>
             <ShieldCheck size={17} aria-hidden="true" />

@@ -24,8 +24,8 @@ test('Shipper database uses server-side service role and explicit row ownership'
   const delivery = read('../src/server/shipper-deliveries.ts');
   assert.match(db, /process\.env\.SUPABASE_SERVICE_ROLE_KEY/);
   assert.doesNotMatch(db, /NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY/);
-  assert.match(auth, /roles!inner\(is_shipper\)/);
-  assert.match(auth, /\.eq\((['"])roles\.is_shipper\1,\s*true\)/);
+  assert.match(auth, /roles!inner\(role_name,is_shipper,is_admin\)/);
+  assert.match(auth, /shipperPortalRole\(data\?\.roles\)/);
   assert.match(delivery, /\.eq\((['"])employee_id\1,\s*user\.user_id\)/);
   assert.match(delivery, /row\.orders\.store_id === row\.store_id/);
   assert.match(delivery, /\.from\((['"])store_members\1\)/);

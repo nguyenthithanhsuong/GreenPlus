@@ -31,7 +31,6 @@ function usage() {
   console.log(`GreenPlus project tools
 
   node scripts/project-tools.mjs docker <${Object.keys(docker).join('|')}>
-  node scripts/project-tools.mjs neon <plan|check|provision>
   npm run mobile -- <client|shipper> <preflight|init|check|assetlinks|build|install> [args]
   node scripts/project-tools.mjs maintain <scan|clean|apply|restore|verify|all> [args]
 
@@ -47,8 +46,6 @@ let command;
 if (area === 'docker' && Object.hasOwn(docker, first)) {
   const [script, ...args] = docker[first];
   command = [script, ...args, ...(second === undefined ? [] : [second, ...rest])];
-} else if (area === 'neon' && ['plan','check','provision'].includes(first) && second === undefined) {
-  command = ['neon-three-tier.mjs', first === 'provision' ? '--apply' : '--'+first];
 } else if (area === 'mobile' && ['client', 'shipper'].includes(first)) {
   if (second === 'preflight') command = ['mobile-release-check.mjs', first, ...rest];
   else if (['init', 'check', 'assetlinks', 'build', 'install'].includes(second))

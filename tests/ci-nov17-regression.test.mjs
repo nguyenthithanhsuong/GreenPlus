@@ -6,12 +6,12 @@ const root=resolve(import.meta.dirname,'..');
 const read=p=>readFileSync(resolve(root,p),'utf8');
 test('minimal root command aliases stay consistent with dev runner',()=>{
  const scripts=JSON.parse(read('package.json')).scripts;
- assert.equal(scripts.web,'turbo dev --ui=tui');
+ assert.equal(scripts.web,'node scripts/web-mode.mjs');
  assert.equal(scripts.dev,'node scripts/dev-with-docker.mjs');
- assert.equal(scripts['dev:all'],'node scripts/dev-with-docker.mjs');
+ assert.equal(scripts['dev:all'],undefined);
  assert.ok(!('dev:apps' in scripts));
  assert.ok(!('dev:web' in scripts));
- assert.match(read('scripts/dev-with-docker.mjs'),/spawn\('npm run web'/);
+ assert.match(read('scripts/dev-with-docker.mjs'),/await runWorkspace\(\{root:projectRoot,withAI:aiConfigured\(\),webEnv\}\)/);
 });
 test('AI support payload spread accepts only object-shaped arguments',()=>{
  assert.match(read('web-client/frontend/ai/CustomerSupport.tsx'),/body:Record<string, unknown>/);

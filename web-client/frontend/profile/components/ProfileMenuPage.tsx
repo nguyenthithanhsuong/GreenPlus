@@ -1,5 +1,7 @@
 "use client";
 
+import { ThemeSettings } from "../../../../packages/support-ui/ThemePreferences";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import NavigationBar from "../../dashboard/components/NavigationBar";
@@ -244,6 +246,7 @@ export default function ProfileMenuPage() {
             <p style={styles.heroText}>{displayName}</p>
           </section>
 
+          <ThemeSettings />
           {logoutError ? <p role="alert" className="px-4 text-sm text-red-700">{logoutError}</p> : null}
           {menuItems.map((item) => (
             <button

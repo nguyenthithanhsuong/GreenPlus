@@ -663,7 +663,7 @@ const Dashboard = () => {
         name: "Tất cả",
         description: null,
         imageUrl:
-          "https://ujgnuwlljslwokblmrwi.supabase.co/storage/v1/object/public/General/products%20(1).png",
+          "/icons/icon-192.png",
       },
       ...categories,
     ],

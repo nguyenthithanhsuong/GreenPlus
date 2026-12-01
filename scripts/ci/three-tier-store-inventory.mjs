@@ -11,7 +11,7 @@ try {
   for(const tier of t.tiers) console.log(`${tier.tier}: ${tier.isolation}; seed: ${tier.seedStores?.map(s=>s.name).join(', ')||'(empty slots)'}`);
  } else {
   const env=resolve(root,'docker/three-tier/.env');
-  if(!existsSync(env))throw Error('Missing docker/three-tier/.env; run npm run docker:three-tier:up first');
+  if(!existsSync(env))throw Error('Missing docker/three-tier/.env; run npm run update first');
   const key=/^DEMO_GATEWAY_KEY=(.+)$/m.exec(readFileSync(env,'utf8'))?.[1]?.trim();
   if(!key||key.length<32)throw Error('Invalid local gateway secret (not printed)');
   const url='http://127.0.0.1:4100/stores'; // not user-configurable
@@ -32,7 +32,7 @@ try {
   }
   for(const tier of TIERS){
    const members=payload.items.filter(x=>x.tier===tier);
-   const open=tier==='regular'?'shared (multiple stores)':SLOTS[tier].filter(s=>!members.some(m=>m.slot===s)).join(', ')||'(full)';
+   const open=tier==='regular'?'shared (multiple stores)':'dynamic per tenant (worker required; existing slots preserved)';
    console.log(`${tier}: ${members.length} stores; available slots: ${open}`);
   }
   console.log('Read-only Docker tier inventory PASS. Does not imply Supabase migration or Auth parity.');

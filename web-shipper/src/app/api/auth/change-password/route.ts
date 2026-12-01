@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   requireShipper,
+  requireDeliveryOperator,
   ShipperError,
   shipperApiError,
 } from "../../../../server/shipper-auth";
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
     );
   try {
     const user = await requireShipper();
+    requireDeliveryOperator(user);
     const raw: unknown = await request.json().catch(() => null);
     if (!raw || typeof raw !== "object" || Array.isArray(raw))
       throw new ShipperError(

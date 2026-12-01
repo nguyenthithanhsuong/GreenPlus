@@ -288,7 +288,7 @@ const Category = () => {
       categoryId: "all",
       name: "Tất cả",
       imageUrl:
-        "https://ujgnuwlljslwokblmrwi.supabase.co/storage/v1/object/public/General/products%20(1).png",
+        "/icons/icon-192.png",
     };
 
     const keyword = searchValue.trim().toLowerCase();

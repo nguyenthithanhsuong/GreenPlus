@@ -4,11 +4,13 @@
    recolouring images, maps, video, QR codes or brand identity. */
 :root[data-gp-theme="light"] { color-scheme: light; --gp-canvas: #f4faf6; --gp-surface: #fff; --gp-on-surface: #16372b; --gp-outline: #d5e9dc; --gp-muted-text: #526b5b; }
 :root[data-gp-theme="dark"] { color-scheme: dark; --gp-canvas: #0e1e17; --gp-surface: #172e23; --gp-on-surface: #edf8ef; --gp-outline: #335543; --gp-muted-text: #c6d9cd; }
-.gp-theme-switcher { position: fixed; bottom: calc(82px + env(safe-area-inset-bottom, 0px)); right: max(14px, env(safe-area-inset-right, 0px)); z-index: 900; font-family: Arial, Helvetica, sans-serif; }
-.gp-theme-trigger { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--gp-outline); border-radius: 999px; background: var(--gp-surface); color: var(--gp-on-surface); min-height: 44px; padding: 9px 14px; font-size: 14px; font-weight: 700; box-shadow: 0 6px 22px #122c1e2a; }
-.gp-theme-options { position: absolute; bottom: calc(100% + 8px); right: 0; display: grid; width: 172px; border: 1px solid var(--gp-outline); border-radius: 14px; background: var(--gp-surface); box-shadow: 0 12px 36px #001b162f; padding: 5px; }
-.gp-theme-options button { display: block; border: 0; border-radius: 9px; padding: 12px; color: var(--gp-on-surface); background: transparent; text-align: left; font-size: 14px; cursor: pointer; }
+.gp-theme-settings { border: 1px solid var(--gp-outline, #d5e9dc); border-radius: 14px; padding: 16px; background: var(--gp-surface, #fff); color: var(--gp-on-surface, #16372b); }
+.gp-theme-settings h2 { font-size: 16px; font-weight: 700; margin: 0 0 4px; }
+.gp-theme-settings p { font-size: 13px; color: var(--gp-muted-text, #526b5b); margin: 0 0 12px; }
+.gp-theme-options { display: flex; gap: 8px; flex-wrap: wrap; }
+.gp-theme-options button { min-height: 44px; flex: 1 1 86px; border: 1px solid var(--gp-outline, #d5e9dc); border-radius: 9px; padding: 8px; color: var(--gp-on-surface, #16372b); background: transparent; font-size: 14px; cursor: pointer; }
 .gp-theme-options button:hover, .gp-theme-options button[aria-pressed="true"] { background: #13875e; color: #fff; }
+.gp-theme-options button:focus-visible { outline: 2px solid #13875e; outline-offset: 2px; }
 :root[data-gp-theme="dark"] body { background: var(--gp-canvas); color: var(--gp-on-surface); }
 :root[data-gp-theme="dark"] .gp-phone-frame,
 :root[data-gp-theme="dark"] .gp-topbar,
@@ -27,12 +29,7 @@
 :root[data-gp-theme="dark"] select { background-color: #10241a; color: #f1f9f3; border-color: var(--gp-outline); }
 :root[data-gp-theme="dark"] .gp-muted,
 :root[data-gp-theme="dark"] .gp-page-heading p { color: var(--gp-muted-text); }
-@media (min-width: 1024px) {
-  .gp-theme-switcher { bottom: auto; top: 96px; right: 20px; }
-  /* On desktop the fixed trigger is near the top: open below it, not above the viewport. */
-  .gp-theme-options { top: calc(100% + 8px); bottom: auto; }
-}
-@media (prefers-reduced-motion: reduce) { .gp-theme-options, .gp-theme-trigger { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .gp-theme-options button { transition: none; } }
 :root[data-gp-theme="light"] { --background: #fff; --foreground: #171717; }
 :root[data-gp-theme="dark"] { --background: #0e1e17; --foreground: #edf8ef; }
 

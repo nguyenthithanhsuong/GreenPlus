@@ -1,0 +1,21 @@
+services:
+  db-admin:
+    image: dpage/pgadmin4:9.17
+    profiles: [db-admin]
+    networks: [default, data-plane]
+    mem_limit: 512m
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${GP_DB_ADMIN_EMAIL:?Set GP_DB_ADMIN_EMAIL in your terminal}
+      PGADMIN_DEFAULT_PASSWORD: ${GP_DB_ADMIN_PASSWORD:?Set GP_DB_ADMIN_PASSWORD in your terminal}
+      PGADMIN_CONFIG_ENHANCED_COOKIE_PROTECTION: 'True'
+    ports:
+      - 127.0.0.1:5055:80
+    volumes:
+      - db_admin_data:/var/lib/pgadmin
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    logging:
+      driver: json-file
+      options: {max-size: '10m', max-file: '2'}
+volumes:
+  db_admin_data:

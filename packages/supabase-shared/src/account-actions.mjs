@@ -1,10 +1,11 @@
 import { randomBytes,randomUUID,createHash,createHmac,timingSafeEqual } from 'node:crypto';
 import {tokenHash,cookieToken,registerSession,sessionIsActive,consumeLoginAttempt,normalizeLoginEmail} from './account-security.mjs';
 import {newTotpSecret,matchingStep,seal,unseal,hashPassword,verifyPassword} from './identity-crypto.mjs';
-const roles={admin:['admin','manager','employee'],client:['customer'],shipper:['shipper']};
+import {CLIENT_PORTAL_ROLES} from './client-portal-policy.mjs';
+const roles={admin:['admin','manager','employee'],client:CLIENT_PORTAL_ROLES,shipper:['shipper','admin']};
 const cookies={admin:'gp_admin_auth',client:'gp_customer_auth',shipper:'gp_shipper_session'};
 const ttl={admin:28800,client:604800,shipper:28800};
-const publicFields='user_id,name,email,phone,address,image_url,status,roles(role_name),google_subject,mfa_secret';
+const publicFields='user_id,name,email,phone,address,image_url,status,roles(role_name,is_admin),google_subject,mfa_secret';
 const random=()=>randomBytes(32).toString('base64url');
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
 const roleOf=u=>String((Array.isArray(u?.roles)?u.roles[0]:u?.roles)?.role_name||'').toLowerCase();
@@ -16,9 +17,9 @@ function json(data,status=200,extra={}){return Response.json(data,{status,header
 function redirect(path,values=[]){const h=new Headers({'Location':origin()+path,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});for(const c of values)h.append('Set-Cookie',c);return new Response(null,{status:303,headers:h});}
 function signed(obj){const p=Buffer.from(JSON.stringify(obj)).toString('base64url');return p+'.'+createHmac('sha256',secret()).update(p).digest('base64url');}
 function readSigned(raw){try{const [p,s,...rest]=raw.split('.');const expected=createHmac('sha256',secret()).update(p).digest('base64url');if(rest.length||!s||s.length!==expected.length||!timingSafeEqual(Buffer.from(s),Buffer.from(expected)))return null;const obj=JSON.parse(Buffer.from(p,'base64url').toString());return obj.exp>Date.now()?obj:null;}catch{return null;}}
-async function byId(db,id){const {data,error}=await db.from('users').select(publicFields).eq('user_id',id).maybeSingle();if(error)fail('Account unavailable',503);return data;}
-async function byEmail(db,email){const {data,error}=await db.from('users').select(publicFields).eq('email',email).maybeSingle();if(error)fail('Account unavailable',503);return data;}
-function allowed(u,portal){return u&&u.status==='active'&&roles[portal].includes(roleOf(u));}
+async function byId(db,id){const {data,error}=await db.from('users').select(publicFields).eq('user_id',id).maybeSingle();if(error){console.warn('[GreenPlus auth] AUTH_ACCOUNT_LOOKUP_UNAVAILABLE');fail('Account unavailable',503);}return data;}
+async function byEmail(db,email){const {data,error}=await db.from('users').select(publicFields).eq('email',email).maybeSingle();if(error){console.warn('[GreenPlus auth] AUTH_ACCOUNT_LOOKUP_UNAVAILABLE');fail('Account unavailable',503);}return data;}
+function allowed(u,portal){const role=roleOf(u);const row=Array.isArray(u?.roles)?u.roles[0]:u?.roles;return u&&u.status==='active'&&roles[portal].includes(role)&&(portal!=='shipper'||role!=='admin'||row?.is_admin===true);}
 async function current(db,request,portal){const token=cookieToken(request,cookies[portal]);if(!token)fail('Login required',401);const {data,error}=await db.from('gp_sessions').select('user_id,id').eq('token_hash',tokenHash(token)).eq('portal',portal).is('revoked_at',null).gt('expires_at',new Date().toISOString()).maybeSingle();if(error)fail('Session unavailable',503);if(!data)fail('Login required',401);const user=await byId(db,data.user_id);if(!allowed(user,portal))fail('Account denied',403);return {user,token,id:data.id};}
 export async function enforceTotp(db,userId,role,code){const user=await byId(db,userId);if(!user||user.status!=='active'||roleOf(user)!==role)fail('Account denied',403);if(!user.mfa_secret){if(process.env.GREENPLUS_REQUIRE_STAFF_MFA==='true'&&['admin','manager'].includes(role))fail('Contact administrator to enroll MFA before enforcing staff policy',403);return;}const step=matchingStep(unseal(user.mfa_secret),code);if(step===null)fail('MFA code required or invalid',401);const {data,error}=await db.rpc('gp_use_totp',{p_user:userId,p_secret:user.mfa_secret,p_step:step});if(error)fail('MFA unavailable',503);if(data!==true)fail('MFA code already used',401);}
 function issue(user,portal){const sessionId=randomUUID(),loginTime=new Date().toISOString(),role=roleOf(user);const claims={userId:user.user_id,email:user.email,sessionId,loginTime,...(portal==='client'?{exp:Math.floor(Date.now()/1000)+ttl[portal]}:{role})};const encoded=Buffer.from(JSON.stringify(claims)).toString('base64url');const token=(portal==='client'?'gpc1':'gpv1')+'.'+encoded+'.'+createHmac('sha256',secret()).update(encoded).digest('base64url');return {token,session:{session_id:sessionId,user_id:user.user_id,login_time:loginTime,access_token:token},role_name:role,user:{user_id:user.user_id,name:user.name,email:user.email,phone:user.phone,address:user.address,image_url:user.image_url,status:user.status,role_name:role}};}

@@ -41,10 +41,12 @@ npx supabase migration list # đối chiếu local và remote
 # Install dependencies
 npm install
 
-# Update/verify local Docker (all 3 DB tiers), perform read-only Supabase checks,
-# then start Admin, Client and Shipper (interactive Turbo UI).
-npm run dev:all
-# npm run dev does exactly the same.
+# Prepare/update Docker and local schema once, or after infrastructure changes.
+npm run update
+# Start existing Docker services and the ordered interactive workspace (no rebuild).
+npm run dev
+# Includes optional AI Docker, local pgAdmin, S3 storage and Catalog host worker.
+# See DOCKER_AUTOMATION_GUIDE.md for setup and testing.
 
 # Only web apps; no Docker reconciliation or database changes:
 npm run web
@@ -54,9 +56,9 @@ node scripts/ci/dev-supabase-compatibility.mjs
 npm run supabase:migrations:status
 # For optional HTTP route prewarming, use a second terminal: node scripts/prewarm-dev.mjs
 # Or start individual apps
-npm run dev:client   # Port 3001
-npm run dev:admin    # Port 3000
-npm run dev:shipper  # Port 3002
+npm run web:client   # Port 3001
+npm run web:admin    # Port 3000
+npm run web:shipper  # Port 3002
 
 # Check code quality
 npm run lint        # ESLint
@@ -80,9 +82,9 @@ GreenPlus/
 
 ### Safe local development / compatibility
 
-`npm run dev:all` checks local Supabase migration hashes and Storage configuration, then attempts a **read-only** remote Supabase migration report when a project has been linked and the Supabase CLI is available. It reconciles the Docker three-tier lab (legacy sandbox SQL 002–005 plus canonical SQL 0001–0020 in three separate PostgreSQL 17 containers), verifies database changes and tenant registry, reports schema parity, and starts all three web apps. It never runs `supabase db push`, resets Docker volumes or upgrades PostgreSQL major versions.
+`npm run update` prepares and reconciles the local Docker environment: read-only Supabase compatibility audit, gateway/AI build, local SQL migrations and verification, catalog inventory, pgAdmin and private S3 initialization. It does not launch web processes or a host worker. Run it once on a new installation and after Docker/schema/config changes, with dev and the worker stopped. It does not pull Git, install npm dependencies or push Supabase Cloud migrations.
 
-The remote check prints **NOT VERIFIED** if there is no local Supabase link/CLI. To require an up-to-date linked remote, set `GREENPLUS_DEV_SUPABASE_REMOTE_CHECK=required`. To run only local static checks, set it to `off`. To skip Docker rebuilding/migration and verify existing containers only, set `GREENPLUS_DEV_DOCKER_UPDATE=false`. Full parity is currently **NOT CERTIFIED**: the separate Docker PostgreSQL 17 schema mirrors canonical SQL while Auth, Storage, Realtime and app API routing remain distinct. The legacy demo still runs on PostgreSQL 16.
+`npm run dev` starts already-created containers and waits for running/healthy state, verifies the authenticated local gateway configuration, then starts the ordered GreenPlus TUI (Admin, Shipper, Client, Docker, pgAdmin, Storage, optional AI). No build, pull, repeated migration or full audit. `npm run docker` is the same Docker fast start with a foreground worker; `npm run docker:up` starts existing services only, without a worker. If a service is missing, use `npm run update`; never silently bootstrap. Run `npm run docker:all` for explicit full tests. Supabase remote verification is read-only and may report NOT VERIFIED when CLI/link is unavailable. Full Supabase service parity is NOT CERTIFIED.
 
 ### Docker Deployment
 
@@ -219,10 +221,11 @@ curl http://localhost:8080/admin/api/health # web-admin
 
 ```bash
 # Development
-npm run dev                # All apps
-npm run dev:client         # web-client only
-npm run dev:admin          # web-admin only
-npm run dev:shipper        # web-shipper only
+npm run update             # Prepare/update local infrastructure when necessary
+npm run dev                # All apps + existing Docker services
+npm run web:client         # web-client only
+npm run web:admin          # web-admin only
+npm run web:shipper        # web-shipper only
 
 # Validation
 npm run lint               # ESLint all packages
@@ -328,7 +331,7 @@ docker-compose build --no-cache
 
 - Development: Admin `http://localhost:3000`, Client `http://localhost:3001`, Shipper `http://localhost:3002`, three-tier gateway `http://127.0.0.1:4100`.
 - The **full** `docker-compose.yml` keeps **internal** client `3000`, admin `3001`, shipper `3002` for image compatibility, but maps default **host** Admin to `3000`, Client to `3001`. Never run it alongside the Next.js development servers on the same host ports.
-- `npm run dev` starts only the **three-tier database Docker stack**, not the full production web Docker Compose stack, before launching Turbo TUI.
+- `npm run dev` starts existing local Docker database and support services, not the full production web Docker Compose stack, before launching the ordered GreenPlus TUI. Use `npm run update` to prepare them first.
 - To deploy to Vercel, configure three projects with Root Directories `web-admin`, `web-client`, and `web-shipper`. Configure their respective environment variables without exposing service-role/session secrets as `NEXT_PUBLIC_*`.
 - Client and Shipper are installable PWAs; Android TWA setup requires deployed HTTPS origins and signing certificate fingerprints. See `docs/VERCEL_MOBILE_RELEASE.md`.
 - Existing Flutter app skeletons in `mobile/customer_app` and `mobile/shipper_app` are **not** compiled production apps and must not be confused with the PWA/TWA path.

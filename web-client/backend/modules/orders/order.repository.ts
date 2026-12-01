@@ -602,37 +602,24 @@ export class OrderRepository {
   async updateOrderFields(input: {
     orderId: string;
     storeId: string;
-    deliveryAddress?: string;
-    deliveryLatitude?: number;
-    deliveryLongitude?: number;
-    deliveryFee?: number;
-    note?: string | null;
-  }): Promise<void> {
-    const payload: Record<string, unknown> = {};
-
-    if (typeof input.deliveryAddress === "string") {
-      payload.delivery_address = input.deliveryAddress;
-      payload.delivery_latitude = input.deliveryLatitude;
-      payload.delivery_longitude = input.deliveryLongitude;
+    userId: string;
+    expectedStatus: OrderStatus;
+    note: string | null;
+  }): Promise<boolean> {
+    if (input.expectedStatus !== "pending" && input.expectedStatus !== "confirmed") {
+      return false;
     }
-
-    if (typeof input.deliveryFee === "number") {
-      payload.delivery_fee = input.deliveryFee;
-    }
-
-    if (typeof input.note !== "undefined") {
-      payload.note = input.note;
-    }
-
-    const { error } = await supabaseServer
+    const { data, error } = await supabaseServer
       .from("orders")
-      .update(payload)
+      .update({ note: input.note })
       .eq("order_id", input.orderId)
-      .eq("store_id", input.storeId);
-
-    if (error) {
-      throw new Error(error.message);
-    }
+      .eq("store_id", input.storeId)
+      .eq("user_id", input.userId)
+      .eq("status", input.expectedStatus)
+      .select("order_id")
+      .maybeSingle();
+    if (error) throw new Error("Failed to update order note");
+    return data?.order_id === input.orderId;
   }
 }
 

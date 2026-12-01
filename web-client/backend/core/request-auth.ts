@@ -1,3 +1,4 @@
+import { canUseClientPortal } from "../../../packages/supabase-shared/src/client-portal-policy.mjs";
 import { sessionIsActive } from "../../../packages/supabase-shared/src/account-security.mjs";
 import { supabaseServer } from "./supabase";
 import { createHmac, timingSafeEqual } from "crypto";
@@ -78,8 +79,10 @@ export async function requireCustomerIdentity(
 
     const identity=parsed as CustomerTokenPayload;
     if (!(await sessionIsActive(supabaseServer,token,identity.userId,"client"))) throw new Error("Revoked session");
-    const {data,error}=await supabaseServer.from("users").select("status,roles!inner(is_customer)").eq("user_id",identity.userId).eq("roles.is_customer",true).maybeSingle();
-    if(error || !data || data.status!=="active") throw new Error("Account unavailable");
+    const {data,error}=await supabaseServer.from("users").select("status,roles!inner(role_name)").eq("user_id",identity.userId).maybeSingle();
+    const relation=data?.roles as unknown as {role_name?:string}|{role_name?:string}[]|null;
+    const role=Array.isArray(relation)?relation[0]?.role_name:relation?.role_name;
+    if(error || !data || data.status!=="active" || !canUseClientPortal(role)) throw new Error("Account unavailable");
     return identity;
   } catch {
     throw new AppError("Unauthorized", 401);

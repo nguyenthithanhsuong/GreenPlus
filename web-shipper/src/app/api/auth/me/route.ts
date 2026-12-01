@@ -5,6 +5,7 @@ import {
 import { NextResponse } from "next/server";
 import {
   requireShipper,
+  requireDeliveryOperator,
   shipperApiError,
   ShipperError,
 } from "../../../../server/shipper-auth";
@@ -37,6 +38,7 @@ export async function PATCH(request: Request) {
     );
   try {
     const user = await requireShipper();
+    requireDeliveryOperator(user);
     const raw: unknown = await request.json().catch(() => null);
     const patch = normalizeShipperProfile(raw);
     if (!patch)
@@ -72,7 +74,7 @@ export async function PATCH(request: Request) {
         503,
         "PROFILE_UPDATE_FAILED",
       );
-    return NextResponse.json({ user: data }, { headers: noStore });
+    return NextResponse.json({ user: { ...data, role_name: user.role_name } }, { headers: noStore });
   } catch (error) {
     const result = shipperApiError(error);
     return NextResponse.json(

@@ -429,7 +429,7 @@ async function verify(root, { build = false, docker = false } = {}) {
   if (build) run(root, 'npm', ['run', 'build']);
   if (docker) {
     // check is non-mutating; migrations, up and down are intentionally not launched.
-    run(root, 'npm', ['run', 'docker:three-tier:check']);
+    run(root, 'npm', ['run', 'docker:check']);
     for (const script of ['test-three-tier-commerce.mjs', 'test-three-tier-transactions.mjs', 'test-three-tier-lifecycle.mjs']) run(root, 'node', [`scripts/${script}`]);
   }
   console.log('\nPASS: requested verification gates completed.');

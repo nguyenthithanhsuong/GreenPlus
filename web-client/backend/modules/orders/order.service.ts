@@ -633,4 +633,39 @@ export class OrderService {
 
     throw new AppError("Payment must be verified by the payment provider or authorized COD settlement",409);
   }
+
+  // Address and fee are frozen at checkout until repricing/payment adjustment
+  // can be performed atomically. Customer can still update an order note.
+  async updateOrder(input: UpdateOrderInput): Promise<{ order_id: string; message: string }> {
+    const userId = input.userId.trim();
+    const orderId = input.orderId.trim();
+    if (!userId || !orderId || !input.storeId.trim()) {
+      throw new AppError("Order, customer and store are required", 400);
+    }
+    const order = await this.repository.findOrderById(orderId, input.storeId);
+    if (!order || order.user_id !== userId || order.store_id !== input.storeId) {
+      throw new AppError("Order not found", 404);
+    }
+    if (!createOrderState(order.status).canCancel()) {
+      throw new AppError("Order can no longer be updated", 409);
+    }
+    if ((input.deliveryAddress !== undefined &&
+         (typeof input.deliveryAddress !== "string" || input.deliveryAddress.trim() !== order.delivery_address)) ||
+        (input.deliveryFee !== undefined &&
+         (typeof input.deliveryFee !== "number" || !Number.isFinite(input.deliveryFee) || input.deliveryFee !== Number(order.delivery_fee))) ||
+        input.deliveryLatitude !== undefined || input.deliveryLongitude !== undefined) {
+      throw new AppError("Delivery address and fee cannot be changed after checkout", 409);
+    }
+    if (typeof input.note !== "string" || input.note.length > 2000) {
+      throw new AppError("A valid note (max 2000 characters) is required", 400);
+    }
+    const updated = await this.repository.updateOrderFields({
+      orderId, storeId: input.storeId, userId,
+      expectedStatus: order.status, note: input.note.trim() || null,
+    });
+    if (!updated) throw new AppError("Order changed; please reload", 409);
+    return { order_id: orderId, message: "Order updated successfully" };
+  }
 }
+
+export const orderService = new OrderService();

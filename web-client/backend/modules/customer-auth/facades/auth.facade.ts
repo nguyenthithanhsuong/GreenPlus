@@ -1,3 +1,4 @@
+import { canUseClientPortal } from "../../../../../packages/supabase-shared/src/client-portal-policy.mjs";
 import { enforceTotp } from "../../../../../packages/supabase-shared/src/account-actions.mjs";
 import { consumeLoginAttempt, registerSession } from "../../../../../packages/supabase-shared/src/account-security.mjs";
 import { supabaseServer } from "../../../core/supabase";
@@ -187,7 +188,7 @@ export class AuthFacade {
     try { await consumeLoginAttempt(supabaseServer,input.email); } catch(error) { throw new AppError("Login unavailable or rate limited", Number((error as {status?:number}).status)||503); }
     const user = await this.resolveUserForCredentials(input);
     const roleName = await this.repository.findRoleNameById(user.role_id);
-    if (roleName?.toLowerCase() !== "customer") throw new AppError("Invalid credentials",401);
+    if (!canUseClientPortal(roleName)) throw new AppError("Invalid credentials",401);
     this.ensureActiveStatus(user.status);
 
     const session: SessionInfo = {
@@ -216,6 +217,7 @@ export class AuthFacade {
       session,
       role_name: roleName,
       user: {
+        role_name: roleName,
         user_id: user.user_id,
         name: user.name,
         email: user.email,
@@ -257,6 +259,8 @@ export class AuthFacade {
       throw new AppError("status is required", 400);
     }
 
+    const account=await this.repository.findUserById(input.userId);
+    if (!account || (await this.repository.findRoleNameById(account.role_id))?.toLowerCase() !== "customer") throw new AppError("Staff account status must be managed through Admin",403);
     if(input.status !== "inactive") throw new AppError("Only self-lock is allowed",403);
     const {data:updated,error}=await supabaseServer.from("users").update({status:"inactive",self_locked:true}).eq("user_id",input.userId).eq("status","active").select("user_id,status").maybeSingle();
     if(error || !updated) throw new AppError("Account cannot be locked",403);

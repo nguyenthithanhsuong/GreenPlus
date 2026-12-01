@@ -19,7 +19,7 @@ function run(args, {capture = false} = {}) {
   });
   if (r.error) {
     if (r.error.code === 'ETIMEDOUT') {
-      throw new Error(`docker compose ${args[0]} timed out after ${Math.round(timeout / 1000)}s. Containers may still be running; run node scripts/three-tier-docker.mjs ps and npm run docker:three-tier:check before retrying.`);
+      throw new Error(`docker compose ${args[0]} timed out after ${Math.round(timeout / 1000)}s. Containers may still be running; run node scripts/three-tier-docker.mjs ps and npm run docker:check before retrying.`);
     }
     if (r.error.code === 'ENOENT') throw new Error('Docker CLI not found. Install/start Docker Desktop and ensure docker is on PATH.');
     throw new Error(`docker compose ${args[0]} could not run: ${r.error.message}`);
@@ -49,7 +49,7 @@ function reportAuthBootstrapFailure() {
   } catch (e) {
     console.error(`Could not inspect PostgREST bootstrap containers: ${e.message}`);
   }
-  console.error('No Docker volumes were removed. Re-run npm run docker:three-tier:up after correcting the cause.');
+  console.error('No Docker volumes were removed. Re-run npm run update after correcting the cause.');
 }
 function verifyPostgrestRole() {
   // Credential rotation happens in one-shot auth services BEFORE PostgREST starts.
@@ -66,6 +66,20 @@ function verifyPostgrestRole() {
   }
 }
 
+function catalogBusinessRls(apply) {
+  const sql=readFileSync(resolve(root,'sql/catalog/002_business_rls.sql'),'utf8');
+  for(const [svc,db,expected] of [['shared-db','greenplus_demo',22],['enterprise-a-db','enterprise_a',7],['enterprise-b-db','enterprise_b',7]]) {
+    if(apply)run(['exec','-T',svc,'psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d',db,'-c',sql]);
+    const count=run(['exec','-T',svc,'psql','-X','-At','-v','ON_ERROR_STOP=1','-U','postgres','-d',db,'-c',"SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','pro_a','pro_b') AND c.relrowsecurity AND c.relforcerowsecurity AND EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid=c.oid AND p.polname='gp_gateway_tenant' AND NOT p.polpermissive)"],{capture:true}).trim();
+    if(Number(count)!==expected)throw new Error(`Docker tenant RLS verification failed in ${svc}: expected ${expected}, got ${count}`);
+    console.log(`PASS ${svc}: ${count} scoped tables with restrictive RLS`);
+  }
+}
+function recordCatalogVersions() {
+  // Only called after the live legacy SQL and RLS verifications have passed.
+  const sql="INSERT INTO public.storage_scope_versions(database_key,schema_name,verified_version) VALUES ('shared','public','005+RLS'),('shared','pro_a','005+RLS'),('shared','pro_b','005+RLS'),('enterprise_a','public','005+RLS'),('enterprise_b','public','005+RLS') ON CONFLICT(database_key,schema_name) DO UPDATE SET verified_version=EXCLUDED.verified_version,verified_at=now()";
+  run(['exec','-T','catalog-db','psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d','greenplus_catalog','-c',sql]);
+}
 async function ready() {
   const abort = AbortSignal.timeout(5000);
   const health = await fetch('http://127.0.0.1:4100/ready', {signal:abort});
@@ -124,14 +138,16 @@ try {
       cwd: resolve(root, '../..'), encoding: 'utf8', stdio: 'inherit', timeout: 900000,
     });
     if (parity.error || parity.status !== 0) throw new Error('Docker RBAC/Audit/Promotions SQL 005 migration failed. Existing volumes were not removed.');
-    // Mirror the FULL canonical Supabase 0001–0022 application SQL into fresh PG17
+    // Mirror the FULL canonical Supabase 0001–0025 application SQL into fresh PG17
     // tier-specific volumes. This never upgrades or rewrites legacy PG16 data.
     const canonical = spawnSync(process.execPath, [resolve(dirname(fileURLToPath(import.meta.url)), 'three-tier-full-schema.mjs')], {
       cwd: resolve(root, '../..'), encoding: 'utf8', stdio: 'inherit', timeout: 1500000,
     });
-    if (canonical.error || canonical.status !== 0) throw new Error('Canonical PostgreSQL17 0001–0022 migration failed. Legacy volumes preserved; investigate before retrying.');
+    if (canonical.error || canonical.status !== 0) throw new Error('Canonical PostgreSQL17 0001–0025 migration failed. Legacy volumes preserved; investigate before retrying.');
     verifyPostgrestRole();
+    catalogBusinessRls(true);
     await smoke();
+    recordCatalogVersions();
     // Keep the shared root .env.local in sync with the Docker gateway.
     // Never overwrite an intentionally configured remote endpoint.
     try {
@@ -158,8 +174,9 @@ try {
     const canonical = spawnSync(process.execPath, [resolve(dirname(fileURLToPath(import.meta.url)), 'three-tier-full-schema.mjs'), '--check'], {
       cwd: resolve(root, '../..'), encoding: 'utf8', stdio: 'inherit', timeout: 300000,
     });
-    if (canonical.error || canonical.status !== 0) throw new Error('Canonical PostgreSQL17 migration verification failed. Run npm run docker:three-tier:full-migrate.');
+    if (canonical.error || canonical.status !== 0) throw new Error('Canonical PostgreSQL17 migration verification failed. Run npm run docker:full-migrate.');
     verifyPostgrestRole();
+    catalogBusinessRls(false);
     await smoke();
   }
   else if (command==='down') run(['down']);

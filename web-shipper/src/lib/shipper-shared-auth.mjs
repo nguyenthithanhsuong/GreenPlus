@@ -15,14 +15,25 @@ export function sharedAuthSecret(env = process.env) {
   return secret;
 }
 
+// Only active accounts with matching DB role name and capability may enter this portal.
+export function shipperPortalRole(roles) {
+  const role = Array.isArray(roles) ? (roles.length === 1 ? roles[0] : null) : roles;
+  const name = typeof role?.role_name === 'string' ? role.role_name.toLowerCase() : '';
+  if (name === 'admin' && role.is_admin === true) return 'admin';
+  if (name === 'shipper' && role.is_shipper === true) return 'shipper';
+  return null;
+}
 export function createSharedShipperToken(user, secret, now = Date.now()) {
   if (!user || !UUID.test(user.user_id) || typeof user.email !== "string") {
     throw new Error("Invalid Shipper identity");
   }
+  const role = user.role_name ?? "shipper";
+  if (role !== "shipper" && role !== "admin") throw new Error("Invalid Shipper portal role");
   const payload = Buffer.from(JSON.stringify({
     userId: user.user_id,
     email: user.email,
-    role: "shipper",
+    role,
+    portal: "shipper",
     sessionId: randomUUID(),
     loginTime: new Date(now).toISOString(),
   })).toString("base64url");
@@ -30,7 +41,7 @@ export function createSharedShipperToken(user, secret, now = Date.now()) {
   return `${PREFIX}.${payload}.${signature}`;
 }
 
-export function verifySharedShipperToken(token, secret, now = Date.now()) {
+export function verifySharedShipperToken(token, secret, now = Date.now(), expectedRole) {
   if (typeof token !== "string" || token.length > 2048) return null;
   const parts = token.split(".");
   if (parts.length !== 3 || parts[0] !== PREFIX ||
@@ -43,10 +54,11 @@ export function verifySharedShipperToken(token, secret, now = Date.now()) {
   try {
     const claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
     const loginTime = typeof claims.loginTime === "string" ? Date.parse(claims.loginTime) : NaN;
-    if (!claims || claims.role !== "shipper" || !UUID.test(claims.userId) ||
+    if (!claims || !(claims.role === "shipper" && (claims.portal === undefined || claims.portal === "shipper") || claims.role === "admin" && claims.portal === "shipper") || !UUID.test(claims.userId) ||
         typeof claims.email !== "string" || !UUID.test(claims.sessionId) ||
         !Number.isFinite(loginTime) || loginTime > now + 60_000 ||
         now - loginTime >= TTL_MS) return null;
+    if (expectedRole !== undefined && claims.role !== expectedRole) return null;
     return claims.userId;
   } catch { return null; }
 }

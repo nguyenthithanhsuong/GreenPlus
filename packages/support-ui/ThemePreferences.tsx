@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 export type ThemePreference = "light" | "dark" | "system";
 const STORAGE_KEY = "greenplus.theme.v1";
@@ -39,7 +39,6 @@ const serverPreference = (): ThemePreference => "system";
 
 export default function ThemePreferences() {
   const preference = useSyncExternalStore(subscribePreference, preferenceSnapshot, serverPreference);
-  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     applyTheme(preference);
@@ -49,21 +48,22 @@ export default function ThemePreferences() {
     return () => media.removeEventListener("change", onSchemeChange);
   }, [preference]);
 
+  return null;
+}
+
+export function ThemeSettings() {
+  const preference = useSyncExternalStore(subscribePreference, preferenceSnapshot, serverPreference);
   function choose(next: ThemePreference) {
     try { localStorage.setItem(STORAGE_KEY, next); } catch { /* local storage disabled */ }
     window.dispatchEvent(new Event("greenplus-theme-change"));
     applyTheme(next);
-    setExpanded(false);
   }
-
-  return <div className="gp-theme-switcher" data-gp-theme-control>
-    <button className="gp-theme-trigger" type="button" aria-label="Tùy chọn giao diện" aria-haspopup="true"
-      aria-expanded={expanded} onClick={() => setExpanded(!expanded)} title="Giao diện sáng/tối">
-      <span aria-hidden="true">◐</span><span className="gp-theme-trigger-caption">Giao diện</span>
-    </button>
-    {expanded ? <div role="group" aria-label="Chọn chế độ giao diện" className="gp-theme-options">
+  return <section className="gp-theme-settings" data-gp-theme-control aria-label="Cài đặt giao diện">
+    <h2>Giao diện</h2>
+    <p>Chọn chế độ hiển thị trên thiết bị này.</p>
+    <div role="group" aria-label="Chọn chế độ giao diện" className="gp-theme-options">
       {([ ["light", "Sáng"], ["dark", "Tối"], ["system", "Theo thiết bị"] ] as const).map(([value, label]) =>
         <button key={value} type="button" aria-pressed={preference === value} onClick={() => choose(value)}>{label}</button>)}
-    </div> : null}
-  </div>;
+    </div>
+  </section>;
 }

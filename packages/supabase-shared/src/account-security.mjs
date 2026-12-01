@@ -9,15 +9,15 @@ export function normalizeLoginEmail(value) {
 }
 export async function consumeLoginAttempt(db,email) {
  const secret=process.env.AUTH_HANDOFF_SECRET||process.env.AUTH_SESSION_SECRET;
- if(!secret || Buffer.byteLength(secret)<32) throw Object.assign(new Error('Authentication unavailable'),{status:503});
+ if(!secret || Buffer.byteLength(secret)<32) { console.warn('[GreenPlus auth] AUTH_SIGNING_SECRET_MISSING_OR_SHORT'); throw Object.assign(new Error('Authentication unavailable'),{status:503}); }
  const key=createHmac('sha256',secret).update('login:'+normalizeLoginEmail(email)).digest('hex');
  const {data,error}=await db.rpc('gp_login_limit',{p_key:key});
- if(error) throw Object.assign(new Error('Authentication unavailable'),{status:503});
+ if(error) { console.warn('[GreenPlus auth] AUTH_RATE_LIMIT_RPC_UNAVAILABLE'); throw Object.assign(new Error('Authentication unavailable'),{status:503}); }
  if(data!==true) throw Object.assign(new Error('Too many login attempts; try again later'),{status:429});
 }
 export async function registerSession(db,token,userId,portal,ttlSeconds) {
  const {error}=await db.from('gp_sessions').insert({token_hash:tokenHash(token),user_id:userId,portal,expires_at:new Date(Date.now()+ttlSeconds*1000).toISOString()});
- if(error) throw new Error('Session storage unavailable');
+ if(error) { console.warn('[GreenPlus auth] AUTH_SESSION_STORAGE_UNAVAILABLE'); throw Object.assign(new Error('Session storage unavailable'),{status:503}); }
 }
 export async function sessionIsActive(db,token,userId,portal) {
  let q=db.from('gp_sessions').select('token_hash').eq('token_hash',tokenHash(token)).eq('user_id',userId).is('revoked_at',null).gt('expires_at',new Date().toISOString());

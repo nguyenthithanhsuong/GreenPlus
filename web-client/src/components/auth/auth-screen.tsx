@@ -1,5 +1,8 @@
 "use client";
 
+import { AuthOptions, OtpField } from "../../../../packages/support-ui/AuthOptions";
+import { needsOtp, loginFeedback } from "../../../../packages/support-ui/auth-feedback.mjs";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -58,6 +61,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
+  const [otpRequired, setOtpRequired] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -160,6 +164,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
               ? String((signInData as { error: string }).error)
               : "Không thể đăng nhập.";
 
+          if (needsOtp(signInResponse.status, message)) setOtpRequired(true);
           if (
             typeof signInData === "object" &&
             signInData !== null &&
@@ -200,7 +205,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             status: signInResponse.status,
             duration_ms,
           });
-          throw new Error(message);
+          throw new Error(loginFeedback(signInResponse.status, message));
         }
 
         logger.info("Login success", { email, duration_ms });
@@ -407,7 +412,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   <input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => { setEmail(e.target.value); setOtpRequired(false); setOtp(""); }}
                     placeholder="Nhập email"
                     className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
                   />
@@ -421,7 +426,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                     <input
                       type={showPassword ? "text" : "password"}
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => { setPassword(e.target.value); setOtpRequired(false); setOtp(""); }}
                       placeholder="Nhập mật khẩu"
                       className="w-full rounded-2xl border border-slate-200 px-4 py-3 pr-12 text-sm focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
                     />
@@ -467,6 +472,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   </div>
                 )}
 
+                {isLogin && otpRequired && <OtpField value={otp} onChange={setOtp}/>}
                 <button
                   type="submit"
                   disabled={loading}
@@ -474,8 +480,8 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                 >
                   {loading ? "Vui lòng chờ..." : copy.submitLabel}
                 </button>
-              {isLogin && <div><label htmlFor="gp-otp">Mã xác thực 2FA (nếu đã bật)</label><input id="gp-otp" className="w-full rounded border p-2" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={e=>setOtp(e.target.value)} /></div>}</form>
-              <p><a href="/account-security">Đăng nhập Google / Quên mật khẩu / Bảo mật tài khoản</a></p>
+              </form>
+              {isLogin && <AuthOptions/>}
 
               <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-slate-600">

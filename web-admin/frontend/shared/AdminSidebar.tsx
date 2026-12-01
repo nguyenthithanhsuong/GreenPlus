@@ -42,7 +42,6 @@ const groups: { label: string; items: MenuLink[] }[] = [
     { href: "/settings/stores", label: "Cửa hàng", icon: Building2 },
     { href: "/users", label: "Người dùng", icon: Users },
     { href: "/roles", label: "Vai trò", icon: Shield },
-    { href: "/system", label: "Hệ thống", icon: ServerCog },
     { href: "/suppliers", label: "Nhà cung cấp", icon: Store },
     { href: "/products", label: "Sản phẩm", icon: Package },
     { href: "/categories", label: "Danh mục", icon: Tag },
@@ -57,6 +56,7 @@ const groups: { label: string; items: MenuLink[] }[] = [
     { href: "/reports", label: "Báo cáo tài chính", icon: FileText },
     { href: "/ai/chat", label: "Trợ lý GreenPlus", icon: BrainCircuit },
     { href: "/settings/store", label: "Cửa hàng của tôi", icon: Store },
+    { href: "/system", label: "Hệ thống", icon: ServerCog },
   ] },
 ];
 

@@ -1,12 +1,15 @@
-/** Local dev workflow: read-only Supabase checks, reconcile Docker sandbox, verify and launch 3 web apps.
- * `npm run dev:all` & `npm run dev` use this flow; `npm run web` bypasses Docker.
+/** Local dev workflow: start existing services and web TUI; explicit --update reconciles Docker.
+ * `npm run web` bypasses Docker.
  * No remote Supabase SQL push, PostgreSQL major upgrade, volume reset or production cutover.
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startExtras, startExisting, aiConfigured } from './docker-ops.mjs';
 import { connectLocalAdmin } from './three-tier-connect-admin.mjs';
+import { runWorkspace } from './dev-workspace.mjs';
+import {rootEnv,localRequested,prepareLocalCore,readLocalCore,localWebEnv} from './local-core.mjs';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -24,6 +27,13 @@ const requiredDevAllFiles = [
   'scripts/ci/three-tier-parity-audit.mjs',
   'scripts/ci/three-tier-store-inventory.mjs',
   'scripts/three-tier-docker.mjs',
+  'scripts/docker-ops.mjs',
+  'scripts/docker-tenant-worker.mjs',
+  'scripts/docker-automation-check.mjs',
+  'docker/three-tier/compose.storage.yaml',
+  'docker/three-tier/compose.db-admin.yaml',
+  'docker/three-tier/sql/catalog/003_automation.sql',
+  'docker/three-tier/sql/catalog/004_dynamic_lifecycle.sql',
   'scripts/three-tier-full-schema.mjs',
   'scripts/repair-three-tier-parity.mjs',
   'scripts/repair-three-tier-commerce.mjs',
@@ -61,19 +71,19 @@ export function assertDevAllFiles() {
   return requiredDevAllFiles.length + 25;
 }
 
-export function devAllSteps({ dockerUpdate = true, requireParity = false } = {}) {
+export function updateSteps({ requireParity = false } = {}) {
   return [
     { script: 'scripts/ci/dev-supabase-compatibility.mjs', args: [] },
-    { script: 'scripts/three-tier-docker.mjs', args: [dockerUpdate ? 'up' : 'check'] },
-    ...(dockerUpdate ? [] : [{ script: 'scripts/three-tier-full-schema.mjs', args: ['--check'] }]),
-    ...(dockerUpdate ? [{ script: 'scripts/three-tier-docker.mjs', args: ['check'] }] : []),
-    { script: 'scripts/ci/three-tier-parity-audit.mjs', args: requireParity ? ['--require-full-parity'] : [] },
+    // `up` applies and verifies SQL, role grants, RLS, and authenticated smoke.
+    { script: 'scripts/three-tier-docker.mjs', args: ['up'] },
+    // The live full-schema verification is already included in `up`.
+    { script: 'scripts/ci/three-tier-parity-audit.mjs', args: ['--static', ...(requireParity ? ['--require-full-parity'] : [])] },
     { script: 'scripts/ci/three-tier-store-inventory.mjs', args: [] },
   ];
 }
 
-function runStep({ script, args }, index, total) {
-  console.log(`[GreenPlus] Preflight ${index + 1}/${total}: ${script} ${args.join(' ')}`);
+function runStep({ script, args }, index, total, local = false) {
+  console.log(`[GreenPlus] Update ${index + 1}/${total}: ${script} ${args.join(' ')}`);
   if (script === 'scripts/three-tier-docker.mjs' || script === 'scripts/three-tier-full-schema.mjs') {
     // Check before Docker bootstrap generates any local secrets or changes volumes.
     const docker = spawnSync('docker', ['version'], { cwd: projectRoot, encoding: 'utf8', timeout: 30000, windowsHide: true });
@@ -83,6 +93,7 @@ function runStep({ script, args }, index, total) {
   const timeout = (script === 'scripts/three-tier-docker.mjs' && args[0] === 'up') || (script === 'scripts/three-tier-full-schema.mjs' && !args.includes('--check')) ? 1500000 : 240000;
   const result = spawnSync(process.execPath, [resolve(projectRoot, script), ...args], {
     cwd: projectRoot, stdio: 'inherit', timeout, windowsHide: true,
+    env: local ? {...process.env,GREENPLUS_DEV_SUPABASE_REMOTE_CHECK:"off",GREENPLUS_DEV_SUPABASE_STORAGE_LIVE:"false"} : process.env,
   });
   if (result.error || result.status !== 0)
     throw Error(`${script} ${args.join(' ')} failed: ${result.error?.message || `exit ${result.status}`}. No Docker volumes were removed.`);
@@ -90,36 +101,37 @@ function runStep({ script, args }, index, total) {
 
 async function main() {
   if (process.env.CI === 'true' || process.env.NODE_ENV === 'production')
-    throw Error('dev:all is local-only; it must not run in CI or production.');
-  assertDevAllFiles();
-  const steps = devAllSteps({
-    dockerUpdate: process.env.GREENPLUS_DEV_DOCKER_UPDATE !== 'false',
-    requireParity: process.env.GREENPLUS_DEV_REQUIRE_FULL_PARITY === 'true',
-  });
-  for (const [index, step] of steps.entries()) runStep(step, index, steps.length);
-  // The actual Next.js workspace env must be linked; never overwrite an explicit remote target.
-  const linked = await connectLocalAdmin();
-  console.log(`[GreenPlus] Admin ↔ Docker Local: ${linked.changed ? 'configured' : 'ready'}.`);
-  console.log('[GreenPlus] Docker sandbox up-to-date and verified. Supabase read-only audit above; full production parity is NOT assumed.');
-  console.log('[GreenPlus] Starting Admin, Client and Shipper through Turbo...');
-  const child = spawn('npm run web', {
-    cwd: projectRoot, stdio: 'inherit', shell: true, env: process.env,
-  });
-  let stopping = false;
-  for (const signal of ['SIGINT', 'SIGTERM']) {
-    process.on(signal, () => {
-      if (stopping) return;
-      stopping = true;
-      if (process.platform !== 'win32') child.kill(signal);
-    });
+    throw Error('dev is local-only; it must not run in CI or production.');
+  const args = process.argv.slice(2);
+  if (args.length && (args.length !== 1 || args[0] !== '--update')) throw Error('Use npm run dev or npm run update.');
+  const base = rootEnv();
+  const local = localRequested(base);
+  if (base.GREENPLUS_LOCAL_DATA_DIR) process.env.GREENPLUS_LOCAL_DATA_DIR=base.GREENPLUS_LOCAL_DATA_DIR;
+  const update = args[0] === '--update';
+  if (update) {
+    assertDevAllFiles();
+    const steps = updateSteps({requireParity: process.env.GREENPLUS_DEV_REQUIRE_FULL_PARITY === 'true'});
+    for (const [index, step] of steps.entries()) runStep(step,index,steps.length,local);
+    startExtras();
+    await startExisting(); // lightweight readiness only, including the newly prepared services
+    await connectLocalAdmin({checkOnly:true});
+    if (local) await prepareLocalCore();
+    console.log('[GreenPlus] Update complete. Local Docker reconciled; no remote writes. Run npm run dev.');
+    return;
   }
-  child.on('error', error => { console.error(`[GreenPlus] Cannot start web apps: ${error.message}`); process.exitCode = 1; });
-  child.on('exit', (code, signal) => { process.exitCode = code ?? (signal ? 130 : 1); });
+  console.log('[GreenPlus] Fast start: existing Docker containers only. Use npm run update for synchronization.');
+  await startExisting();
+  await connectLocalAdmin({checkOnly:true});
+  console.log('[GreenPlus] Starting ordered workspace: Admin, Shipper, Client, Docker and service logs...');
+  const webEnv = local ? localWebEnv(rootEnv(), await readLocalCore()) : {...rootEnv(),GREENPLUS_DOCKER:"false",GREENPLUS_TENANCY_DEMO:"false",GREENPLUS_DOCKER_REMOTE_ENABLED:"false",GREENPLUS_TENANT_DATA_READ_PRODUCTS:"false",GREENPLUS_TENANT_DATA_READ_CATEGORIES:"false"};
+  console.log(`[GreenPlus] Core backend: ${local ? "Supabase Local (Docker)" : "Supabase configured in root env"}`);
+  await runWorkspace({root:projectRoot,withAI:aiConfigured(),webEnv});
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch(error => {
     console.error(`[GreenPlus] BLOCKED: ${error.message}`);
+    console.error('[GreenPlus] If services are missing or outdated: npm run update.');
     console.error('[GreenPlus] For web-only development: npm run web (does not update/check Docker).');
     process.exitCode = 1;
   });

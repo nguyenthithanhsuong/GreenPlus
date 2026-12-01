@@ -120,23 +120,23 @@ npx supabase db push --dry-run --remote
 # ============================================================
 
 # Lệnh xem kế hoạch PostgreSQL 17 migrations (KHÔNG CẦN DOCKER):
-npm run docker:three-tier:full-plan
+npm run docker:full-plan
 
 
 # Lệnh xác minh 5 schema PostgreSQL 17 thực tế (CHỈ ĐỌC):
-npm run docker:three-tier:full-check
+npm run docker:full-check
 
 
 # Lệnh kiểm tra Docker Three-tier:
-npm run docker:three-tier:check
+npm run docker:check
 
 
 # Lệnh audit Docker Three-tier:
-npm run docker:three-tier:audit
+npm run docker:audit
 
 
 # Lệnh kiểm tra danh sách cửa hàng/tenant trong Docker:
-npm run docker:three-tier:stores
+npm run docker:stores
 
 
 # Lệnh xem trạng thái tất cả Docker containers:
@@ -184,12 +184,15 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 # 6. CHẠY DỰ ÁN GREENPLUS
 # ============================================================
 
-# Lệnh khởi động toàn bộ hệ thống (có thể cập nhật Docker local):
-npm run dev:all
+# Đồng bộ Docker local khi cài mới hoặc thay đổi schema/config:
+npm run update
+
+# Lệnh khởi động toàn bộ hệ thống (không cập nhật Docker local):
+npm run dev
 
 
 # Lệnh khởi động nhanh các ứng dụng web:
-npm run dev:fast
+npm run web
 
 
 # ============================================================
@@ -277,13 +280,13 @@ node scripts/ci/supabase-migration-gate.mjs --static
 #   npm run supabase:migrations:status
 
 # Kiểm tra PostgreSQL 17:
-#   npm run docker:three-tier:full-check
+#   npm run docker:full-check
 
 # Kiểm tra source nhưng không chạy Playwright:
 #   npm run check-all
 
 # Chạy toàn bộ GreenPlus:
-#   npm run dev:all
+#   npm run dev
 
 
 # ============================================================

@@ -7,6 +7,7 @@ x-greenplus-logging: &greenplus-logging
     max-file: '3'
 services:
   shared-db:
+    networks: [data-plane]
     image: postgres:16-alpine
     mem_limit: 768m
     shm_size: 128m
@@ -20,11 +21,12 @@ services:
       - shared_data:/var/lib/postgresql/data
       - ./sql/shared:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d greenplus_demo"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d greenplus_demo"]
       interval: 5s
       timeout: 3s
       retries: 12
   enterprise-a-db:
+    networks: [data-plane]
     image: postgres:16-alpine
     mem_limit: 512m
     shm_size: 128m
@@ -38,11 +40,12 @@ services:
       - enterprise_a_data:/var/lib/postgresql/data
       - ./sql/enterprise-a:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d enterprise_a"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d enterprise_a"]
       interval: 5s
       timeout: 3s
       retries: 12
   enterprise-b-db:
+    networks: [data-plane]
     image: postgres:16-alpine
     mem_limit: 512m
     shm_size: 128m
@@ -56,13 +59,14 @@ services:
       - enterprise_b_data:/var/lib/postgresql/data
       - ./sql/enterprise-b:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d enterprise_b"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d enterprise_b"]
       interval: 5s
       timeout: 3s
       retries: 12
   # One-shot, idempotent, and safe on EXISTING volumes. All SQL runs inside the Docker lab.
   # PostgREST no longer connects as the PostgreSQL superuser.
   shared-rest-auth:
+    networks: [data-plane]
     image: postgres:16-alpine
     logging: *greenplus-logging
     mem_limit: 256m
@@ -82,6 +86,7 @@ services:
         -f /sql/auth/005_postgrest_authenticator.sql
     restart: "no"
   enterprise-a-rest-auth:
+    networks: [data-plane]
     image: postgres:16-alpine
     logging: *greenplus-logging
     mem_limit: 256m
@@ -101,6 +106,7 @@ services:
         -f /sql/auth/005_postgrest_authenticator.sql
     restart: "no"
   enterprise-b-rest-auth:
+    networks: [data-plane]
     image: postgres:16-alpine
     logging: *greenplus-logging
     mem_limit: 256m
@@ -120,6 +126,7 @@ services:
         -f /sql/auth/005_postgrest_authenticator.sql
     restart: "no"
   shared-rest:
+    networks: [data-plane]
     image: postgrest/postgrest:v12.2.8
     logging: *greenplus-logging
     mem_limit: 256m
@@ -127,9 +134,11 @@ services:
       PGRST_DB_URI: postgresql://greenplus_postgrest:${DEMO_POSTGREST_PASSWORD:?Run node scripts/three-tier-docker.mjs init}@shared-db:5432/greenplus_demo
       PGRST_DB_SCHEMAS: public,pro_a,pro_b
       PGRST_DB_ANON_ROLE: web_anon
+      PGRST_DB_POOL: "8"
     depends_on:
       shared-rest-auth: { condition: service_completed_successfully }
   enterprise-a-rest:
+    networks: [data-plane]
     image: postgrest/postgrest:v12.2.8
     logging: *greenplus-logging
     mem_limit: 256m
@@ -137,9 +146,11 @@ services:
       PGRST_DB_URI: postgresql://greenplus_postgrest:${DEMO_POSTGREST_PASSWORD:?Run node scripts/three-tier-docker.mjs init}@enterprise-a-db:5432/enterprise_a
       PGRST_DB_SCHEMAS: public
       PGRST_DB_ANON_ROLE: web_anon
+      PGRST_DB_POOL: "8"
     depends_on:
       enterprise-a-rest-auth: { condition: service_completed_successfully }
   enterprise-b-rest:
+    networks: [data-plane]
     image: postgrest/postgrest:v12.2.8
     logging: *greenplus-logging
     mem_limit: 256m
@@ -147,9 +158,65 @@ services:
       PGRST_DB_URI: postgresql://greenplus_postgrest:${DEMO_POSTGREST_PASSWORD:?Run node scripts/three-tier-docker.mjs init}@enterprise-b-db:5432/enterprise_b
       PGRST_DB_SCHEMAS: public
       PGRST_DB_ANON_ROLE: web_anon
+      PGRST_DB_POOL: "8"
     depends_on:
       enterprise-b-rest-auth: { condition: service_completed_successfully }
+  catalog-db:
+    networks: [data-plane]
+    image: postgres:16-alpine
+    mem_limit: 256m
+    logging: *greenplus-logging
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DEMO_POSTGRES_PASSWORD:?Set DEMO_POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: greenplus_catalog
+    volumes:
+      - catalog_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d greenplus_catalog"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  catalog-init:
+    networks: [data-plane]
+    image: postgres:16-alpine
+    logging: *greenplus-logging
+    mem_limit: 128m
+    environment:
+      PGPASSWORD: ${DEMO_POSTGRES_PASSWORD:?Set DEMO_POSTGRES_PASSWORD in .env}
+      DEMO_POSTGREST_PASSWORD: ${DEMO_POSTGREST_PASSWORD:?Run node scripts/three-tier-docker.mjs init}
+    volumes:
+      - ./sql/catalog:/sql/catalog:ro
+      - ./sql/auth:/sql/auth:ro
+    depends_on:
+      catalog-db: { condition: service_healthy }
+      shared-db: { condition: service_healthy }
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        psql -q -h catalog-db -U postgres -d greenplus_catalog -X -v ON_ERROR_STOP=1 -f /sql/catalog/001_catalog.sql
+        psql -q -h catalog-db -U postgres -d greenplus_catalog -X -v ON_ERROR_STOP=1 -f /sql/catalog/003_automation.sql
+        psql -q -h catalog-db -U postgres -d greenplus_catalog -X -v ON_ERROR_STOP=1 -f /sql/catalog/004_dynamic_lifecycle.sql
+        psql -q -h catalog-db -U postgres -d greenplus_catalog -X -v ON_ERROR_STOP=1 -v "rest_password=$${DEMO_POSTGREST_PASSWORD}" -f /sql/auth/005_postgrest_authenticator.sql
+        psql -q -h shared-db -U postgres -d greenplus_demo -X -v ON_ERROR_STOP=1 -c "COPY (SELECT store_id,name,tier,slot,created_at FROM public.demo_stores) TO STDOUT WITH CSV" > /tmp/greenplus-legacy-catalog.csv
+        psql -q -h catalog-db -U postgres -d greenplus_catalog -X -v ON_ERROR_STOP=1 -f /sql/catalog/import-legacy.sql
+        rm -f /tmp/greenplus-legacy-catalog.csv
+    restart: "no"
+  catalog-rest:
+    networks: [data-plane]
+    image: postgrest/postgrest:v12.2.8
+    logging: *greenplus-logging
+    mem_limit: 128m
+    environment:
+      PGRST_DB_URI: postgresql://greenplus_postgrest:${DEMO_POSTGREST_PASSWORD:?Run node scripts/three-tier-docker.mjs init}@catalog-db:5432/greenplus_catalog
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: web_anon
+      PGRST_DB_POOL: "5"
+    depends_on:
+      catalog-init: { condition: service_completed_successfully }
   gateway:
+    networks: [default, data-plane]
     logging: *greenplus-logging
     mem_limit: 256m
     build:
@@ -157,6 +224,7 @@ services:
       dockerfile: docker/three-tier/gateway/Dockerfile
     environment:
       DEMO_GATEWAY_KEY: ${DEMO_GATEWAY_KEY:?Set DEMO_GATEWAY_KEY in .env}
+      DEMO_CATALOG_REST_URL: http://catalog-rest:3000
       DEMO_SHARED_REST_URL: http://shared-rest:3000
       DEMO_ENTERPRISE_A_REST_URL: http://enterprise-a-rest:3000
       DEMO_ENTERPRISE_B_REST_URL: http://enterprise-b-rest:3000
@@ -169,6 +237,7 @@ services:
       retries: 20
       start_period: 15s
     depends_on:
+      - catalog-rest
       - shared-rest
       - enterprise-a-rest
       - enterprise-b-rest
@@ -176,6 +245,10 @@ services:
 volumes:
   # Preserve existing PG16 named volumes exactly as originally declared.
   # Adding labels to existing volumes makes Docker Compose request a destructive recreate.
+  catalog_data:
   shared_data:
   enterprise_a_data:
   enterprise_b_data:
+networks:
+  data-plane:
+    internal: true

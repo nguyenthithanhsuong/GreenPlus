@@ -126,7 +126,7 @@ function verifyHistory(history, t, requireComplete) {
     if (row.digest !== expected.sha256) throw Error(`${t.service}: migration checksum mismatch at ${key}. Stop; inspect drift.`);
   }
   if (requireComplete && history.length !== allowed.size) {
-    throw Error(`${t.service}: only ${history.length}/${allowed.size} migrations applied. Run npm run docker:three-tier:full-migrate.`);
+    throw Error(`${t.service}: only ${history.length}/${allowed.size} migrations applied. Run npm run docker:full-migrate.`);
   }
 }
 // Pure SQL builder is also exercised by offline regression tests: a previously
@@ -197,7 +197,7 @@ function verifyCanonicalObjects(t) {
         .split(/\r?\n/).filter(Boolean);
       throw Error(`${t.service}/${schema}: canonical table/RLS/RPC verification failed. ${details.length ? details.join('; ') : 'No failing predicate found; check scalar verdict and Docker output (' + JSON.stringify(result.slice(0, 100)) + ').'}`);
     }
-    console.log(`PASS ${t.service}/${schema}: 46 canonical SQL tables, support RLS, checkout and submission-quota RPCs`);
+    console.log(`PASS ${t.service}/${schema}: ${canonicalTableNames.length} canonical SQL tables, support RLS, checkout and submission-quota RPCs`);
   }
 }
 

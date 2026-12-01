@@ -19,7 +19,10 @@
       "persistent": true
     },
     "build": {
-      "outputs": ["dist/**", ".next/**"]
+      "outputs": [
+        "dist/**",
+        ".next/**"
+      ]
     },
     "lint": {},
     "typecheck": {
@@ -27,6 +30,22 @@
       "cache": true
     },
     "start": {
+      "cache": false,
+      "persistent": true
+    },
+    "//#service:pgadmin": {
+      "cache": false,
+      "persistent": true
+    },
+    "//#service:storage": {
+      "cache": false,
+      "persistent": true
+    },
+    "//#service:worker": {
+      "cache": false,
+      "persistent": true
+    },
+    "//#service:ai": {
       "cache": false,
       "persistent": true
     }
