@@ -12,11 +12,11 @@ services:
         SENTRY_DSN_ADMIN: ${SENTRY_DSN_ADMIN:-}
     environment:
       NODE_ENV: production
-      PORT: 3001
+      PORT: 3002
       GREENPLUS_AI_SERVICE_URL: http://ai-assist:8100
       GREENPLUS_AI_SERVICE_KEY: ${GREENPLUS_AI_SERVICE_KEY:-}
       GREENPLUS_AI_DOCKER_INTERNAL: "true"
-      NEXT_PUBLIC_WEB_CLIENT_URL: ${NEXT_PUBLIC_WEB_CLIENT_URL:-http://localhost:3001}
+      NEXT_PUBLIC_WEB_CLIENT_URL: ${NEXT_PUBLIC_WEB_CLIENT_URL:-http://localhost:3002}
       NEXT_PUBLIC_WEB_ADMIN_URL: ${NEXT_PUBLIC_WEB_ADMIN_URL:-http://localhost:3000}
       NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
@@ -29,9 +29,9 @@ services:
       SENTRY_DSN_ADMIN: ${SENTRY_DSN_ADMIN:-}
       BETTER_STACK_SOURCE_TOKEN: ${BETTER_STACK_SOURCE_TOKEN:-}
     expose:
-      - "3001"
+      - "3002"
     ports:
-      - "${WEB_CLIENT_PORT:-3001}:3001"
+      - "${WEB_CLIENT_PORT:-3002}:3002"
 
   web-admin:
     build:
@@ -50,7 +50,7 @@ services:
       GREENPLUS_AI_SERVICE_URL: http://ai-assist:8100
       GREENPLUS_AI_SERVICE_KEY: ${GREENPLUS_AI_SERVICE_KEY:-}
       GREENPLUS_AI_DOCKER_INTERNAL: "true"
-      NEXT_PUBLIC_WEB_CLIENT_URL: ${NEXT_PUBLIC_WEB_CLIENT_URL:-http://localhost:3001}
+      NEXT_PUBLIC_WEB_CLIENT_URL: ${NEXT_PUBLIC_WEB_CLIENT_URL:-http://localhost:3002}
       NEXT_PUBLIC_WEB_ADMIN_URL: ${NEXT_PUBLIC_WEB_ADMIN_URL:-http://localhost:3000}
       NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
@@ -73,7 +73,7 @@ services:
       dockerfile: web-shipper/Dockerfile
     environment:
       NODE_ENV: production
-      PORT: 3002
+      PORT: 3001
       GREENPLUS_AI_SERVICE_URL: http://ai-assist:8100
       GREENPLUS_AI_SERVICE_KEY: ${GREENPLUS_AI_SERVICE_KEY:-}
       GREENPLUS_AI_DOCKER_INTERNAL: "true"
@@ -82,9 +82,9 @@ services:
       AUTH_HANDOFF_SECRET: ${AUTH_HANDOFF_SECRET:-}
       AUTH_SESSION_SECRET: ${AUTH_SESSION_SECRET:-}
     expose:
-      - "3002"
+      - "3001"
     ports:
-      - "${WEB_SHIPPER_PORT:-3002}:3002"
+      - "${WEB_SHIPPER_PORT:-3001}:3001"
 
   nginx:
     image: nginx:1.27-alpine

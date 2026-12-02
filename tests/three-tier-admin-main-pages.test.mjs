@@ -27,5 +27,5 @@ test('Local development port assignment follows requested roles', () => {
   const admin = JSON.parse(read('web-admin/package.json'));
   const client = JSON.parse(read('web-client/package.json'));
   assert.match(admin.scripts.dev, /-p 3000$/);
-  assert.match(client.scripts.dev, /-p 3001$/);
+  assert.match(client.scripts.dev, /-p 3002$/);
 });

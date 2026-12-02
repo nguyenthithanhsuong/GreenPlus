@@ -4,8 +4,8 @@ import path from "node:path";
 
 const apps = [
   { name: "Admin", folder: "web-admin", port: 3000 },
-  { name: "Client", folder: "web-client", port: 3001 },
-  { name: "Shipper", folder: "web-shipper", port: 3002 },
+  { name: "Client", folder: "web-client", port: 3002 },
+  { name: "Shipper", folder: "web-shipper", port: 3001 },
 ];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

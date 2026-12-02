@@ -52,7 +52,13 @@
     "service:storage": "node scripts/docker-ops.mjs storage-logs",
     "service:worker": "node scripts/docker-tenant-worker.mjs",
     "service:ai": "node scripts/docker-ops.mjs ai-logs",
-    "docker:seed-admin": "node scripts/local-core.mjs seed"
+    "docker:seed-admin": "node scripts/local-core.mjs seed",
+    "docker:local:prepare": "node scripts/local-core.mjs prepare",
+    "docker:local:check": "node scripts/local-core.mjs check",
+    "docker:local:diagnose": "node scripts/local-diagnose.mjs",
+    "docker:local:seed-demo": "node scripts/local-demo-seed.mjs",
+    "docker:local:catalog:copy": "node scripts/local-catalog-copy.mjs",
+    "docker:ai:update": "node scripts/docker-ops.mjs ai-update"
   },
   "devDependencies": {
     "@types/node": "^25.9.2",

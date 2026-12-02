@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+const workspace=new URL('../scripts/dev-workspace.mjs',import.meta.url).href;
+function fixture(run){const root=mkdtempSync(join(tmpdir(),'gp-portal-'));try{for(const name of ['admin','client','shipper']){const dir=join(root,'web-'+name);mkdirSync(join(dir,'node_modules/next/dist/bin'),{recursive:true});writeFileSync(join(dir,'package.json'),'{}');writeFileSync(join(dir,'node_modules/next/dist/bin/next.js'),`console.log('NEXT MOCK '+JSON.stringify(process.argv.slice(2)));console.log('BACKEND '+process.env.NEXT_PUBLIC_SUPABASE_URL);console.error('MOCK startup diagnostic');process.exit(Number(process.env.GP_TEST_EXIT||0));`);}return run(root);}finally{rmSync(root,{recursive:true,force:true});}}
+function launch(root,portal,exit){return spawnSync(process.execPath,['--input-type=module','-e',`import {runWorkspace} from ${JSON.stringify(workspace)};await runWorkspace({root:${JSON.stringify(root)},portal:${JSON.stringify(portal)},withLab:false,withAI:false,webEnv:{...process.env,GREENPLUS_DOCKER:'true',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:54321',GP_TEST_EXIT:${JSON.stringify(String(exit))}}});`],{encoding:'utf8',timeout:10000});}
+test('single portal preserves Next output and exit status, local environment and loopback bind',()=>fixture(root=>{const r=launch(root,'admin',7);assert.equal(r.status,7,r.stderr);assert.match(r.stdout,/Starting web-admin.*direct console/);assert.match(r.stdout,/NEXT MOCK \["dev","--webpack","-p","3000","-H","127\.0\.0\.1"\]/);assert.match(r.stdout,/BACKEND http:\/\/127\.0\.0\.1:54321/);assert.match(r.stderr,/MOCK startup diagnostic/);assert.match(r.stderr,/exited unexpectedly \(code=7/);assert.doesNotMatch(r.stdout,/web-client|web-shipper/);}));
+test('unexpected clean exit is not reported as successful startup',()=>fixture(root=>{const r=launch(root,'shipper',0);assert.equal(r.status,1,r.stderr);assert.match(r.stdout,/"3001"/);assert.match(r.stderr,/exited unexpectedly \(code=0/);}));
+test('multi-portal clean exits surface diagnostics and return nonzero without a TTY',()=>fixture(root=>{const r=launch(root,null,0);assert.equal(r.status,1,r.stderr);for(const name of ['admin','shipper','client']){assert.match(r.stdout,new RegExp('\\[web-'+name+'\\] MOCK startup diagnostic'));assert.match(r.stderr,new RegExp('web-'+name+' exited unexpectedly'));}}));

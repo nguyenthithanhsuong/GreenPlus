@@ -4,7 +4,18 @@ services:
       context: ./services/ai-assist
     image: greenplus/ai-assist:local
     restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.5
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
       AI_SERVICE_KEY: ${GREENPLUS_AI_SERVICE_KEY:?Set a private 32+ byte AI key}
       AI_LLM_URL: ${AI_LLM_URL:-}
       AI_LLM_KEY: ${AI_LLM_KEY:-}

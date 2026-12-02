@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startExtras, startExisting, aiConfigured } from './docker-ops.mjs';
+import { startExtras, startExisting, aiConfigured, startAI, prepareAI } from './docker-ops.mjs';
 import { connectLocalAdmin } from './three-tier-connect-admin.mjs';
 import { runWorkspace } from './dev-workspace.mjs';
 import {rootEnv,localRequested,prepareLocalCore,readLocalCore,localWebEnv} from './local-core.mjs';
@@ -103,29 +103,34 @@ async function main() {
   if (process.env.CI === 'true' || process.env.NODE_ENV === 'production')
     throw Error('dev is local-only; it must not run in CI or production.');
   const args = process.argv.slice(2);
-  if (args.length && (args.length !== 1 || args[0] !== '--update')) throw Error('Use npm run dev or npm run update.');
+  const portal=args[0]?.match(/^--portal=(admin|client|shipper)$/)?.[1]??null;
+  if(args.length&&(args.length!==1||(args[0]!=='--update'&&!portal)))throw Error('Use npm run dev [-- --portal=admin|client|shipper] or npm run update.');
   const base = rootEnv();
   const local = localRequested(base);
   if (base.GREENPLUS_LOCAL_DATA_DIR) process.env.GREENPLUS_LOCAL_DATA_DIR=base.GREENPLUS_LOCAL_DATA_DIR;
   const update = args[0] === '--update';
+  const lab = !local || base.GREENPLUS_DOCKER_LAB === 'true';
   if (update) {
+    if(local) await prepareLocalCore();
+    if(!lab){if(base.GREENPLUS_LOCAL_AI==='true')prepareAI();console.log('[GreenPlus] Local core updated; lab is opt-in. Run npm run dev.');return;}
     assertDevAllFiles();
     const steps = updateSteps({requireParity: process.env.GREENPLUS_DEV_REQUIRE_FULL_PARITY === 'true'});
     for (const [index, step] of steps.entries()) runStep(step,index,steps.length,local);
     startExtras();
     await startExisting(); // lightweight readiness only, including the newly prepared services
     await connectLocalAdmin({checkOnly:true});
-    if (local) await prepareLocalCore();
     console.log('[GreenPlus] Update complete. Local Docker reconciled; no remote writes. Run npm run dev.');
     return;
   }
   console.log('[GreenPlus] Fast start: existing Docker containers only. Use npm run update for synchronization.');
+  if(local&&!lab){const webEnv={...localWebEnv(base,await readLocalCore()),GREENPLUS_TENANCY_DEMO:'false',GREENPLUS_AI_RUNTIME:'serverless'};let withAI=false;if(base.GREENPLUS_LOCAL_AI==='true'){try{startAI();withAI=true;webEnv.GREENPLUS_AI_RUNTIME='docker';webEnv.GREENPLUS_AI_SERVICE_URL='http://127.0.0.1:8100';}catch{console.warn('[GreenPlus] Optional AI Docker unavailable; using serverless AI. Run npm run docker:ai:update.');}}console.log('[GreenPlus] Lean Local core: no lab/worker containers started; AI='+webEnv.GREENPLUS_AI_RUNTIME);await runWorkspace({root:projectRoot,withAI,withLab:false,portal,webEnv});return;}
   await startExisting();
   await connectLocalAdmin({checkOnly:true});
   console.log('[GreenPlus] Starting ordered workspace: Admin, Shipper, Client, Docker and service logs...');
   const webEnv = local ? localWebEnv(rootEnv(), await readLocalCore()) : {...rootEnv(),GREENPLUS_DOCKER:"false",GREENPLUS_TENANCY_DEMO:"false",GREENPLUS_DOCKER_REMOTE_ENABLED:"false",GREENPLUS_TENANT_DATA_READ_PRODUCTS:"false",GREENPLUS_TENANT_DATA_READ_CATEGORIES:"false"};
   console.log(`[GreenPlus] Core backend: ${local ? "Supabase Local (Docker)" : "Supabase configured in root env"}`);
-  await runWorkspace({root:projectRoot,withAI:aiConfigured(),webEnv});
+  if(portal)await runWorkspace({root:projectRoot,withAI:aiConfigured(),portal,webEnv});
+  else await runWorkspace({root:projectRoot,withAI:aiConfigured(),webEnv});
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

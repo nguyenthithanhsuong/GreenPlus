@@ -6,7 +6,7 @@ const id='00000000-0000-4000-8000-000000000001';
 test('dev workspace has deterministic user requested ordering with optional AI last',()=>{
  assert.deepEqual(workspaceTasks(true).map(t=>t.name),['web-admin','web-shipper','web-client','docker','pgadmin','storage','ai']);
  assert.deepEqual(workspaceTasks(false).map(t=>t.name),['web-admin','web-shipper','web-client','docker','pgadmin','storage']);
- assert.deepEqual(workspaceTasks().slice(0,3).map(t=>t.port),[3000,3002,3001]);
+ assert.deepEqual(workspaceTasks().slice(0,3).map(t=>t.port),[3000,3001,3002]);
  assert.equal(workspaceTasks()[3].worker,true);assert.equal(workspaceTasks()[3].service,'gateway');
 });
 test('TUI strips terminal escape sequences; worker receives cooperative stop instead of force kill',()=>{

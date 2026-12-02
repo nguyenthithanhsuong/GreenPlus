@@ -56,9 +56,9 @@ node scripts/ci/dev-supabase-compatibility.mjs
 npm run supabase:migrations:status
 # For optional HTTP route prewarming, use a second terminal: node scripts/prewarm-dev.mjs
 # Or start individual apps
-npm run web:client   # Port 3001
+npm run web:client   # Port 3002
 npm run web:admin    # Port 3000
-npm run web:shipper  # Port 3002
+npm run web:shipper  # Port 3001
 
 # Check code quality
 npm run lint        # ESLint
@@ -70,9 +70,9 @@ npm run build       # Full production build
 
 ```
 GreenPlus/
-├── web-client/          # Customer-facing app (dev Port 3001)
+├── web-client/          # Customer-facing app (dev Port 3002)
 ├── web-admin/           # Admin dashboard (dev Port 3000)
-├── web-shipper/         # Shipper app (Port 3002)
+├── web-shipper/         # Shipper app (Port 3001)
 ├── packages/supabase-shared/ # Shared utilities
 ├── nginx/               # Gateway reverse proxy
 ├── .github/workflows/   # CI/CD pipelines
@@ -130,9 +130,9 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=       # Admin app only — protected API routes
 SUPABASE_PASS=                   # DB direct connection / migrations
 AUTH_HANDOFF_SECRET=             # Shared server-side signing key for Admin, Client and Shipper (32+ bytes)
-NEXT_PUBLIC_WEB_CLIENT_URL=http://localhost:3001
+NEXT_PUBLIC_WEB_CLIENT_URL=http://localhost:3002
 NEXT_PUBLIC_WEB_ADMIN_URL=http://localhost:3000
-NEXT_PUBLIC_WEB_SHIPPER_URL=http://localhost:3002
+NEXT_PUBLIC_WEB_SHIPPER_URL=http://localhost:3001
 
 # Optional
 SENTRY_DSN_ADMIN=
@@ -329,8 +329,8 @@ docker-compose build --no-cache
 
 ### Deployment notes (November 2026)
 
-- Development: Admin `http://localhost:3000`, Client `http://localhost:3001`, Shipper `http://localhost:3002`, three-tier gateway `http://127.0.0.1:4100`.
-- The **full** `docker-compose.yml` keeps **internal** client `3000`, admin `3001`, shipper `3002` for image compatibility, but maps default **host** Admin to `3000`, Client to `3001`. Never run it alongside the Next.js development servers on the same host ports.
+- Development: Admin `http://localhost:3000`, Client `http://localhost:3002`, Shipper `http://localhost:3001`, three-tier gateway `http://127.0.0.1:4100`.
+- The **full** `docker-compose.yml` uses Admin `3000`, Shipper `3001`, Client `3002` for both internal and default host ports. Never run it alongside the Next.js development servers on the same host ports.
 - `npm run dev` starts existing local Docker database and support services, not the full production web Docker Compose stack, before launching the ordered GreenPlus TUI. Use `npm run update` to prepare them first.
 - To deploy to Vercel, configure three projects with Root Directories `web-admin`, `web-client`, and `web-shipper`. Configure their respective environment variables without exposing service-role/session secrets as `NEXT_PUBLIC_*`.
 - Client and Shipper are installable PWAs; Android TWA setup requires deployed HTTPS origins and signing certificate fingerprints. See `docs/VERCEL_MOBILE_RELEASE.md`.

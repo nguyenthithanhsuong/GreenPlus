@@ -55,7 +55,7 @@ export async function askAi(actor:AiActor,question:unknown,conversationId?:unkno
   const {data:approved,error:knowledgeError}=orderInsight?{data:[],error:null}:await db.from("ai_knowledge")
     .select("id,question,answer").eq("store_id",actor.storeId)
     .eq("enabled",true).eq("review_status","approved").is("deleted_at",null)
-    .in("audience",knowledgeAudiencesForRole(actor.role)).limit(75);
+    .in("audience",knowledgeAudiencesForRole(actor.role)).order("updated_at",{ascending:false}).order("id",{ascending:true}).limit(75);
   const knowledge=resultOrFail(approved,knowledgeError);
   const response=orderInsight??await runChat({store_id:actor.storeId,role:actor.role,question:query,
     knowledge:knowledge.map((row)=>({id:row.id,question:row.question,answer:row.answer})),history,...preferences});
@@ -67,5 +67,5 @@ export async function askAi(actor:AiActor,question:unknown,conversationId?:unkno
     confidence:Math.max(0,Math.min(1,Number(response.confidence??0))),source_ids:sources,
     handoff:response.handoff===true}).select("id").single();
   resultOrFail(data,error);
-  return {conversationId:id,answer,mode:response.mode,level:preferences.level,confidence:response.confidence,sources,handoff:response.handoff,degraded:response.degraded===true};
+  return {conversationId:id,answer,mode:response.mode,level:preferences.level,confidence:response.confidence,sources,sourceDetails:knowledge.filter(row=>sources.includes(row.id)).map(row=>({id:row.id,question:row.question})),handoff:response.handoff,degraded:response.degraded===true};
 }

@@ -35,7 +35,7 @@ try {
     compose(['config', '-q'], env, 30000);
     compose(['up', '-d', '--build', '--wait', '--wait-timeout', '240'], env, 1800000);
     compose(['exec','-T','web-admin','node','scripts/ci/check-docker-container-gateway.mjs'], env, 60000);
-    console.log('PASS: Docker web stack is running. Admin (3000) can switch Supabase ↔ Docker on the private network; Client (3001) / Shipper (3002) retain Supabase.');
+    console.log('PASS: Docker web stack is running. Admin (3000) can switch Supabase ↔ Docker on the private network; Client (3002) / Shipper (3001) retain Supabase.');
   } else if (action === 'check') {
     const env = bridgeEnv();
     compose(['config', '-q'], env, 30000);

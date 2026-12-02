@@ -769,11 +769,25 @@ export default function Orders() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
+  type SavedAddress = {id:string;label:string;address:string;latitude:number;longitude:number;is_default:boolean};
+  const [addressList,setAddressList]=useState<{userId:string;items:SavedAddress[]}>({userId:'',items:[]});
+  const [addressChoice,setAddressChoice]=useState<{userId:string;id:string}>({userId:'',id:''});
+  const activeUser=user?.user_id??'';
+  const savedAddresses=addressList.userId===activeUser?addressList.items:[];
+  const chosenAddressId=addressChoice.userId===activeUser?addressChoice.id:'';
+  const activeAddress=chosenAddressId==='profile'?undefined:savedAddresses.find(a=>a.id===chosenAddressId)||savedAddresses.find(a=>a.is_default);
+  const activeDeliveryAddress=(activeAddress?.address??user?.address??'').trim();
+  useEffect(()=>{
+    if(!activeUser||!isAuthenticated)return;
+    const controller=new AbortController();
+    fetch('/api/account/addresses',{cache:'no-store',signal:controller.signal}).then(async r=>r.ok?await r.json():{items:[]}).then(d=>{if(!controller.signal.aborted)setAddressList({userId:activeUser,items:Array.isArray(d.items)?d.items:[]});}).catch(()=>{/* Profile address remains available if the address book is unavailable. */});
+    return()=>controller.abort();
+  },[activeUser,isAuthenticated]);
   const [cartItems, setCartItems] = useState<CartItemView[]>([]);
   const [cartTotal, setCartTotal] = useState(0);
   // Quote is keyed to the active store/address: stale responses cannot be used for checkout.
   // Do not synchronously set state inside an effect (React 19 lint rule).
-  const shippingQuoteKey = JSON.stringify([storeId, (user?.address ?? '').trim(), isAuthenticated]);
+  const shippingQuoteKey = JSON.stringify([storeId,activeUser,activeDeliveryAddress,activeAddress?.id,activeAddress?.latitude,activeAddress?.longitude,isAuthenticated]);
   const [shippingState, setShippingState] = useState<{
     key:string;
     quote:{fee:number;distanceKind:string}|null;
@@ -783,12 +797,12 @@ export default function Orders() {
   const shippingQuoteError = shippingState.key === shippingQuoteKey ? shippingState.error : null;
   const deliveryFee = shippingQuote?.fee ?? DEFAULT_DELIVERY_FEE;
   useEffect(() => {
-    const address = (user?.address ?? '').trim();
+    const address = activeDeliveryAddress;
     if (!storeId || !address || !isAuthenticated) return;
     const controller = new AbortController();
     storeFetch('/api/shipping/quote', {
       method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({storeId,deliveryAddress:address}), signal:controller.signal,
+      body: JSON.stringify({storeId,deliveryAddress:address,deliveryAddressId:activeAddress?.id}), signal:controller.signal,
     }).then(async response => {
       const result = await response.json() as {fee?:number;distanceKind?:string;error?:string};
       if (!response.ok || typeof result.fee !== 'number' || !Number.isFinite(result.fee) || result.fee < 0)
@@ -797,7 +811,7 @@ export default function Orders() {
     }).then(quote => {if(!controller.signal.aborted)setShippingState({key:shippingQuoteKey,quote,error:null});})
       .catch(error => {if(!controller.signal.aborted)setShippingState({key:shippingQuoteKey,quote:null,error:error instanceof Error?error.message:'Không thể tính phí vận chuyển'});});
     return () => controller.abort();
-  }, [storeId, user?.address, isAuthenticated, shippingQuoteKey]);
+  }, [storeId, activeDeliveryAddress, activeAddress?.id, isAuthenticated, shippingQuoteKey]);
 
   const [cartId, setCartId] = useState<string>("");
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
@@ -1215,7 +1229,7 @@ export default function Orders() {
       return;
     }
 
-    const deliveryAddress = (user.address ?? "").trim();
+    const deliveryAddress = activeDeliveryAddress;
     if (!deliveryAddress) {
       setError("Vui lòng cập nhật địa chỉ trong hồ sơ trước khi đặt hàng.");
       return;
@@ -1235,6 +1249,7 @@ export default function Orders() {
         note: noteDrafts[item.cart_item_id] ?? item.note,
       })),
       deliveryAddress,
+      deliveryAddressId:activeAddress?.id,
       deliveryFee: deliveryFee,
       paymentMethod: "cod",
     };
@@ -1256,6 +1271,7 @@ export default function Orders() {
         body: JSON.stringify({
           userId: user.user_id,
           deliveryAddress,
+          deliveryAddressId:activeAddress?.id,
           cartId,
           idempotencyKey,
           deliveryFee: deliveryFee,
@@ -1596,6 +1612,13 @@ export default function Orders() {
               </span>
             </div>
 
+            <label className="block text-sm font-semibold">Địa chỉ giao hàng
+              <select className="mt-1 w-full rounded-lg border p-2 font-normal" aria-label="Chọn địa chỉ giao hàng" disabled={saving} value={activeAddress?.id??'profile'} onChange={e=>setAddressChoice({userId:activeUser,id:e.target.value})}>
+                <option value="profile">Địa chỉ hồ sơ{user?.address?`: ${user.address}`:''}</option>
+                {savedAddresses.map(item=><option key={item.id} value={item.id}>{item.label}: {item.address}{item.is_default?' (mặc định)':''}</option>)}
+              </select>
+            </label>
+            <Link className="text-sm text-emerald-700" href="/profile/addresses">Quản lý sổ địa chỉ</Link>
             {shippingQuoteError && <p role="alert" style={{color:"#b91c1c",fontSize:"13px"}}>{shippingQuoteError}</p>}
             {shippingQuote?.distanceKind === "straight_line_estimate" && <p style={{fontSize:"12px",color:"#64748b"}}>Phí tính theo khoảng cách ước tính, không phải lộ trình lái xe chính xác.</p>}
             <button

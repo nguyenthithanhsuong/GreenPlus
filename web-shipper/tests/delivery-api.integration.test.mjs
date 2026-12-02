@@ -13,7 +13,7 @@ test('Shipper routes call local services, never a Web Admin URL', () => {
   ];
   for (const path of routes) {
     const content = read(path);
-    assert.doesNotMatch(content, /shipperBaseUrl|authenticateWithAdmin|makeDeliveryApi|localhost:3001|fetch\(.*\/shipper/);
+    assert.doesNotMatch(content, /shipperBaseUrl|authenticateWithAdmin|makeDeliveryApi|localhost:300[012]|fetch\(.*\/shipper/);
     assert.match(content, /\.\.\/.*server\/shipper-/);
   }
 });

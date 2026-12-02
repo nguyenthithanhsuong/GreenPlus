@@ -19,10 +19,12 @@ type ChatLine = {
   text: string;
   source?: string;
   confidence?: number;
+  sourceDetails?: {id:string;question:string}[];
+  degraded?:boolean;
 };
 
 function answerSource(mode: string | undefined, locale: "vi" | "en") {
-  if (mode === "rag_serverless" || mode === "rag_local") return chatMsg(locale,"rag_local");
+  if (mode === "rag_serverless" || mode === "rag_local" || mode === "authorized_order_lookup") return chatMsg(locale,mode);
   if (mode === "hybrid_rag_llm") return chatMsg(locale,"hybrid_rag_llm");
   if (mode === "retrieval") return chatMsg(locale,"retrieval");
   if (mode === "smalltalk" || mode === "llm_general") return chatMsg(locale,"smalltalk");
@@ -90,7 +92,7 @@ export default function CustomerAiChat() {
       setLines((current) => [
         ...current,
         { role: "user", text },
-        { role: "assistant", text: result.answer, source: result.mode, confidence: result.confidence },
+        { role: "assistant", text: result.answer, source: result.mode, confidence: result.confidence, sourceDetails:result.sourceDetails, degraded:result.degraded },
       ]);
       setQuestion("");
     } catch (reason) {
@@ -209,6 +211,8 @@ export default function CustomerAiChat() {
                         {answerSource(line.source,locale)}
                       </p>
                     ) : null}
+                    {line.degraded?<p className="mt-1 text-xs">{msg("degraded")}</p>:null}
+                    {line.sourceDetails?.length?<div className="mt-2 text-xs"><strong>{msg("sources")}</strong>{line.sourceDetails.map(s=><p key={s.id}>{s.question}</p>)}</div>:null}
                   </div>
                 </div>
               ))}

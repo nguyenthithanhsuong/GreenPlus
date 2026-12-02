@@ -1,7 +1,7 @@
 /** Standalone Web Shipper route checks: no passwords and no Web Admin dependency. */
-const origin = (process.argv[2] ?? 'http://localhost:3002').replace(/\/+$/, '');
+const origin = (process.argv[2] ?? 'http://localhost:3001').replace(/\/+$/, '');
 if (!/^https?:\/\//.test(origin)) {
-  console.error('Ví dụ: node scripts/check-shipper-auth.mjs http://localhost:3002');
+  console.error('Ví dụ: node scripts/check-shipper-auth.mjs http://localhost:3001');
   process.exitCode = 1;
 } else {
   for (const [label, path, method, body, expected] of [
@@ -20,9 +20,9 @@ if (!/^https?:\/\//.test(origin)) {
       console.log(`${label}: HTTP ${response.status}; JSON ${json}`);
       if (response.status !== expected || !json) process.exitCode = 1;
     } catch (error) {
-      console.error(`${label}: Cannot reach Web Shipper on 3002 (${error?.name ?? 'NetworkError'})`);
+      console.error(`${label}: Cannot reach Web Shipper on 3001 (${error?.name ?? 'NetworkError'})`);
       process.exitCode = 1;
     }
   }
-  if (!process.exitCode) console.log('OK: Web Shipper has its own API on port 3002.');
+  if (!process.exitCode) console.log('OK: Web Shipper has its own API on port 3001.');
 }

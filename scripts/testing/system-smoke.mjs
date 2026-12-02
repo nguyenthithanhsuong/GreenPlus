@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const DEFAULT_URLS = Object.freeze({admin:'http://127.0.0.1:3000',client:'http://127.0.0.1:3001',shipper:'http://127.0.0.1:3002'});
+export const DEFAULT_URLS = Object.freeze({admin:'http://127.0.0.1:3000',client:'http://127.0.0.1:3002',shipper:'http://127.0.0.1:3001'});
 const PUBLIC_PATHS = Object.freeze(['/api/health','/login']);
 const AUTH_PATHS = Object.freeze({
   admin:['/api/support/inquiries'],

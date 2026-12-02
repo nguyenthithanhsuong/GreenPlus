@@ -1,3 +1,5 @@
+import { readOwnedAddress } from "../../../../backend/modules/addresses/saved-address.mjs";
+import { getSupabaseServer } from "../../../../backend/core/supabase";
 import {
   resolveDeliveryAddress,
   LocationError,
@@ -19,6 +21,7 @@ type CreateOrderBody = {
   userId?: string;
   user_id?: string;
   deliveryAddress?: string;
+  deliveryAddressId?: string;
   delivery_address?: string;
   deliveryFee?: number;
   delivery_fee?: number;
@@ -119,12 +122,13 @@ export const POST = withSentry(async (request: Request) => {
 
     userId = assertCustomerId(body.userId ?? body.user_id, identity.userId);
 
-    const deliveryAddress =
+    let deliveryAddress =
       body.deliveryAddress?.trim() ?? body.delivery_address?.trim() ?? "";
 
     let location;
     try {
-      location = await resolveDeliveryAddress(deliveryAddress);
+      location = body.deliveryAddressId === undefined ? await resolveDeliveryAddress(deliveryAddress) : await readOwnedAddress(getSupabaseServer(),identity.userId,body.deliveryAddressId);
+      if(body.deliveryAddressId !== undefined) deliveryAddress=location.address;
     } catch (error) {
       return NextResponse.json(
         {
@@ -133,7 +137,7 @@ export const POST = withSentry(async (request: Request) => {
               ? error.message
               : "Địa chỉ giao không hợp lệ",
         },
-        { status: error instanceof LocationError ? error.status : 422 },
+        { status: error instanceof LocationError ? error.status : (error as {status?:number})?.status ?? 422 },
       );
     }
     // NEVER trust deliveryFee from the browser: it could be forged to zero.

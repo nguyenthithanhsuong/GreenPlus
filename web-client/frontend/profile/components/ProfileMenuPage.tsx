@@ -34,6 +34,7 @@ type ProfileResult = {
 const menuItems: MenuItem[] = [
   { title: "Quét QR Batch", href: "/profile/scan-batch" },
   { title: "Profile của tôi", href: "/profile/my-profile" },
+  { title: "Sổ địa chỉ giao hàng", href: "/profile/addresses" },
   { title: "Đổi mật khẩu", href: "/profile/change-password" },
   { title: "Bảo mật và phiên đăng nhập", href: "/account-security" },
   { title: "Lịch sử giao dịch", href: "/profile/transaction-history" },

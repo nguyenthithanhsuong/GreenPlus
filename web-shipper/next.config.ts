@@ -7,7 +7,7 @@ import type { NextConfig } from "next";
 // Do not create workspace .env.local files; Next.js auto-loads those separately.
 loadEnv({ path: resolve(process.cwd(), "../.env.local") });
 loadEnv({ path: resolve(process.cwd(), "../.env") });
-if (process.env.NODE_ENV === "development" && !process.env.GREENPLUS_ACCOUNT_ORIGIN) process.env.GREENPLUS_ACCOUNT_ORIGIN = "http://localhost:3002";
+if (process.env.NODE_ENV === "development" && !process.env.GREENPLUS_ACCOUNT_ORIGIN) process.env.GREENPLUS_ACCOUNT_ORIGIN = "http://localhost:3001";
 
 const nextConfig: NextConfig = {
   output: "standalone",

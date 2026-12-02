@@ -23,6 +23,7 @@ import {
   Truck,
   UserRound,
 } from "lucide-react";
+import AvailabilitySettings from "./AvailabilitySettings";
 import ShipperShell from "../shared/ShipperShell";
 import Modal from "../shared/Modal";
 import InfoRow from "../shared/InfoRow";
@@ -394,6 +395,7 @@ export default function ProfileScreen() {
         </dl>
       </section>
 
+      {user?.role_name === "shipper" ? <AvailabilitySettings /> : null}
       <ThemeSettings />
       <section className="gp-card mt-4 p-4" aria-label="Bảo mật tài khoản">
         <h2 className="flex items-center gap-2 font-extrabold">
