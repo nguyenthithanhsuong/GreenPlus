@@ -1,0 +1,8 @@
+import { accountAction } from "../../../../../../packages/supabase-shared/src/account-actions.mjs";
+import { shipperDb } from "../../../../server/shipper-db";
+export const runtime="nodejs";
+export const dynamic="force-dynamic";
+type Context={params:Promise<{action:string}>};
+async function handle(request:Request,context:Context){return accountAction(shipperDb(),"shipper",request,(await context.params).action);}
+export const GET=handle;
+export const POST=handle;

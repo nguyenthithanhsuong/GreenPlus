@@ -19,6 +19,8 @@ function pack(answer){return {answer,sources:[],confidence:1,mode:'authorized_or
 export async function readAuthorizedOrderStatus(db,actor,question,locale='vi'){
   if(typeof question!=='string'||!ORDER_CONTEXT.test(question)||!STATUS_INTENT.test(question))return null;
   const id=question.match(UUID_IN_TEXT)?.[0];
+  // A how-to or navigation question belongs to approved FAQ, not live order lookup.
+  if(!id&&/(?:làm sao|cách nào|cách xem|xem.{0,45}ở đâu|theo dõi.{0,45}ở đâu|how (?:do|can|to) (?:i |we )?(?:check|track|view))/i.test(question))return null;
   if(!id)return pack(locale==='en'?'Please provide the order UUID to check its status.':'Vui lòng cung cấp mã UUID của đơn hàng để kiểm tra trạng thái.');
   if(!validUuid(id))return pack(deny(locale));
   const storeId=actor?.storeId,userId=actor?.userId;

@@ -41,7 +41,7 @@ export const GET = withSentry(async () => {
 });
 
 export const POST = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const body = (await request.json()) as JoinBody;
 
   const action = body.action ?? "join";

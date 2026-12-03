@@ -1,9 +1,10 @@
 "use client";
 
+import { ThemeSettings } from "../../../../packages/support-ui/ThemePreferences";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import NavigationBar from "../../dashboard/components/NavigationBar";
-import ThemePreferences from "../../../../packages/support-ui/ThemePreferences";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { signOutCustomerSession } from "@/lib/sign-out-customer";
 import {
@@ -33,7 +34,9 @@ type ProfileResult = {
 const menuItems: MenuItem[] = [
   { title: "Quét QR Batch", href: "/profile/scan-batch" },
   { title: "Profile của tôi", href: "/profile/my-profile" },
+  { title: "Sổ địa chỉ giao hàng", href: "/profile/addresses" },
   { title: "Đổi mật khẩu", href: "/profile/change-password" },
+  { title: "Bảo mật và phiên đăng nhập", href: "/account-security" },
   { title: "Lịch sử giao dịch", href: "/profile/transaction-history" },
   // { title: "Phương thức thanh toán", href: "/profile/payment-method" },
   // { title: "Cài đặt thông báo", href: "/profile/notification-setting" },
@@ -246,7 +249,7 @@ export default function ProfileMenuPage() {
             <p style={styles.heroText}>{displayName}</p>
           </section>
 
-          <ThemePreferences />
+          <ThemeSettings />
 
           {logoutError ? <p role="alert" className="px-4 text-sm" style={styles.destructiveText}>{logoutError}</p> : null}
           {menuItems.map((item) => (

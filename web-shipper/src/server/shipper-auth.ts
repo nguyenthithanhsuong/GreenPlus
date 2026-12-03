@@ -1,3 +1,5 @@
+import { enforceTotp } from "../../../packages/supabase-shared/src/account-actions.mjs";
+import { consumeLoginAttempt, registerSession, sessionIsActive } from "../../../packages/supabase-shared/src/account-security.mjs";
 import * as Sentry from "@sentry/nextjs";
 import { logger } from "../lib/logger";
 // Server-only: imported exclusively by Next.js route handlers.
@@ -12,6 +14,7 @@ import {
   sharedAuthSecret,
   createSharedShipperToken,
   verifySharedShipperToken,
+  shipperPortalRole,
 } from "../lib/shipper-shared-auth.mjs";
 
 export class ShipperError extends Error {
@@ -26,6 +29,7 @@ export class ShipperError extends Error {
 
 export type ShipperUser = {
   user_id: string;
+  role_name: "admin" | "shipper";
   name: string;
   email: string;
   phone: string | null;
@@ -34,7 +38,7 @@ export type ShipperUser = {
   image_url: string | null;
 };
 
-type UserWithPassword = ShipperUser & { password: string };
+type UserWithPassword = Omit<ShipperUser, "role_name"> & { password: string; roles: unknown };
 
 const basicFields = "user_id,name,email,phone,address,status,image_url";
 
@@ -49,6 +53,7 @@ function dbError(): never {
 export async function signInShipper(
   email: string,
   password: string,
+  otp?: string,
 ): Promise<{ user: ShipperUser; token: string }> {
   let secret: string;
   try {
@@ -61,27 +66,29 @@ export async function signInShipper(
     );
   }
   const db = shipperDb();
+  try { await consumeLoginAttempt(db,email); } catch(error) { throw new ShipperError("Login unavailable or rate limited",Number((error as {status?:number}).status)||503,"LOGIN_LIMIT"); }
   const { data, error } = await db
     .from("users")
-    .select(`${basicFields},password,roles!inner(is_shipper)`)
-    .ilike("email", email.toLowerCase())
-    .eq("roles.is_shipper", true)
+    .select(`${basicFields},password,roles!inner(role_name,is_shipper,is_admin)`)
+    .eq("email", email.trim().toLowerCase())
     .limit(1)
     .maybeSingle();
   if (error) dbError();
   // Deliberately identical messages for nonexistent users, wrong passwords and wrong roles.
   const invalid = new ShipperError(
-    "Email hoặc mật khẩu không đúng, hoặc tài khoản không có quyền Shipper",
+    "Email hoặc mật khẩu không đúng, hoặc tài khoản không có quyền truy cập",
     401,
     "INVALID_CREDENTIALS",
   );
   const user = data as unknown as UserWithPassword | null;
+  const role = shipperPortalRole(user?.roles);
   if (
-    !user ||
+    !user || !role ||
     user.status !== "active" ||
     !(await verifyPassword(password, user.password))
   )
     throw invalid;
+  try { await enforceTotp(db,user.user_id,role,otp); } catch(error) { throw new ShipperError(error instanceof Error?error.message:"MFA unavailable",Number((error as {status?:number}).status)||503,"MFA_REQUIRED"); }
   if (!user.password.startsWith("pbkdf2$")) {
     const { error: upgradeError } = await db
       .from("users")
@@ -92,6 +99,7 @@ export async function signInShipper(
   }
   const publicUser: ShipperUser = {
     user_id: user.user_id,
+    role_name: role,
     name: user.name,
     email: user.email,
     phone: user.phone,
@@ -100,6 +108,7 @@ export async function signInShipper(
     image_url: user.image_url ?? null,
   };
   const token = createSharedShipperToken(publicUser, secret);
+  await registerSession(db,token,user.user_id,"shipper",28800);
   return { user: publicUser, token };
 }
 
@@ -122,15 +131,16 @@ export async function requireShipper(): Promise<ShipperUser> {
       401,
       "SESSION_INVALID",
     );
+  if (!token || !(await sessionIsActive(shipperDb(),token,userId,"shipper"))) throw new ShipperError("Session revoked",401,"SESSION_INVALID");
   // Never trust only cookie claims: check current shipper role and active status every request.
   const { data, error } = await shipperDb()
     .from("users")
-    .select(`${basicFields},roles!inner(is_shipper)`)
+    .select(`${basicFields},roles!inner(role_name,is_shipper,is_admin)`)
     .eq("user_id", userId)
-    .eq("roles.is_shipper", true)
     .maybeSingle();
   if (error) dbError();
-  if (!data || data.status !== "active")
+  const role = shipperPortalRole(data?.roles);
+  if (!data || !role || data.status !== "active" || !verifySharedShipperToken(token, secret, Date.now(), role))
     throw new ShipperError(
       "Tài khoản Shipper không còn quyền truy cập",
       403,
@@ -139,6 +149,7 @@ export async function requireShipper(): Promise<ShipperUser> {
   const { user_id, name, email, phone, address, status, image_url } = data;
   return {
     user_id,
+    role_name: role,
     name,
     email,
     phone,
@@ -146,6 +157,11 @@ export async function requireShipper(): Promise<ShipperUser> {
     status,
     image_url: image_url ?? null,
   };
+}
+
+// Admin may inspect the portal but must not act as a delivery employee.
+export function requireDeliveryOperator(user: ShipperUser): void {
+  if (user.role_name !== "shipper") throw new ShipperError("Admin chỉ được xem giao diện Shipper. Hãy dùng tài khoản Shipper để thao tác giao hàng.", 403, "SHIPPER_OPERATOR_REQUIRED");
 }
 
 export function shipperApiError(error: unknown): {

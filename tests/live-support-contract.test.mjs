@@ -40,12 +40,13 @@ test('desktop storefront has separate responsive product/category grids',async()
  const root=new URL('../web-client/',import.meta.url);
  const [dashboard,css]=await Promise.all([
    Promise.resolve(readFileSync(new URL('frontend/dashboard/components/Dashboard.tsx',root),'utf8')),
-   Promise.resolve(readFileSync(new URL('src/app/globals.css',root),'utf8')),
+   Promise.resolve(readFileSync(new URL('frontend/shared/storefront.module.css',root),'utf8')),
  ]);
- assert.match(dashboard,/gp-desktop-product-grid/);
- assert.match(dashboard,/gp-desktop-category-grid/);
+ assert.match(dashboard,/className=\{ui.productGrid\}/);
+ assert.match(dashboard,/className=\{ui.categoryGrid\}/);
  assert.match(css,/@media \(min-width: 1024px\)/);
- assert.match(css,/\.gp-desktop-product-grid\s*\{[^}]*repeat\(4,/);
+ assert.match(css,/\.productGrid\s*\{[^}]*repeat\(4,/);
+ assert.match(css,/\.categoryGrid\s*\{[^}]*repeat\(6,/);
 });
 
 test('Tailwind v4 scans the shared support component from all three apps',()=>{

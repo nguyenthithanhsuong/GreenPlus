@@ -12,7 +12,7 @@ test('three web applications use the shared theme controller and CSS',()=>{
  for(const path of ['web-admin/frontend/settings/SettingsManagement.tsx',
   'web-client/frontend/profile/components/ProfileMenuPage.tsx',
   'web-shipper/src/frontend/profile/Profile.tsx']) {
-  assert.match(get(path),/<ThemePreferences\s*\/>/);
+  assert.match(get(path),/<ThemeSettings\s*\/>/);
  }
  assert.match(get('packages/support-ui/ThemePreferences.tsx'),/useSyncExternalStore/);
  assert.match(get('packages/support-ui/theme.css'),/prefers-reduced-motion/);

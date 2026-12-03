@@ -31,7 +31,7 @@ test('profile edits require cookie-based shipper authentication and guard origin
   assert.match(route, /get\("origin"\)/);
   assert.match(route, /\.eq\("user_id", user\.user_id\)/);
   assert.match(route, /normalizeShipperProfile/);
-  assert.doesNotMatch(route, /localhost:3001|GREENPLUS_SHIPPER_API_BASE_URL/);
+  assert.doesNotMatch(route, /localhost:300[012]|GREENPLUS_SHIPPER_API_BASE_URL/);
 });
 
 test('password update verifies current password and compares previous hash', () => {

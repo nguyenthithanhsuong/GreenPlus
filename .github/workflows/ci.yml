@@ -218,11 +218,11 @@ jobs:
         with:
           node-version: '24'
       - name: Start disposable three-tier PostgreSQL and PostgREST
-        run: npm run docker:three-tier:up
+        run: node scripts/three-tier-docker.mjs up
       - name: Assert RPCs and API connectivity
-        run: npm run docker:three-tier:check
+        run: npm run docker:check
       - name: Enumerate real store-tier assignments and free slots
-        run: npm run docker:three-tier:stores
+        run: npm run docker:stores
       - name: Docker catalog SQL contract (ROLLBACK)
         run: node scripts/test-three-tier-commerce.mjs
       - name: Report REAL schema gaps for all 5 Docker storage scopes

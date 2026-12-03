@@ -24,7 +24,7 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
-    PORT=3002 \
+    PORT=3001 \
     HOSTNAME=0.0.0.0
 
 RUN addgroup -S greenplus && adduser -S greenplus -G greenplus
@@ -36,7 +36,7 @@ COPY --from=builder --chown=greenplus:greenplus /app/web-shipper/public ./web-sh
 RUN mkdir -p /app/web-shipper/.next && chown -R greenplus:greenplus /app/web-shipper/.next
 USER greenplus
 WORKDIR /app/web-shipper
-EXPOSE 3002
+EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:3002/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:3001/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 CMD ["node", "server.js"]

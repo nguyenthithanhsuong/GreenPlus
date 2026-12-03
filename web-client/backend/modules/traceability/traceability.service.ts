@@ -1,3 +1,4 @@
+import { verifyTraceQr } from "../../../../packages/supabase-shared/src/traceability-integrity.mjs";
 import { AppError } from "../../core/errors";
 import { createQrParseStrategy } from "./qr-parser.strategy";
 import { ProductRow, TraceabilityRepository } from "./traceability.repository";
@@ -12,6 +13,7 @@ export type ProductOriginInfo = {
   expire_date: string;
   certification: string | null;
   batch_number: string;
+  integrity_status?: "verified" | "legacy_unverified" | "not_checked";
 };
 
 export class TraceabilityService {
@@ -19,6 +21,7 @@ export class TraceabilityService {
 
   private async toOriginInfoFromBatch(batchData: {
     batch_id: string;
+    store_id: string | null;
     product_id: string;
     supplier_id: string;
     harvest_date: string;
@@ -39,12 +42,14 @@ export class TraceabilityService {
       throw new AppError("Product not found", 404);
     }
 
+    if (!batchData.store_id || productData.store_id !== batchData.store_id) throw new AppError("Traceability unavailable",404);
     if (productData.status !== "active") {
       throw new AppError("Product is inactive", 400);
     }
 
     let supplierData: {
       supplier_id: string;
+      store_id: string | null;
       name: string;
       address: string;
       certificate: string | null;
@@ -61,7 +66,7 @@ export class TraceabilityService {
       );
     }
 
-    if (!supplierData) {
+    if (!supplierData || supplierData.store_id !== batchData.store_id) {
       throw new AppError("Supplier not found", 404);
     }
 
@@ -83,6 +88,7 @@ export class TraceabilityService {
 
     let batchData: {
       batch_id: string;
+    store_id: string | null;
       product_id: string;
       supplier_id: string;
       harvest_date: string;
@@ -106,7 +112,9 @@ export class TraceabilityService {
       throw new AppError("QR product_id does not match batch", 400);
     }
 
-    return this.toOriginInfoFromBatch(batch);
+    const integrity=verifyTraceQr(batch,qrPayload.checksum,qrPayload.version);
+    if(integrity==="invalid" || (integrity==="legacy_unverified" && process.env.GREENPLUS_REQUIRE_QR_INTEGRITY==="true")) throw new AppError("QR integrity validation failed",400);
+    return {...await this.toOriginInfoFromBatch(batch),integrity_status:integrity};
   }
 
   async getOriginByBatchId(rawBatchId: string): Promise<ProductOriginInfo> {
@@ -117,6 +125,7 @@ export class TraceabilityService {
 
     let batchData: {
       batch_id: string;
+    store_id: string | null;
       product_id: string;
       supplier_id: string;
       harvest_date: string;
@@ -135,6 +144,6 @@ export class TraceabilityService {
       throw new AppError("Batch not found", 404);
     }
 
-    return this.toOriginInfoFromBatch(batchData);
+    return {...await this.toOriginInfoFromBatch(batchData),integrity_status:"not_checked"};
   }
 }

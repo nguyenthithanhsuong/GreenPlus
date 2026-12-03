@@ -92,6 +92,14 @@
     {
       "name": "0023_restrict_privileged_ai_rpcs.sql",
       "sha256": "9f3c402adb11edd7ad75dfd3738f2825fa42a036d3395bea4d1ce06ea1fdab76"
+    },
+    {
+      "name": "0024_account_and_loyalty_security.sql",
+      "sha256": "1c4a79862385afd92ee9f5e312a9fa6a67fcd5d3e23feee47d622ba779d1ca25"
+    },
+    {
+      "name": "0025_delivery_addresses_guest_security.sql",
+      "sha256": "07834230daa1c3efff6c7345521fb7da96b861b61d0d28ce828717e483b4b3ef"
     }
   ]
 }

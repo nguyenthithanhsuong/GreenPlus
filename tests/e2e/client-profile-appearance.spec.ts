@@ -5,7 +5,7 @@ import { test, expect, type APIRequestContext } from "@playwright/test";
 test.skip(process.env.GREENPLUS_E2E_APP !== "client"
   || !process.env.GREENPLUS_E2E_CUSTOMER_EMAIL || !process.env.GREENPLUS_E2E_CUSTOMER_PASSWORD,
   "Requires Web Client and local demo credentials in the environment");
-test.use({ baseURL: "http://localhost:3001", launchOptions: process.env.GREENPLUS_E2E_CHROME_PATH
+test.use({ baseURL: "http://localhost:3002", launchOptions: process.env.GREENPLUS_E2E_CHROME_PATH
   ? { executablePath: process.env.GREENPLUS_E2E_CHROME_PATH } : {} });
 
 type Login = {
@@ -16,7 +16,7 @@ let login: Login;
 let cookies: Awaited<ReturnType<APIRequestContext["storageState"]>>["cookies"];
 
 test.beforeAll(async ({ playwright }) => {
-  const api = await playwright.request.newContext({ baseURL: "http://localhost:3001" });
+  const api = await playwright.request.newContext({ baseURL: "http://localhost:3002" });
   try {
     const response = await api.post("/api/auth/sign-in", { data: {
       email: process.env.GREENPLUS_E2E_CUSTOMER_EMAIL,

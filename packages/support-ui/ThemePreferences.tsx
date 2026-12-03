@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 export type ThemePreference = "light" | "dark" | "system";
 export type AccentPreference = "emerald" | "forest" | "ocean" | "amber" | "berry";
@@ -70,17 +70,23 @@ function subscribePreference(onChange: () => void) {
 const serverPreference = (): ThemePreference => "system";
 const serverAccent = (): AccentPreference => "emerald";
 
-export default function ThemePreferences({ control = true }: { control?: boolean }) {
+function subscribeColorScheme(onChange: () => void) {
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+const colorSchemeSnapshot = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
+const serverColorScheme = () => false;
+
+export default function ThemePreferences({ control = false }: { control?: boolean }) {
   const preference = useSyncExternalStore(subscribePreference, preferenceSnapshot, serverPreference);
   const accent = useSyncExternalStore(subscribePreference, accentSnapshot, serverAccent);
-  const [systemPrefersDark, setSystemPrefersDark] = useState(false);
+  const systemPrefersDark = useSyncExternalStore(subscribeColorScheme, colorSchemeSnapshot, serverColorScheme);
 
   useEffect(() => {
     applyTheme(preference);
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    setSystemPrefersDark(media.matches);
     const onSchemeChange = () => {
-      setSystemPrefersDark(media.matches);
       if (preference === "system") applyTheme(preference);
     };
     media.addEventListener("change", onSchemeChange);
@@ -152,4 +158,9 @@ export default function ThemePreferences({ control = true }: { control?: boolean
       </div>
     </div>
   </section>;
+}
+
+/** Account settings reuse the same preference state as the app-wide controller. */
+export function ThemeSettings() {
+  return <ThemePreferences control />;
 }

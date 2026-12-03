@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 // Use the same host as local dev; Next restricts cross-origin dev assets.
 const port = process.env.GREENPLUS_E2E_APP === 'admin' ? 3000
-  : process.env.GREENPLUS_E2E_APP === 'shipper' ? 3002 : 3001;
+  : process.env.GREENPLUS_E2E_APP === 'shipper' ? 3001 : 3002;
 test.use({ baseURL: `http://localhost:${port}`, launchOptions: process.env.GREENPLUS_E2E_CHROME_PATH
   ? { executablePath: process.env.GREENPLUS_E2E_CHROME_PATH } : {} });
 

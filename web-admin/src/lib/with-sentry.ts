@@ -16,19 +16,23 @@ export function withSentry<
   handler: Handler<TRequest, TContext>,
   options: { publicRoute?: boolean } = {},
 ): Handler<TRequest, TContext> {
+  const sanitizeResponse=(response:Response):Response => response.status>=500 ? NextResponse.json({error:"Lỗi máy chủ. Vui lòng thử lại sau."},{status:response.status,headers:{"Cache-Control":"no-store"}}) : response;
   return async (request: TRequest, context: TContext): Promise<Response> => {
     try {
       // This wraps all legacy service-role repository calls in an authenticated,
       // request-local tenant boundary. The DB receives store_id filters.
-      if (options.publicRoute) return await handler(request, context);
+      if (options.publicRoute) return sanitizeResponse(await handler(request, context));
       const scope = await resolveTenantScope(request);
-      return await runTenantScope(scope, () => handler(request, context));
+      return sanitizeResponse(await runTenantScope(scope, () => handler(request, context)));
     } catch (error) {
-      Sentry.captureException(error);
+      if (!(error instanceof AppError) || error.statusCode >= 500) {
+        // Do not attach database/provider exception text (may contain PII).
+        Sentry.captureException(new Error("API_INTERNAL_FAILURE"));
+      }
 
       if (error instanceof AppError) {
         return NextResponse.json(
-          { error: error.message },
+          { error: error.statusCode >= 500 ? "Lỗi máy chủ. Vui lòng thử lại sau." : error.message },
           { status: error.statusCode },
         );
       }

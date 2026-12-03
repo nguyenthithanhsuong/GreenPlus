@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test';
 import { resolve } from 'node:path';
 const app=process.env.GREENPLUS_E2E_APP;
 if(!['admin','client','shipper'].includes(app??''))throw new Error('Set GREENPLUS_E2E_APP to admin, client or shipper');
-const port={admin:3000,client:3001,shipper:3002}[app as 'admin'|'client'|'shipper'];
+const port={admin:3000,client:3002,shipper:3001}[app as 'admin'|'client'|'shipper'];
 const baseURL=`http://127.0.0.1:${port}`;
 export default defineConfig({
  testDir:'./tests/e2e',

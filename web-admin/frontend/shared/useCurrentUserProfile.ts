@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "../../src/lib/stores/authStore";
-import { UserSummary } from "../../backend/modules/users/user-management.types";
+import type { UserSummary } from "../../backend/modules/users/user-management.types";
 
 export type CurrentUserProfile = {
   userId: string;
@@ -23,88 +24,36 @@ export function useCurrentUserProfile() {
   const user = useAuthStore((state) => state.user);
   const session = useAuthStore((state) => state.session);
 
-  const [dbUser, setDbUser] = useState<UserSummary | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [refreshToken, setRefreshToken] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-
-    const loadUserProfile = async () => {
-      if (!initialized) {
-        setDbUser((previous) => (previous === null ? previous : null));
-        return;
-      }
-
-      const accessToken =
-        typeof session?.access_token === "string"
-          ? session.access_token.trim()
-          : "";
-
-      if (!accessToken) {
-        setDbUser((previous) => (previous === null ? previous : null));
-        return;
-      }
-
-      setLoading(true);
-      try {
-        const headers: Record<string, string> = {};
-        headers.Authorization = `Bearer ${accessToken}`;
-
-        const response = await fetch("/api/users/me", {
-          cache: "no-store",
-          headers,
-        });
-        const payload = (await response.json()) as {
-          item?: UserSummary;
-          error?: string;
-        };
-        if (!response.ok) {
-          throw new Error(
-            payload.error ?? "Không thể tải danh sách người dùng",
-          );
-        }
-
-        if (!active) {
-          return;
-        }
-
-        const matchedUser = payload.item ?? null;
-
-        setDbUser((previous) => {
-          if (
-            previous?.user_id === matchedUser?.user_id &&
-            previous?.name === matchedUser?.name &&
-            previous?.email === matchedUser?.email &&
-            previous?.phone === matchedUser?.phone &&
-            previous?.address === matchedUser?.address &&
-            previous?.image_url === matchedUser?.image_url &&
-            previous?.role_name === matchedUser?.role_name &&
-            previous?.store_id === matchedUser?.store_id &&
-            previous?.status === matchedUser?.status
-          ) {
-            return previous;
-          }
-
-          return matchedUser;
-        });
-      } catch {
-        if (active) {
-          setDbUser((previous) => (previous === null ? previous : null));
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    };
-
-    void loadUserProfile();
-
-    return () => {
-      active = false;
-    };
-  }, [initialized, session?.access_token, refreshToken]);
+  // All consumers share the existing AppProviders QueryClient. A distinct
+  // login session gets its own cache; never persist a bearer token in a key.
+  const queryClient = useQueryClient();
+  const accessToken = session?.access_token?.trim() ?? "";
+  const userId = session?.user_id ?? "";
+  const sessionId = session?.session_id ?? "";
+  const enabled = Boolean(initialized && accessToken && userId && sessionId);
+  const queryKey = ["admin-current-profile", userId, sessionId] as const;
+  const profileQuery = useQuery({
+    queryKey,
+    enabled,
+    staleTime: 30_000,
+    gcTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: async (): Promise<UserSummary | null> => {
+      const response = await fetch("/api/users/me", {
+        cache: "no-store",
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const payload = (await response.json()) as { item?: UserSummary; error?: string };
+      if (!response.ok) throw new Error(payload.error ?? "Không thể tải hồ sơ người dùng");
+      // Do not display a profile belonging to a different session identity.
+      if (payload.item && payload.item.user_id !== userId) throw new Error("Profile identity mismatch");
+      return payload.item ?? null;
+    },
+  });
+  const dbUser = enabled && !profileQuery.isError ? profileQuery.data ?? null : null;
+  const loading = enabled && profileQuery.isFetching;
 
   const profile = useMemo<CurrentUserProfile | null>(() => {
     if (!user && !dbUser) {
@@ -140,6 +89,8 @@ export function useCurrentUserProfile() {
     initialized,
     loading,
     profile,
-    refreshProfile: () => setRefreshToken((value) => value + 1),
+    refreshProfile: () => {
+      if (enabled) void queryClient.invalidateQueries({ queryKey, exact: true });
+    },
   };
 }

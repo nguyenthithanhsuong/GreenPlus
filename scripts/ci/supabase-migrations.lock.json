@@ -20,6 +20,12 @@
     "0016_ai_assist_and_communications.sql": "62b6f0e82dcf17363aa19c5f34f2bae60509aba245227f736ce6f1acb6c5a879",
     "0017_checkout_approved_promotions.sql": "692223012c33746fc7a52c4b48c32dd80ebb2ac63b5b39b88aec5e0f248e7321",
     "0018_manual_promotions_audit.sql": "f26e7198c0597d5bae685269de7fff843cc9e5c84c41740e4874f41395490b66",
-    "0019_rbac_audit_foundation.sql": "58f81dce58519aa18aef1c65ef463e484a9d39330696f5f9daf3646ac67646f3"
+    "0019_rbac_audit_foundation.sql": "58f81dce58519aa18aef1c65ef463e484a9d39330696f5f9daf3646ac67646f3",
+    "0020_ai_knowledge_review_workflow.sql": "24670f02a8fbb08ce3eb3be4681da1fc4d59626345efa84f64f82336d5dc6129",
+    "0021_ai_knowledge_restore_archived.sql": "7e0c8c2ee22b478e991d8863fbfb6e5eaef43a8e8d4df3c1e63308650b23ff6d",
+    "0022_support_inquiries_and_throttling.sql": "c5bc524c230139e503c6424f4617b1cd9150d4f217160c17da13e9bfdeb23e79",
+    "0023_restrict_privileged_ai_rpcs.sql": "9f3c402adb11edd7ad75dfd3738f2825fa42a036d3395bea4d1ce06ea1fdab76",
+    "0024_account_and_loyalty_security.sql": "1c4a79862385afd92ee9f5e312a9fa6a67fcd5d3e23feee47d622ba779d1ca25",
+    "0025_delivery_addresses_guest_security.sql": "07834230daa1c3efff6c7345521fb7da96b861b61d0d28ce828717e483b4b3ef"
   }
 }

@@ -1,6 +1,6 @@
 // Server-only: imported exclusively by Next.js route handlers.
 import { shipperDb } from "./shipper-db";
-import { ShipperError, type ShipperUser } from "./shipper-auth";
+import { ShipperError, requireDeliveryOperator, type ShipperUser } from "./shipper-auth";
 import {
   allowedTransition,
   normalizeDelivery,
@@ -61,6 +61,7 @@ function present(row: DeliveryRow) {
 }
 
 export async function listShipperDeliveries(user: ShipperUser) {
+  if (user.role_name === "admin") return [];
   const stores = await assignedStores(user);
   if (stores.size === 0) return [];
   const { data, error } = await shipperDb()
@@ -87,6 +88,7 @@ export async function updateShipperDelivery(
   currentStatus: unknown,
   nextStatus: unknown,
 ) {
+  requireDeliveryOperator(user);
   if (!safeOrderId(orderId))
     throw new ShipperError("Mã đơn không hợp lệ", 400, "INVALID_ORDER_ID");
   if (
@@ -178,6 +180,7 @@ export async function updateShipperDelivery(
 
 /** Read just the verified delivery's store for the embedded map (never trust client store IDs). */
 export async function getShipperMapDetails(user: ShipperUser, orderId: string) {
+  requireDeliveryOperator(user);
   if (!safeOrderId(orderId))
     throw new ShipperError("Mã đơn không hợp lệ", 400, "INVALID_ORDER_ID");
   const stores = await assignedStores(user);

@@ -51,6 +51,7 @@ export default function Dashboard() {
   const [items, setItems] = useState<Delivery[]>([]);
   const loadInFlight = useRef(false);
   const [name, setName] = useState("Shipper");
+  const [adminPreview, setAdminPreview] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -80,6 +81,7 @@ export default function Dashboard() {
             data.error || profile.error || "Không tải được danh sách giao hàng",
           );
         setName(profile.user?.name || "Shipper");
+        setAdminPreview(profile.user?.role_name === "admin");
         setItems(Array.isArray(data.items) ? data.items : []);
         setError("");
       } catch (e) {
@@ -189,6 +191,7 @@ export default function Dashboard() {
             <h2 className="text-xl font-extrabold text-slate-800">{name}</h2>
           </div>
         </div>
+        {adminPreview && <p role="status" className="gp-muted relative mt-3">Admin đang xem giao diện Shipper. Không có quyền nhận hoặc cập nhật đơn giao hàng.</p>}
         <p className="gp-muted relative mt-3">
           Các chỉ số tính từ danh sách đơn được tải (tối đa 100 đơn gần nhất).
         </p>

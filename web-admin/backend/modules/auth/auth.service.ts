@@ -1,5 +1,6 @@
+import { sessionIsActive } from "../../../../packages/supabase-shared/src/account-security.mjs";
 import { createHmac, timingSafeEqual } from "crypto";
-import { createAnonSupabaseClient, supabaseServer } from "../../core/supabase";
+import { supabaseServer } from "../../core/supabase";
 
 type VerifiedUser = {
   id: string;
@@ -16,15 +17,6 @@ type CustomSessionTokenPayload = {
 };
 
 const CUSTOM_TOKEN_PREFIX = "gpv1";
-
-function resolveRoleName(profile: {
-  roles?: Array<{ role_name?: unknown }> | null;
-}): string {
-  const firstRole = Array.isArray(profile.roles) ? profile.roles[0] : undefined;
-  return typeof firstRole?.role_name === "string"
-    ? firstRole.role_name.toLowerCase()
-    : "";
-}
 
 export class AuthService {
   private getSessionSecret(): string {
@@ -91,56 +83,14 @@ export class AuthService {
       throw new Error("Missing access token");
     }
 
-    if (accessToken.startsWith(`${CUSTOM_TOKEN_PREFIX}.`)) {
-      return this.verifyCustomToken(accessToken);
-    }
-
-    const supabase = createAnonSupabaseClient(accessToken);
-
-    const { data, error } = await supabase.auth.getUser();
-
-    if (error || !data.user) {
-      throw new Error("Invalid session");
-    }
-
-    let { data: profile, error: profileError } = await supabaseServer
-      .from("users")
-      .select("user_id, role_id, email, roles(role_name)")
-      .eq("user_id", data.user.id)
-      .single();
-
-    if ((profileError || !profile) && data.user.email) {
-      const fallback = await supabaseServer
-        .from("users")
-        .select("user_id, role_id, email, roles(role_name)")
-        .eq("email", data.user.email)
-        .maybeSingle();
-
-      profile = fallback.data ?? null;
-      profileError = fallback.error ?? null;
-    }
-
-    if (profileError || !profile) {
-      throw new Error("User profile not found");
-    }
-
-    let roleName = resolveRoleName(profile);
-    if (!roleName && profile.role_id && typeof profile.role_id === "string") {
-      const { data: roleData, error: roleError } = await supabaseServer
-        .from("roles")
-        .select("role_name")
-        .eq("role_id", profile.role_id)
-        .maybeSingle();
-
-      if (!roleError && roleData && typeof roleData.role_name === "string") {
-        roleName = roleData.role_name.toLowerCase();
-      }
-    }
-
-    return {
-      id: profile.user_id,
-      email: profile.email,
-      role: roleName || "",
-    };
+    if (!accessToken.startsWith(`${CUSTOM_TOKEN_PREFIX}.`)) throw new Error("Unsupported session token");
+    const identity=this.verifyCustomToken(accessToken);
+    const portal=identity.role.toLowerCase()==="shipper"?"shipper":"admin";
+    if(!(await sessionIsActive(supabaseServer,accessToken,identity.id,portal))) throw new Error("Session revoked");
+    const {data,error}=await supabaseServer.from("users").select("status,roles(role_name)").eq("user_id",identity.id).maybeSingle();
+    const roles=data?.roles as {role_name?:string}|{role_name?:string}[]|null|undefined;
+    const role=Array.isArray(roles)?roles[0]?.role_name:roles?.role_name;
+    if(error || !data || data.status!=="active" || role?.toLowerCase()!==identity.role.toLowerCase()) throw new Error("Account denied");
+    return identity;
   }
 }

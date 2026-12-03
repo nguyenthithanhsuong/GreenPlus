@@ -3,7 +3,7 @@ import { useState } from "react";
 import ShipperShell from "../shared/ShipperShell";
 import { chatMsg } from "../../../../packages/ai-core/MSG.mjs";
 
-type Line = {question:string; answer:string; mode:string};
+type Line = {question:string; answer:string; mode:string;sourceDetails?:{id:string;question:string}[];degraded?:boolean};
 export default function ShipperAiChat() {
   const [question,setQuestion]=useState("");
   const [items,setItems]=useState<Line[]>([]);
@@ -23,7 +23,7 @@ export default function ShipperAiChat() {
       });
       const result=await response.json();
       if(!response.ok)throw new Error(result.error??msg("error"));
-      setItems(old=>[...old,{question:text,answer:result.answer,mode:result.mode}]);
+      setItems(old=>[...old,{question:text,answer:result.answer,mode:result.mode,sourceDetails:result.sourceDetails,degraded:result.degraded}]);
       setConversationId(result.conversationId);
       setQuestion("");
     } catch(e) {setError(e instanceof Error?e.message:msg("error"));}
@@ -48,7 +48,8 @@ export default function ShipperAiChat() {
     {error?<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>:null}
     <div className="space-y-3">{items.map((item,index)=><article key={index} className="rounded-xl border border-emerald-100 bg-white p-3">
       <p className="font-semibold">{item.question}</p><p className="mt-2 whitespace-pre-wrap text-sm">{item.answer}</p>
-      <p className="mt-2 text-xs text-slate-500">{msg((["retrieval","rag_local","hybrid_rag_llm","smalltalk","llm_general"].includes(item.mode)?item.mode:"notVerified") as Parameters<typeof chatMsg>[1])}</p>
+      <p className="mt-2 text-xs text-slate-500">{msg((["retrieval","rag_local","rag_serverless","authorized_order_lookup","hybrid_rag_llm","smalltalk","llm_general"].includes(item.mode)?item.mode:"notVerified") as Parameters<typeof chatMsg>[1])}</p>
+      {item.degraded?<p className="mt-1 text-xs">{msg("degraded")}</p>:null}{item.sourceDetails?.length?<div className="mt-2 text-xs"><strong>{msg("sources")}</strong>{item.sourceDetails.map(s=><p key={s.id}>{s.question}</p>)}</div>:null}
     </article>)}{busy?<p role="status" className="text-sm text-emerald-700">{msg("waiting")}</p>:null}</div>
     <div className="mt-4 flex gap-2"><input className="min-w-0 flex-1 rounded-lg border p-3" value={question}
       maxLength={1500} onChange={e=>setQuestion(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void send();}}

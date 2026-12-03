@@ -1,9 +1,10 @@
-import { requireShipper } from "./shipper-auth";
+import { requireShipper, requireDeliveryOperator } from "./shipper-auth";
 import { shipperDb } from "./shipper-db";
 import { validUuid, canAi } from "../../../packages/ai-core/policy.mjs";
 
 export async function requireShipperAi(request:Request,ability:string,selected?:string|null) {
   const user=await requireShipper();
+  requireDeliveryOperator(user);
   if (!canAi("shipper",ability)) throw Object.assign(new Error("Không có quyền"),{status:403});
   const {data,error}=await shipperDb().from("store_members").select("store_id")
     .eq("user_id",user.user_id).eq("status","active").limit(100);

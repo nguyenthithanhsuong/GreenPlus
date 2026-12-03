@@ -1,4 +1,4 @@
-import { callAiService } from "./ai-client.mjs";
+import { runChat } from "./chat-runtime.mjs";
 import { readAuthorizedOrderStatus } from "./order-insights.mjs";
 import { safeText, validUuid, hourlyLimit } from "./policy.mjs";
 import { chatPreferences } from "./chat-levels.mjs";
@@ -45,11 +45,11 @@ export async function askStoreChat(db, actor, message, prior, level = "low", loc
   const orderInsight = preferences.level==="high" ? await readAuthorizedOrderStatus(db,actor,question,preferences.locale) : null;
   const knowledge = orderInsight ? [] : result(await db.from("ai_knowledge").select("id,question,answer")
     .eq("store_id",actor.storeId).eq("enabled",true).eq("review_status","approved").is("deleted_at",null)
-    .in("audience",audiencesForRole(actor.role)).limit(75));
+    .in("audience",audiencesForRole(actor.role)).order("updated_at",{ascending:false}).order("id",{ascending:true}).limit(75));
   // Never send protected order data to an external LLM. Only authorized status is returned locally.
-  const response = orderInsight ?? await callAiService("chat",{store_id:actor.storeId,role:actor.role,question,
-    knowledge:knowledge.map((entry)=>({id:entry.id,question:entry.question,answer:entry.answer})),history,...preferences},
-    {timeoutMs:14000});
+  const payload={store_id:actor.storeId,role:actor.role,question,
+    knowledge:knowledge.map((entry)=>({id:entry.id,question:entry.question,answer:entry.answer})),history,...preferences};
+  const response=orderInsight ?? await runChat(payload);
   const answer = safeText(response.answer,6000);
   if (!answer || !Array.isArray(response.sources)) throw new ChatError("AI trả dữ liệu không hợp lệ",503);
   const sources=response.sources.filter((id)=>typeof id==="string" && knowledge.some((entry)=>entry.id===id));
@@ -57,7 +57,7 @@ export async function askStoreChat(db, actor, message, prior, level = "low", loc
     actor_id:actor.userId,question,answer,answer_mode:String(response.mode??"retrieval").slice(0,50),
     confidence:Math.min(1,Math.max(0,Number(response.confidence)||0)),source_ids:sources,
     handoff:response.handoff===true}).select("id").single());
-  return {conversationId,answer,mode:response.mode,level:preferences.level,confidence:response.confidence,sources,handoff:response.handoff,degraded:response.degraded===true};
+  return {conversationId,answer,mode:response.mode,level:preferences.level,confidence:response.confidence,sources,sourceDetails:knowledge.filter(row=>sources.includes(row.id)).map(row=>({id:row.id,question:row.question})),handoff:response.handoff,degraded:response.degraded===true};
 }
 export async function readStoreChat(db,actor,id) {
   if (!validUuid(id)) throw new ChatError("Mã hội thoại không hợp lệ",400);

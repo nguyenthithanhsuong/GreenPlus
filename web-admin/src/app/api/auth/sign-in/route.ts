@@ -10,6 +10,8 @@ const ALLOWED_ROLES = new Set(["admin", "manager", "employee"]);
 
 export const POST = withSentry(
   async (request) => {
+    const origin = request.headers.get("origin");
+    if (origin && origin !== new URL(request.url).origin) return NextResponse.json({error:"Invalid origin"},{status:403});
     const start = Date.now();
     const body = await readBoundedJson(request,{maxBytes:8192}).catch(error=>{
       throw new AppError(error instanceof Error?error.message:"Invalid JSON",Number(error?.status) || 400);
@@ -26,7 +28,7 @@ export const POST = withSentry(
 
     let data;
     try {
-      data = await authFacade.signIn({ email, password });
+      data = await authFacade.signIn({ email, password, otp: typeof body?.otp === "string" ? body.otp : undefined });
     } catch (error) {
       if (
         error instanceof AppError &&

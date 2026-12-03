@@ -67,7 +67,7 @@ function readIfPresent(path) { return existsSync(path) ? readFileSync(path, 'utf
 
 async function assertGatewayLive(settings, fetcher) {
   const state = await dockerGatewayReadiness(settings, fetcher);
-  if (!state.ready) throw new Error(`Docker gateway not ready/authenticated (${state.reason}). Run npm run docker:three-tier:check first.`);
+  if (!state.ready) throw new Error(`Docker gateway not ready/authenticated (${state.reason}). Run npm run docker:check first.`);
 }
 
 /**
@@ -83,7 +83,7 @@ export async function connectLocalAdmin({ root = projectRoot, checkOnly = false,
   if (checkOnly) {
     const admin = parseEnv(existing);
     if (OWNED_KEYS.some(key => admin[key] !== settings[key]))
-      throw new Error('Shared root .env.local gateway settings are missing/outdated. Run npm run docker -- link-admin then restart the web apps.');
+      throw new Error('Shared root .env.local gateway settings are missing/outdated. Run npm run update then restart the web apps.');
   } else {
     // Check for remote configuration before any remote/local credential operation.
     mergeAdminEnv(existing, settings, { forceLocal });

@@ -31,7 +31,7 @@ test('map routes authorize the assigned shipper, not the supplied store_id',()=>
   for(const source of [map,demo]){
     assert.match(source,/requireShipper/);
     assert.match(source,/getShipperMapDetails/);
-    assert.doesNotMatch(source,/localhost:3001|GREENPLUS_SHIPPER_API_BASE_URL/);
+    assert.doesNotMatch(source,/localhost:300[012]|GREENPLUS_SHIPPER_API_BASE_URL/);
   }
   assert.match(service,/\.eq\((['"])employee_id\1,\s*user\.user_id\)/);
   assert.match(service,/stores\.has\(row\.store_id!\)/);

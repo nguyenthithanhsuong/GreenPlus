@@ -10,7 +10,7 @@ import { logger } from "@/lib/logger";
 import { resolveStoreContext } from "../../../../backend/core/store-context";
 
 export const GET = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
 
   try {

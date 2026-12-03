@@ -1,7 +1,3 @@
-import {
-  resolveDeliveryAddress,
-  LocationError,
-} from "../../../../../../packages/location/index.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AppError } from "../../../../../backend/core/errors";
@@ -31,7 +27,7 @@ type UpdateOrderBody = {
 };
 
 export const GET = withSentry(async (request: Request, context: Context) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
   let orderId = "";
 
@@ -99,7 +95,7 @@ export const GET = withSentry(async (request: Request, context: Context) => {
 });
 
 export const PUT = withSentry(async (request: Request, context: Context) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
   let orderId = "";
 
@@ -108,25 +104,7 @@ export const PUT = withSentry(async (request: Request, context: Context) => {
     const store = await resolveStoreContext(body.storeId, identity);
 
     userId = assertCustomerId(body.userId ?? body.user_id, identity.userId);
-    const deliveryAddress =
-      body.deliveryAddress?.trim() ?? body.delivery_address?.trim();
-
-    let location;
-    if (deliveryAddress !== undefined) {
-      try {
-        location = await resolveDeliveryAddress(deliveryAddress);
-      } catch (error) {
-        return NextResponse.json(
-          {
-            error:
-              error instanceof Error
-                ? error.message
-                : "Địa chỉ giao không hợp lệ",
-          },
-          { status: error instanceof LocationError ? error.status : 422 },
-        );
-      }
-    }
+    const deliveryAddress = body.deliveryAddress ?? body.delivery_address;
     const deliveryFeeRaw = body.deliveryFee ?? body.delivery_fee;
 
     const note = body.note;
@@ -156,12 +134,7 @@ export const PUT = withSentry(async (request: Request, context: Context) => {
       storeId: store.storeId,
       orderId,
       deliveryAddress,
-      deliveryLatitude: location?.latitude,
-      deliveryLongitude: location?.longitude,
-      deliveryFee:
-        typeof deliveryFeeRaw === "undefined"
-          ? undefined
-          : Number(deliveryFeeRaw),
+      deliveryFee: deliveryFeeRaw,
       note,
     });
 

@@ -1,0 +1,21 @@
+# Private S3-compatible Docker object storage; not a replacement for Supabase Storage.
+services:
+  storage:
+    image: chrislusf/seaweedfs:4.55
+    profiles: [storage]
+    command: ["server", "-dir=/data", "-s3", "-s3.config=/etc/greenplus/s3.json", "-ip=storage", "-ip.bind=0.0.0.0"]
+    networks: [default]
+    ports: ["127.0.0.1:8333:8333"]
+    mem_limit: 512m
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: ${GP_STORAGE_DIR:?Set local storage directory via docker-ops.mjs}
+        target: /data
+      - type: bind
+        source: ${GP_STORAGE_CONFIG:?Set local S3 configuration via docker-ops.mjs}
+        target: /etc/greenplus/s3.json
+        read_only: true
+    logging:
+      driver: json-file
+      options: {max-size: '10m', max-file: '2'}

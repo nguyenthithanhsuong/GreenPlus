@@ -13,6 +13,7 @@ export type CheckoutContext = {
   cartId: string;
   items: CheckoutItem[];
   deliveryAddress: string;
+  deliveryAddressId?: string;
   deliveryFee: number;
   paymentMethod?: string;
   note?: string;
@@ -29,6 +30,7 @@ function fingerprint(context: CheckoutContext): string {
       .map((item) => [item.cart_item_id, item.quantity, item.note ?? ""])
       .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
     deliveryAddress: context.deliveryAddress.trim(),
+    ...(context.deliveryAddressId ? {deliveryAddressId:context.deliveryAddressId} : {}),
     deliveryFee: context.deliveryFee,
     paymentMethod: context.paymentMethod ?? "cod",
     note: context.note?.trim() ?? "",

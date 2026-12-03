@@ -75,8 +75,15 @@ export function verifyImmutableBaseline(rows=inventoryMigrations(),lock=JSON.par
 // Supabase CLI v3 may render version cells as `0023`, unlike the unquoted
 // cells from older CLI versions. Do not remove other punctuation or coerce
 // arbitrary text into a migration version: only bare or balanced backticks.
+function normalizedMigrationCell(cell) {
+  return cell.replace(/\x1b\[[0-9;]*m/g, '').trim();
+}
+function isEmptyMigrationCell(cell) {
+  const text = normalizedMigrationCell(cell);
+  return text === '' || /^`[ \t]*`$/.test(text);
+}
 function migrationVersionCell(cell) {
-  const text = cell.trim().replace(/\x1b\[[0-9;]*m/g, '');
+  const text = normalizedMigrationCell(cell);
   const match = /^(?:([0-9]{4,14})|`([0-9]{4,14})`)$/.exec(text);
   return match ? (match[1] ?? match[2]) : null;
 }
@@ -92,8 +99,8 @@ export function parseMigrationList(output) {
     if(local||remote) {
       // Do not silently treat an unrecognized, populated version cell as an
       // empty one: that could otherwise misrepresent a mismatched remote.
-      if(!local && parts[0].trim())throw new Error('Unrecognized local migration version cell; fail closed');
-      if(!remote && parts[1].trim())throw new Error('Unrecognized remote migration version cell; fail closed');
+      if(!local && !isEmptyMigrationCell(parts[0]))throw new Error('Unrecognized local migration version cell; fail closed');
+      if(!remote && !isEmptyMigrationCell(parts[1]))throw new Error('Unrecognized remote migration version cell; fail closed');
       found.push({local,remote});
     }
   }

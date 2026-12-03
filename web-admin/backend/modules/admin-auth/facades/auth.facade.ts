@@ -1,3 +1,6 @@
+import { enforceTotp } from "../../../../../packages/supabase-shared/src/account-actions.mjs";
+import { consumeLoginAttempt, registerSession } from "../../../../../packages/supabase-shared/src/account-security.mjs";
+import { supabaseServer } from "../../../core/supabase";
 import { createHmac, randomUUID } from "crypto";
 import { AppError } from "../../../core/errors";
 import { AuthAuditObserver, AuthSubject } from "../observers/auth.observer";
@@ -145,9 +148,10 @@ export class AuthFacade {
       throw new AppError("Invalid email format", 400);
     }
 
+    try { await consumeLoginAttempt(supabaseServer,email); } catch(error) { throw new AppError("Login unavailable or rate limited",Number((error as {status?:number}).status)||503); }
     const user = await this.repository.findUserByEmail(email);
     if (!user) {
-      throw new AppError("Account not found", 404);
+      throw new AppError("Invalid credentials", 401);
     }
     let isValidPassword = false;
 
@@ -165,7 +169,7 @@ export class AuthFacade {
     }
 
     if (!isValidPassword) {
-      throw new AppError("Invalid credentials", 400);
+      throw new AppError("Invalid credentials", 401);
     }
 
     this.ensureActiveStatus(user.status);
@@ -178,6 +182,7 @@ export class AuthFacade {
     };
 
     const roleName = await this.repository.findRoleNameById(user.role_id);
+    if (!roleName || !["admin","manager","employee","shipper"].includes(roleName.toLowerCase())) throw new AppError("Invalid credentials",401);
     session.access_token = this.createAccessToken({
       userId: user.user_id,
       email: user.email,
@@ -186,6 +191,8 @@ export class AuthFacade {
       loginTime: session.login_time,
     });
 
+    try { await enforceTotp(supabaseServer,user.user_id,roleName!.toLowerCase(),input.otp); } catch(error) { throw new AppError(error instanceof Error?error.message:"MFA unavailable",Number((error as {status?:number}).status)||503); }
+    await registerSession(supabaseServer,session.access_token!,user.user_id,roleName.toLowerCase()==="shipper"?"shipper":"admin",28800);
     await this.authSubject.notify({
       type: "sign_in_succeeded",
       userId: user.user_id,
@@ -245,6 +252,8 @@ export class AuthFacade {
       throw new AppError("Invalid phone format", 400);
     }
 
+    const current = await this.repository.findUserById(input.userId);
+    if(!current || current.email.toLowerCase() !== input.email.trim().toLowerCase()) throw new AppError("Email change requires verified ownership",403);
     const updated = await this.repository.updateProfile({
       userId: input.userId,
       name: input.name.trim(),

@@ -38,7 +38,7 @@ test('the status gate accepts a real-looking Supabase v3 Markdown table end-to-e
       ['scripts/ci/supabase-migration-gate.mjs', '--report', '--list-file', fixture],
       { cwd: root, encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr);
-    assert.match(run.stdout, /Remote migration versions: 23\/23 applied; 0 pending: none/);
+    assert.match(run.stdout, /Remote migration versions: 25\/25 applied; 0 pending: none/);
     assert.match(run.stdout, /PASS: local and remote migration version lists match/);
     assert.doesNotMatch(run.stdout + run.stderr, /Applying|Pushing|db push/);
   } finally {
@@ -119,7 +119,7 @@ test('read-only status accepts an npm-style PATH executable end-to-end on Unix',
       env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ''}` },
     });
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /Remote migration versions: 23\/23 applied; 0 pending: none/);
+    assert.match(result.stdout, /Remote migration versions: 25\/25 applied; 0 pending: none/);
     assert.match(result.stdout, /PASS: local and remote migration version lists match/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

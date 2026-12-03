@@ -4,8 +4,8 @@ The two **production mobile frontends are the existing Next.js PWAs**, not Flutt
 
 | Mobile product | Web source | Android Bubblewrap workspace | Local dev |
 |---|---|---|---|
-| Customer | `web-client/` | `mobile/client-twa/` | `http://localhost:3001` |
-| Shipper | `web-shipper/` | `mobile/shipper-twa/` | `http://localhost:3002` |
+| Customer | `web-client/` | `mobile/client-twa/` | `http://localhost:3002` |
+| Shipper | `web-shipper/` | `mobile/shipper-twa/` | `http://localhost:3001` |
 
 **PWA** is an installed web application; **TWA** is a separately signed Android APK/AAB that displays the live HTTPS PWA after Android Digital Asset Links verification. App data and auth remain served by the web backend. The Android wrapper cannot run offline checkout/delivery or provide native background GPS by itself.
 

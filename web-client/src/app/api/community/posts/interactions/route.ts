@@ -96,7 +96,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let postId = "";
   let userId = "";
   let type = "";
@@ -172,7 +172,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let interactionId = "";
   let userId = "";
 
@@ -241,7 +241,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
   let interactionId = "";
   let postId = "";

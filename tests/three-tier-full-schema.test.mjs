@@ -10,15 +10,15 @@ const read = p => readFileSync(resolve(root,p),'utf8');
 const manifest = JSON.parse(read('docker/three-tier/full-schema/manifest.json'));
 const hash = (filename,data) => pinnedMigrationSha256(filename,data);
 
-test('canonical Docker PG17 manifest pins all twenty-three Supabase migration bytes', () => {
-  assert.equal(manifest.migrations.length,23);
+test('canonical Docker PG17 manifest pins all twenty-five Supabase migration bytes', () => {
+  assert.equal(manifest.migrations.length,25);
   assert.doesNotThrow(assertManifest);
   for(const m of manifest.migrations)assert.equal(hash(m.name,read(`supabase/migrations/${m.name}`)),m.sha256);
 });
-test('canonical table inventory pins all 46 tables before any Docker writes', () => {
+test('canonical table inventory pins all 54 tables before any Docker writes', () => {
   assert.doesNotThrow(assertManifest);
-  assert.equal(canonicalTableNames.length, 46);
-  assert.equal(new Set(canonicalTableNames).size, 46);
+  assert.equal(canonicalTableNames.length, 54);
+  assert.equal(new Set(canonicalTableNames).size, 54);
   assert.ok(canonicalTableNames.includes('support_inquiries'));
   assert.ok(canonicalTableNames.includes('support_inquiry_messages'));
 });
@@ -26,12 +26,12 @@ test('all five PG17 scopes verify the support RLS and quota RPC as well as exist
   for (const target of fullSchemaTargets) {
     for (const schema of target.schemas) {
       const sql = buildCanonicalVerificationSql(schema);
-      assert.match(sql, /BASE TABLE'\) >= 46/);
+      assert.match(sql, /BASE TABLE'\) >= 54/);
       assert.match(sql, /support_inquiries/);
       assert.match(sql, /support_inquiry_messages/);
       assert.match(sql, /gp_consume_submission_quota\(uuid,uuid,text,integer\)/);
       assert.match(sql, /checkout_cart\(uuid,uuid,text,text,numeric,text,text\)/);
-      assert.equal((sql.match(/AND relrowsecurity/g) || []).length, 3);
+      assert.equal((sql.match(/AND relrowsecurity/g) || []).length, 7);
       assert.ok(sql.includes(`'${schema}.support_inquiries'`));
       assert.ok(sql.includes(`'${schema}.support_inquiry_messages'`));
     }
@@ -47,7 +47,7 @@ test('Docker canonical verifier returns raw COPY scalar rather than psql SELECT 
     const diagnostics = buildCanonicalFailureDiagnosticsCopySql(schema);
     assert.match(diagnostics, /^COPY \(/);
     assert.match(diagnostics, /table missing:/);
-    assert.match(diagnostics, /canonical table count below 46/);
+    assert.match(diagnostics, /canonical table count below 54/);
     assert.match(diagnostics, /RLS disabled or table missing: users/);
     assert.match(diagnostics, /RLS disabled or table missing: support_inquiries/);
     assert.match(diagnostics, /RLS disabled or table missing: support_inquiry_messages/);
@@ -111,6 +111,6 @@ test('runtime does not push Supabase, delete Docker volumes or claim services ar
 test('--plan completes without Docker and --check refuses missing Docker CLI',()=>{
   const plan=spawnSync(process.execPath,['scripts/three-tier-full-schema.mjs','--plan'],{cwd:root,encoding:'utf8'});
   assert.equal(plan.status,0,plan.stderr);
-  assert.match(plan.stdout,/23 migrations, 46 tables/);
+  assert.match(plan.stdout,/25 migrations, 54 tables/);
   assert.match(plan.stdout,/pro_a, pro_b/);
 });

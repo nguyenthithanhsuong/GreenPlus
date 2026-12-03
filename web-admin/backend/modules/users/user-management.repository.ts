@@ -191,13 +191,15 @@ export class UserManagementRepository {
   }
 
   async updateUser(input: UpdateUserInput): Promise<UserRow | null> {
-    const payload: Record<string, string | number | null> = {};
+    const payload: Record<string, string | number | boolean | null> = {};
 
     if (typeof input.roleId !== "undefined") payload.role_id = input.roleId;
     if (typeof input.storeId !== "undefined") payload.store_id = input.storeId;
     if (typeof input.name !== "undefined") payload.name = input.name.trim();
-    if (typeof input.email !== "undefined")
+    if (typeof input.email !== "undefined") {
       payload.email = input.email.trim().toLowerCase();
+      payload.google_subject = null;
+    }
     if (typeof input.phone !== "undefined")
       payload.phone = input.phone.trim() || null;
     if (typeof input.address !== "undefined")
@@ -208,7 +210,7 @@ export class UserManagementRepository {
       payload.longitude = input.longitude;
     if (typeof input.imageUrl !== "undefined")
       payload.image_url = input.imageUrl.trim() || null;
-    if (typeof input.status !== "undefined") payload.status = input.status;
+    if (typeof input.status !== "undefined") { payload.status = input.status; payload.self_locked = false; }
 
     const { data, error } = await this.supabase
       .from("users")

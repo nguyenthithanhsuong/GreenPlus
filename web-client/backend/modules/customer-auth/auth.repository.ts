@@ -23,7 +23,7 @@ export class AuthRepository {
       .select(
         "user_id,role_id,name,email,password,phone,address,image_url,status,created_at",
       )
-      .ilike("email", email)
+      .ilike("email", email.replace(/[\\%_]/g, "\\$&"))
       .limit(1);
 
     if (error) {

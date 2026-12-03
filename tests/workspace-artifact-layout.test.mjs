@@ -75,7 +75,7 @@ test('ports are consistent between dev, start, prewarm, Docker, nginx and CI', (
   const root=JSON.parse(read('package.json'));
   assert.equal(root.scripts['clean:zip'], undefined, 'clean:zip is intentionally not a root command');
   assert.ok(read('scripts/clean-workspaces.mjs').includes('--for-zip'), 'manual cleaner remains available without an npm alias');
-  for (const [name,port] of [['admin',3000],['client',3001],['shipper',3002]]) {
+  for (const [name,port] of [['admin',3000],['client',3002],['shipper',3001]]) {
     const config=JSON.parse(read(`web-${name}/package.json`));
     assert.match(config.scripts.dev,new RegExp(`-p ${port}$`));
     assert.match(config.scripts.start,new RegExp(`-p ${port}$`));
@@ -84,10 +84,15 @@ test('ports are consistent between dev, start, prewarm, Docker, nginx and CI', (
     assert.match(read('nginx/nginx.conf'),new RegExp(`server web-${name}:${port};`));
     assert.match(read(`web-${name}/Dockerfile`),new RegExp(`EXPOSE ${port}`));
   }
+  for (const [name,port] of [['admin',3000],['shipper',3001],['client',3002]]) {
+    assert.ok(read(`web-${name}/next.config.ts`).includes(`GREENPLUS_ACCOUNT_ORIGIN = "http://localhost:${port}"`));
+    assert.ok(read('scripts/local-core.mjs').includes(`NEXT_PUBLIC_WEB_${name.toUpperCase()}_URL:'http://localhost:${port}'`));
+    assert.ok(read('scripts/testing/system-smoke.mjs').includes(`${name}:'http://127.0.0.1:${port}'`));
+  }
   const compose=read('docker-compose.yml');
   assert.match(compose,/WEB_ADMIN_PORT:-3000\}:3000/);
-  assert.match(compose,/WEB_CLIENT_PORT:-3001\}:3001/);
-  assert.match(compose,/WEB_SHIPPER_PORT:-3002\}:3002/);
+  assert.match(compose,/WEB_CLIENT_PORT:-3002\}:3002/);
+  assert.match(compose,/WEB_SHIPPER_PORT:-3001\}:3001/);
 });
 
 test('Playwright reports are rooted, and CI artifact upload reads the new paths', () => {

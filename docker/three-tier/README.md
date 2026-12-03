@@ -6,7 +6,7 @@ This is an **actual Docker/PostgreSQL data isolation experiment within the Green
 
 1. Install Docker Desktop, Node.js/npm and Git. Start Docker Desktop.
 2. Run `node scripts/three-tier-docker.mjs init` from the repository root. This creates `docker/three-tier/.env` on a fresh sandbox or adds **only** `DEMO_POSTGREST_PASSWORD` to an existing .env; it does not rotate pre-existing DB/gateway keys. The gateway publishes _only_ on `127.0.0.1:4100`, and PostgREST/PostgreSQL are internal to Docker.
-3. From the repository root, run `npm run docker:three-tier:up` followed by `npm run docker:three-tier:check`. The wrapper validates that Compose passes the full shell script as a **single** argument to each auth initializer before startup, then enforces low-privilege role checks and tenant smoke checks.
+3. From the repository root, run `npm run update` followed by `npm run docker:check`. The wrapper validates that Compose passes the full shell script as a **single** argument to each auth initializer before startup, then enforces low-privilege role checks and tenant smoke checks.
 4. Verify `curl http://127.0.0.1:4100/health` (PowerShell: `Invoke-RestMethod http://127.0.0.1:4100/health`).
 5. In the root of the actual GreenPlus checkout, configure the shared **root `.env.local`** for all three Next.js apps with the values below. The existing root `.env` may still provide your regular authentication; don't paste public/production Supabase keys into Docker files.
 
@@ -17,7 +17,7 @@ GREENPLUS_DOCKER_GATEWAY_URL=http://127.0.0.1:4100
 GREENPLUS_DOCKER_GATEWAY_KEY=<copy-secret-from-docker/three-tier/.env>
 ```
 
-6. Run `npm install` / `npm ci` from the root (after merging lockfile changes), `npm run dev:admin`, sign in as an existing **Admin**, then visit `http://localhost:3000/settings/stores` and select **Docker 3-tier demo**. You may also navigate to `/settings/tenant-demo`.
+6. Run `npm install` / `npm ci` from the root (after merging lockfile changes), `npm run web:admin`, sign in as an existing **Admin**, then visit `http://localhost:3000/settings/stores` and select **Docker 3-tier demo**. You may also navigate to `/settings/tenant-demo`.
 
 ## Repairing one-shot PostgREST auth (no volume deletion)
 
@@ -25,13 +25,13 @@ If `shared-rest-auth`, `enterprise-a-rest-auth`, or `enterprise-b-rest-auth` exi
 
 ```powershell
 # From root; keeps existing .env, database volumes and all tenant rows
-npm run docker:three-tier:up
+npm run update
 if ($LASTEXITCODE -ne 0) { throw "Docker bootstrap failed; read auth diagnostics above" }
-npm run docker:three-tier:check
+npm run docker:check
 if ($LASTEXITCODE -ne 0) { throw "Docker verification failed" }
 ```
 
-To inspect the one-shot logs manually (no credentials required in the command), run `docker compose --project-directory docker/three-tier logs --tail=50 shared-rest-auth enterprise-a-rest-auth enterprise-b-rest-auth`. **Do not upload unredacted logs if they contain credentials**. The Docker SQL commerce tests can pass even when these auth jobs fail, because the SQL tests connect directly as PostgreSQL admin; only `docker:three-tier:check` validates the full gateway/PostgREST startup.
+To inspect the one-shot logs manually (no credentials required in the command), run `docker compose --project-directory docker/three-tier logs --tail=50 shared-rest-auth enterprise-a-rest-auth enterprise-b-rest-auth`. **Do not upload unredacted logs if they contain credentials**. The Docker SQL commerce tests can pass even when these auth jobs fail, because the SQL tests connect directly as PostgreSQL admin; only `docker:check` validates the full gateway/PostgREST startup.
 
 ## Isolation
 
@@ -75,15 +75,15 @@ From the repository root, use `node scripts/test-three-tier-commerce.mjs` for th
 
 ## Docker SQL 005 — RBAC, Audit Log, ảnh khuyến mãi
 
-Docker sandbox có migration **005** tương đương một phần chức năng của Supabase **0019**, với quyền và trigger tương ứng các bảng thực sự có trong Docker. SQL chạy ở cả năm storage scopes nhưng **không** chuyển sản phẩm sang Docker production. Backup rồi áp dụng bằng `node scripts/repair-three-tier-parity.mjs`; xác minh `node scripts/repair-three-tier-parity.mjs --check` và kiểm thử rollback `node scripts/test-three-tier-parity.mjs`. Khi dùng `npm run docker:three-tier:up`, SQL 005 cũng được áp dụng sau SQL 002–004 trên các volume cũ. Đọc [MIGRATION_005_RBAC_AUDIT_GUIDE.md](MIGRATION_005_RBAC_AUDIT_GUIDE.md) để có lệnh PowerShell backup ba database và ranh giới parity.
+Docker sandbox có migration **005** tương đương một phần chức năng của Supabase **0019**, với quyền và trigger tương ứng các bảng thực sự có trong Docker. SQL chạy ở cả năm storage scopes nhưng **không** chuyển sản phẩm sang Docker production. Backup rồi áp dụng bằng `node scripts/repair-three-tier-parity.mjs`; xác minh `node scripts/repair-three-tier-parity.mjs --check` và kiểm thử rollback `node scripts/test-three-tier-parity.mjs`. Khi dùng `npm run update`, SQL 005 cũng được áp dụng sau SQL 002–004 trên các volume cũ. Đọc [MIGRATION_005_RBAC_AUDIT_GUIDE.md](MIGRATION_005_RBAC_AUDIT_GUIDE.md) để có lệnh PowerShell backup ba database và ranh giới parity.
 
 ## CI / full parity status (17/11/2026)
 
-Use `npm run docker:three-tier:stores` to list **actual** tenants, their tier, slots, and database/schema destinations. Use `npm run docker:three-tier:audit` to compare the five Docker scopes against all 46 Supabase public tables (including new general-support tables). `node scripts/ci/three-tier-parity-audit.mjs --require-full-parity` intentionally blocks production cutover while Docker lacks Supabase-authenticated API, Storage, RLS, Realtime and all migration parity.
+Use `npm run docker:stores` to list **actual** tenants, their tier, slots, and database/schema destinations. Use `npm run docker:audit` to compare the five Docker scopes against all 54 Supabase public tables (including new general-support tables). `node scripts/ci/three-tier-parity-audit.mjs --require-full-parity` intentionally blocks production cutover while Docker lacks Supabase-authenticated API, Storage, RLS, Realtime and all migration parity.
 
 Database RAM/logging limits and volume ownership labels are declared in `compose.yaml`; the data volumes are not reset by this update. The canonical seed tier map is `scripts/ci/three-tier-contract.json`. For migration safety, Storage checks, GitHub CI and required steps towards full parity, see `README.md` at the repository root and the bundled Docker guides.
 
 
 ## Canonical migration mirror (0001–0019) on PG17
 
-To mirror **all** Supabase application SQL migrations without touching existing PG16 volumes, run `npm run docker:three-tier:full-plan`, then `npm run docker:three-tier:up`, then `npm run docker:three-tier:full-check`. The up command now provisions separate PostgreSQL 17 containers and applies 19 canonical source migrations to five tier scopes. Use `npm run docker:three-tier:full-check` to verify all five PostgreSQL 17 scopes. This does not implement Auth, Storage, Realtime service or application API cutover.
+To mirror **all** Supabase application SQL migrations without touching existing PG16 volumes, run `npm run docker:full-plan`, then `npm run update`, then `npm run docker:full-check`. The up command now provisions separate PostgreSQL 17 containers and applies 25 canonical source migrations to five tier scopes. Use `npm run docker:full-check` to verify all five PostgreSQL 17 scopes. This does not implement Auth, Storage, Realtime service or application API cutover.

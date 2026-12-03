@@ -1,0 +1,8 @@
+import { accountAction } from "../../../../../../packages/supabase-shared/src/account-actions.mjs";
+import { supabaseServer } from "../../../../../backend/core/supabase";
+export const runtime="nodejs";
+export const dynamic="force-dynamic";
+type Context={params:Promise<{action:string}>};
+async function handle(request:Request,context:Context){return accountAction(supabaseServer,"admin",request,(await context.params).action);}
+export const GET=handle;
+export const POST=handle;

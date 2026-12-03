@@ -8,7 +8,7 @@ import {
 } from "../../../../../../backend/core/request-auth";
 
 export const POST = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
   let postId = "";
 

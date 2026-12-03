@@ -2,39 +2,33 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { devAllSteps } from '../scripts/dev-with-docker.mjs';
+import { updateSteps } from '../scripts/dev-with-docker.mjs';
 const root = resolve(import.meta.dirname, '..');
 
-const files = opts => devAllSteps(opts).map(s => `${s.script} ${s.args.join(' ')}`);
-test('dev:all always runs Supabase read-only safety gate before local Docker update', () => {
-  assert.deepEqual(files().slice(0, 3), [
+const files = opts => updateSteps(opts).map(s => `${s.script} ${s.args.join(' ')}`);
+test('update runs the read-only safety gate, applies/verifies Docker once, audits inventory', () => {
+  assert.deepEqual(files(), [
     'scripts/ci/dev-supabase-compatibility.mjs ',
     'scripts/three-tier-docker.mjs up',
-    'scripts/three-tier-docker.mjs check',
-  ]);
-});
-test('dev:all checks live tier inventory and warns when Docker is not full parity', () => {
-  assert.deepEqual(files().slice(3), [
-    'scripts/ci/three-tier-parity-audit.mjs ',
+    'scripts/ci/three-tier-parity-audit.mjs --static',
     'scripts/ci/three-tier-store-inventory.mjs ',
   ]);
-  assert.match(files({ requireParity: true })[3], /--require-full-parity/);
+  assert.match(files({ requireParity: true })[2], /--require-full-parity/);
 });
-test('optional Docker update bypass performs verification but no writes', () => {
-  assert.equal(files({ dockerUpdate: false })[1], 'scripts/three-tier-docker.mjs check');
-  assert.equal(files({ dockerUpdate: false }).filter(x => x.startsWith('scripts/three-tier-docker.mjs')).length, 1);
-  assert.ok(files({dockerUpdate:false}).some(x=>x==='scripts/three-tier-full-schema.mjs --check'));
-});
-test('npm dev starts Docker checks and npm web starts only the apps, without duplicate alias', () => {
+test('npm dev starts existing Docker services and npm web starts only the apps, without duplicate alias', () => {
   const scripts = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).scripts;
   assert.equal(scripts.dev, 'node scripts/dev-with-docker.mjs');
-  assert.equal(scripts['dev:all'], 'node scripts/dev-with-docker.mjs');
-  assert.equal(scripts.web, 'turbo dev --ui=tui');
+  assert.equal(scripts['dev:all'], undefined);
+  assert.equal(scripts.update, 'node scripts/dev-with-docker.mjs --update');
+  assert.equal(scripts['dev:ai'], 'node scripts/docker-ops.mjs ai-start');
+  assert.equal(scripts.web, 'node scripts/web-mode.mjs');
   assert.equal(scripts['dev:apps'], undefined);
   assert.equal(scripts['dev:web'], undefined);
   const wrapper = readFileSync(resolve(root, 'scripts/dev-with-docker.mjs'), 'utf8');
-  assert.match(wrapper, /spawn\('npm run web'/);
-  assert.doesNotMatch(wrapper, /spawn\('npm run dev:all'/);
+  assert.match(wrapper, /await runWorkspace\(\{root:projectRoot,withAI:aiConfigured\(\),webEnv\}\)/);
+  assert.doesNotMatch(wrapper, /spawn\('npm run dev'/);
   assert.doesNotMatch(wrapper, /down.*(?:-v|--volumes)|supabase.*db.*push/);
-  assert.match(wrapper, /connectLocalAdmin\(/);
+  assert.match(wrapper, /await startExisting\(\)/);
+  assert.match(wrapper, /connectLocalAdmin\(\{checkOnly:true\}\)/);
+  assert.doesNotMatch(wrapper.split('Fast start:')[1], /runStep\(|startExtras\(/);
 });

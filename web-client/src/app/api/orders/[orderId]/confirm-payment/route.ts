@@ -21,7 +21,7 @@ type ConfirmPaymentBody = {
 };
 
 export const PUT = withSentry(async (request: Request, context: Context) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const { orderId } = await context.params;
 
   const body = (await request.json()) as ConfirmPaymentBody;

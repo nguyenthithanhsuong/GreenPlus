@@ -1,5 +1,7 @@
 "use client";
 
+import { ThemeSettings } from "../../../../packages/support-ui/ThemePreferences";
+
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -21,14 +23,15 @@ import {
   Truck,
   UserRound,
 } from "lucide-react";
+import AvailabilitySettings from "./AvailabilitySettings";
 import ShipperShell from "../shared/ShipperShell";
-import ThemePreferences from "../../../../packages/support-ui/ThemePreferences";
 import Modal from "../shared/Modal";
 import InfoRow from "../shared/InfoRow";
 import type { Delivery } from "../../lib/delivery-types";
 
 type Profile = {
   user_id: string;
+  role_name: "admin" | "shipper";
   name: string;
   email: string;
   phone: string | null;
@@ -308,12 +311,12 @@ export default function ProfileScreen() {
             {user?.name || (loading ? "Đang tải..." : "Shipper GreenPlus")}
           </h2>
           <p className="gp-muted mt-1 flex items-center gap-2">
-            <Truck size={15} /> Nhân viên giao hàng GreenPlus
+            <Truck size={15} /> {user?.role_name === "admin" ? "Admin — chế độ xem Shipper" : "Nhân viên giao hàng GreenPlus"}
           </p>
           <button
             type="button"
             onClick={startEdit}
-            disabled={!user}
+            disabled={!user || user.role_name === "admin"}
             className="gp-primary-button mt-4 w-full"
           >
             <Pencil size={16} /> Chỉnh sửa hồ sơ
@@ -366,7 +369,7 @@ export default function ProfileScreen() {
           <button
             type="button"
             onClick={startEdit}
-            disabled={!user}
+            disabled={!user || user.role_name === "admin"}
             className="text-xs font-bold text-emerald-700"
           >
             <Pencil size={14} className="mr-1 inline" />
@@ -387,13 +390,14 @@ export default function ProfileScreen() {
             {user?.address || "Chưa cập nhật"}
           </InfoRow>
           <InfoRow icon={ShieldCheck} label="Vai trò">
-            Shipper — chỉ xem đơn được phân công
+            {user?.role_name === "admin" ? "Admin — chỉ xem giao diện" : "Shipper — chỉ xem đơn được phân công"}
           </InfoRow>
         </dl>
       </section>
 
+      {user?.role_name === "shipper" ? <AvailabilitySettings /> : null}
       <section className="mt-4" aria-label="Cài đặt giao diện">
-        <ThemePreferences />
+        <ThemeSettings />
       </section>
 
       <section className="gp-card mt-4 p-4" aria-label="Bảo mật tài khoản">
@@ -408,6 +412,7 @@ export default function ProfileScreen() {
         <button
           type="button"
           className="gp-secondary-button mt-4 w-full"
+          disabled={!user || user.role_name === "admin"}
           onClick={() => {
             setFormError("");
             setChangingPassword(true);

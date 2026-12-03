@@ -60,7 +60,7 @@ test("Customer account and order layouts enforce signed cookie before private pa
   const guard = read("web-client/backend/core/require-customer-page.ts");
   assert.match(guard, /requireCustomerIdentity\(request\)/);
   assert.match(guard, /data\.status !== "active"/);
-  assert.match(guard, /roleName\?\.toLowerCase\(\) !== "customer"/);
+  assert.match(guard, /!canUseClientPortal\(roleName\)/);
   assert.match(guard, /redirect\("\/login"\)/);
   for (const section of ["orders", "profile", "subscriptions", "complaints", "support", "group-purchase", "green-upload"]) {
     const layout = read(`web-client/src/app/${section}/layout.tsx`);
