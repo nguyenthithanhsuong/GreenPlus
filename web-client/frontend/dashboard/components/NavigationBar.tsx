@@ -14,7 +14,7 @@ type NavItem = {
   href: string;
 };
 
-const activeColor = "#11A94D";
+const activeColor = "var(--gp-accent-text, var(--gp-client-accent, #087D3E))";
 
 const styles: {
   navBar: React.CSSProperties;
@@ -32,10 +32,10 @@ const styles: {
     width: `calc(100% - (${SCREEN_SIDE_PADDING_PX} * 2))`,
     maxWidth: SCREEN_MAX_WIDTH_PX,
     minHeight: "80px",
-    backgroundColor: "#FFFFFF",
-    borderTop: "1px solid #EAEAEA",
-    borderLeft: "1px solid #EAEAEA",
-    borderRight: "1px solid #EAEAEA",
+    backgroundColor: "var(--gp-surface, #FFFFFF)",
+    borderTop: "1px solid var(--gp-outline, #EAEAEA)",
+    borderLeft: "1px solid var(--gp-outline, #EAEAEA)",
+    borderRight: "1px solid var(--gp-outline, #EAEAEA)",
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
@@ -56,7 +56,7 @@ const styles: {
     justifyContent: "center",
     gap: "6px",
     minWidth: "56px",
-    color: "#4B5563",
+    color: "var(--gp-muted-text, #4B5563)",
     fontSize: "12px",
     fontWeight: 500,
   },
@@ -73,7 +73,6 @@ const styles: {
 };
 
 const navItems: NavItem[] = [
-  { label: "AI", href: "/ai/chat", icon: <span aria-hidden="true" style={{fontSize:22}}>✦</span> },
   {
     label: "Trang chủ",
     href: "/dashboard",
@@ -131,7 +130,6 @@ const navItems: NavItem[] = [
         <path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.5L21 8H6" />
         <circle cx="10" cy="20" r="1.5" fill="currentColor" stroke="none" />
         <circle cx="17" cy="20" r="1.5" fill="currentColor" stroke="none" />
-        {/* <rect x="3" y="5" width="18" height="14" rx="2" style={{ transform: "translate(0, -2)", opacity: 0.3 }} /> */}
       </svg>
     ),
   },
@@ -181,7 +179,10 @@ const NavigationBar = () => {
     <nav className="gp-client-nav" aria-label="Điều hướng chính" style={styles.navBar}>
       <div style={styles.navList}>
         {navItems.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive =
+            pathname === item.href ||
+            (item.href === "/category" && pathname.startsWith("/category-products")) ||
+            (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
 
           return (
             <Link
@@ -190,14 +191,17 @@ const NavigationBar = () => {
               aria-current={isActive ? "page" : undefined}
               style={{
                 ...styles.navItem,
-                color: isActive ? activeColor : "#4B5563",
+                color: isActive ? activeColor : "var(--gp-muted-text, #4B5563)",
+                backgroundColor: isActive ? "var(--gp-accent-soft, transparent)" : "transparent",
+                borderRadius: "12px",
+                padding: "6px 8px",
                 fontWeight: isActive ? 700 : 500,
               }}
             >
               <div
                 style={{
                   ...styles.iconWrapper,
-                  color: isActive ? activeColor : "#111827",
+                  color: isActive ? activeColor : "var(--gp-on-surface, #111827)",
                 }}
               >
                 {item.icon}

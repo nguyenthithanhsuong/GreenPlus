@@ -148,14 +148,14 @@ export default function PwaRegister() {
 
   if (!online) {
     return (
-      <div role="status" aria-live="polite" className="fixed bottom-20 right-3 z-[9999] max-w-[calc(100vw-1.5rem)] rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-lg ring-1 ring-amber-300">
+      <div data-gp-pwa-prompt role="status" aria-live="polite" className="fixed bottom-20 right-3 z-[9999] max-w-[calc(100vw-1.5rem)] rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-lg ring-1 ring-amber-300">
         Đang ngoại tuyến. Đăng nhập, đơn hàng và thanh toán cần mạng để cập nhật chính xác.
       </div>
     );
   }
   if (updateReady) {
     return (
-      <div role="status" aria-live="polite" className="fixed bottom-20 right-3 z-[9999] max-w-[calc(100vw-1.5rem)] rounded-xl bg-white p-3 text-sm text-slate-900 shadow-lg ring-1 ring-emerald-200">
+      <div data-gp-pwa-prompt role="status" aria-live="polite" className="fixed bottom-20 right-3 z-[9999] max-w-[calc(100vw-1.5rem)] rounded-xl bg-white p-3 text-sm text-slate-900 shadow-lg ring-1 ring-emerald-200">
         <p className="mb-2 font-medium">Có phiên bản GreenPlus mới. Hãy hoàn thành thao tác đang thực hiện trước khi cập nhật.</p>
         <button type="button" onClick={() => void update()} className="rounded-lg bg-emerald-700 px-3 py-2 font-semibold text-white">Cập nhật ứng dụng</button>
       </div>
@@ -163,7 +163,7 @@ export default function PwaRegister() {
   }
   if (isInstalled || dismissed || (!canInstall && !mobileBrowser)) return null;
   return (
-    <div className="fixed bottom-20 right-3 z-[9999] flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-xl bg-white p-2 shadow-lg ring-1 ring-emerald-200">
+    <div data-gp-pwa-prompt className="fixed bottom-20 right-3 z-[9999] flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-xl bg-white p-2 shadow-lg ring-1 ring-emerald-200">
       {canInstall ? (
         <button type="button" onClick={() => setConfirmInstall(true)} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-700 to-green-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600" aria-label="Tải và cài GreenPlus thành ứng dụng"><span aria-hidden="true" className="text-lg leading-none">⬇</span> Cài GreenPlus</button>
       ) : (

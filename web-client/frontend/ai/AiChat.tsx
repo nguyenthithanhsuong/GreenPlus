@@ -29,7 +29,7 @@ function answerSource(mode: string | undefined, locale: "vi" | "en") {
   return mode ? chatMsg(locale,"notVerified") : null;
 }
 
-export default function CustomerAiChat() {
+export default function CustomerAiChat({ embedded = false }: { embedded?: boolean }) {
   const [question, setQuestion] = useState("");
   const [level, setLevel] = useState<"low"|"medium"|"high">("low");
   const [locale, setLocale] = useState<"vi"|"en">("vi");
@@ -105,22 +105,22 @@ export default function CustomerAiChat() {
 
   return (
     <div
-      className="min-h-dvh w-full text-slate-800"
-      style={{
+      className={embedded ? "gp-ai-chat-embedded" : "min-h-dvh w-full text-slate-800"}
+      style={embedded ? undefined : {
         background: SCREEN_BACKGROUND_GRADIENT,
         padding: `0 ${SCREEN_SIDE_PADDING_PX}`,
       }}
     >
       <main
         aria-label="Trò chuyện cùng trợ lý GreenPlus"
-        className="mx-auto flex h-dvh min-h-0 w-full flex-col overflow-hidden bg-white shadow-[0_4px_12px_rgba(0,0,0,0.12)]"
-        style={{ maxWidth: SCREEN_MAX_WIDTH_PX }}
+        className={`mx-auto flex min-h-0 w-full flex-col overflow-hidden bg-white ${embedded ? "h-full" : "h-dvh shadow-[0_4px_12px_rgba(0,0,0,0.12)]"}`}
+        style={embedded ? undefined : { maxWidth: SCREEN_MAX_WIDTH_PX }}
       >
         <header
           className="shrink-0 border-b border-emerald-100 bg-white pb-3 pt-4"
           style={{ paddingInline: SCREEN_CONTENT_PADDING_X }}
         >
-          <div className="flex items-center gap-3">
+          {!embedded && <div className="flex items-center gap-3">
             <Link
               href="/dashboard"
               aria-label="Quay về trang chủ"
@@ -135,8 +135,8 @@ export default function CustomerAiChat() {
               <h1 className="text-xl font-bold leading-tight text-emerald-950">Trợ lý GreenPlus</h1>
               <p className="mt-1 text-xs text-slate-500">Hỗ trợ mua sắm và giải đáp thắc mắc</p>
             </div>
-          </div>
-          <div className="mt-3 rounded-xl bg-emerald-50/70">
+          </div>}
+          <div className={`${embedded ? "" : "mt-3 "}rounded-xl bg-emerald-50/70`}>
             <StoreSelector />
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
@@ -232,7 +232,9 @@ export default function CustomerAiChat() {
           className="shrink-0 border-t border-slate-100 bg-white pt-3"
           style={{
             paddingInline: SCREEN_CONTENT_PADDING_X,
-            paddingBottom: "calc(94px + env(safe-area-inset-bottom, 0px))",
+            paddingBottom: embedded
+              ? "calc(12px + env(safe-area-inset-bottom, 0px))"
+              : "calc(94px + env(safe-area-inset-bottom, 0px))",
           }}
         >
           {error ? (
@@ -268,7 +270,7 @@ export default function CustomerAiChat() {
           </p>
         </div>
       </main>
-      <NavigationBar />
+      {!embedded && <NavigationBar />}
     </div>
   );
 }

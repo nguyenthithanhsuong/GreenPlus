@@ -1,0 +1,83 @@
+.widget {
+  --assistant-prompt-bottom: 0px;
+}
+
+.launcher {
+  position: fixed;
+  right: max(16px, calc((100vw - var(--gp-shell-max-width, 500px)) / 2 + 12px));
+  bottom: max(calc(96px + env(safe-area-inset-bottom, 0px)), var(--assistant-prompt-bottom));
+  z-index: 1100;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 14px;
+  border: 1px solid var(--gp-accent, #047857);
+  border-radius: 999px;
+  background: var(--gp-accent, #047857);
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(6, 78, 59, 0.28);
+  cursor: pointer;
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1), background-color .18s ease, box-shadow .22s ease;
+}
+
+.launcher:hover { background: var(--gp-accent-hover, #065f46); transform: translateY(-2px) scale(1.03); box-shadow: 0 12px 28px rgba(6, 78, 59, 0.36); }
+.launcher:active { transform: scale(.95); }
+.launcher:focus-visible, .close:focus-visible { outline: 3px solid var(--gp-accent-ring, #34d399); outline-offset: 3px; }
+.launcherLabel { display: none; font-size: 14px; font-weight: 700; }
+
+/* Other purchase/store dialogs take priority over a support shortcut. */
+:global(body:has([role="dialog"], dialog[open])) .launcher { visibility: hidden; }
+
+.dialog {
+  --gp-screen-content-padding: 16px;
+  position: fixed;
+  inset: auto 24px 24px auto;
+  width: min(440px, calc(100vw - 32px));
+  height: min(740px, calc(100dvh - 48px));
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--gp-outline, #d5e9dc);
+  border-radius: 24px;
+  background: var(--gp-surface, #fff);
+  color: var(--gp-on-surface, #16372b);
+  box-shadow: 0 20px 64px #062d2533;
+}
+
+.dialog[open] { display: flex; flex-direction: column; animation: appear .24s cubic-bezier(.22, 1, .36, 1) both; }
+.dialog::backdrop { background: rgba(6, 45, 37, 0.34); backdrop-filter: blur(4px); animation: gpFadeIn .2s ease-out both; }
+.header { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--gp-outline, #d5e9dc); }
+.identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.identity > svg { flex-shrink: 0; color: var(--gp-accent-text, #059669); }
+.identity h2 { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.4; }
+.identity p { margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: var(--gp-muted-text, #526b5b); }
+.close { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: inherit; cursor: pointer; }
+.close:hover { background: #05966918; }
+.content { flex: 1; min-height: 0; overflow: hidden; }
+.loading { padding: 24px; text-align: center; }
+.content :global(.gp-ai-chat-embedded) { height: 100%; min-height: 0; }
+.content :global(.gp-ai-chat-embedded) main { box-shadow: none; background: var(--gp-surface, #fff); }
+.content :global(.gp-ai-chat-embedded) :is(header, main > div:last-child) { background: var(--gp-surface, #fff); }
+
+@media (min-width: 1024px) {
+  .launcher { bottom: max(24px, var(--assistant-prompt-bottom)); padding-inline: 18px; }
+  .launcherLabel { display: inline; }
+}
+
+@media (max-width: 767px) {
+  .dialog {
+    inset: var(--assistant-viewport-top, 0px) 0 auto;
+    width: 100%;
+    height: var(--assistant-viewport-height, 100dvh);
+    border-radius: 0;
+    border: 0;
+  }
+}
+
+@keyframes appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .dialog[open] { animation: none; } .launcher { transition: none; } }

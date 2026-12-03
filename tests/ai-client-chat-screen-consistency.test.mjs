@@ -4,17 +4,22 @@ import { readFileSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('Web Client chat shares Dashboard background, width, padding, navigation and store picker', () => {
+test('Web Client retains its full chat route while the assistant leaves primary navigation', () => {
   const chat = read('web-client/frontend/ai/AiChat.tsx');
   const dashboard = read('web-client/frontend/dashboard/components/Dashboard.tsx');
+  const storefront = read('web-client/frontend/shared/storefront.module.css');
   const navigation = read('web-client/frontend/dashboard/components/NavigationBar.tsx');
   for (const token of ['SCREEN_BACKGROUND_GRADIENT', 'SCREEN_MAX_WIDTH_PX', 'SCREEN_SIDE_PADDING_PX', 'SCREEN_CONTENT_PADDING_X']) {
     assert.ok(chat.includes(token), `chat must use shared ${token}`);
-    assert.ok(dashboard.includes(token), `dashboard must use shared ${token}`);
+  }
+  assert.match(dashboard, /import ui from "\.\.\/\.\.\/shared\/storefront\.module\.css"/);
+  for (const token of ['--gp-screen-background', '--gp-shell-max-width', '--gp-screen-side-padding', '--gp-screen-content-padding']) {
+    assert.ok(storefront.includes(`var(${token})`), `storefront must use shared ${token}`);
   }
   assert.match(chat, /<NavigationBar\s*\/>/);
   assert.match(chat, /<StoreSelector\s*\/>/);
-  assert.match(navigation, /href: "\/ai\/chat"/);
+  assert.doesNotMatch(navigation, /href: "\/ai\/chat"/);
+  assert.match(read('web-client/src/app/layout.tsx'), /<CustomerAssistant\s*\/>/);
   assert.doesNotMatch(chat, /max-w-\[520px\]|min-h-\[40vh\]/);
 });
 
