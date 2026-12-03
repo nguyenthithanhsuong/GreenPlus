@@ -22,7 +22,7 @@ export default function AdminShell({
 }: AdminShellProps) {
   return (
     <PageGuard>
-    <div className="flex h-screen bg-gray-50 font-sans overflow-hidden">
+    <div className="gp-admin-shell flex h-screen bg-gray-50 font-sans overflow-hidden">
       <div className="hidden lg:block">
         <AdminSidebar />
       </div>

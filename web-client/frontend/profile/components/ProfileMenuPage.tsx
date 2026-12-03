@@ -53,7 +53,8 @@ const styles: Record<string, React.CSSProperties> = {
     width: "100%",
     maxWidth: SCREEN_MAX_WIDTH_PX,
     minHeight: "100vh",
-    background: "#FFFFFF",
+    background: "var(--gp-surface, #FFFFFF)",
+    color: "var(--gp-on-surface, #1E1E1E)",
     margin: "0 auto",
     boxSizing: "border-box",
     display: "flex",
@@ -73,7 +74,7 @@ const styles: Record<string, React.CSSProperties> = {
     margin: 0,
     fontSize: "20px",
     fontWeight: 700,
-    color: "#1E1E1E",
+    color: "var(--gp-on-surface, #1E1E1E)",
   },
   mainContent: {
     flex: 1,
@@ -84,7 +85,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   hero: {
     borderRadius: "20px",
-    background: "#F6FAFC",
+    background: "var(--gp-client-surface-muted, #F6FAFC)",
     padding: "18px 16px",
     display: "flex",
     flexDirection: "column",
@@ -95,7 +96,8 @@ const styles: Record<string, React.CSSProperties> = {
     width: "100px",
     height: "100px",
     borderRadius: "50%",
-    background: "#D7EAF1",
+    background: "var(--gp-client-avatar-surface, #D7EAF1)",
+    color: "var(--gp-muted-text, #6B7280)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -109,23 +111,23 @@ const styles: Record<string, React.CSSProperties> = {
   heroText: {
     margin: 0,
     fontSize: "14px",
-    color: "#2E2E2E",
+    color: "var(--gp-on-surface, #2E2E2E)",
     fontWeight: 600,
   },
   menuCard: {
     height: "56px",
     borderRadius: "16px",
-    background: "#FFFFFF",
-    border: "1px solid #ECEFF2",
+    background: "var(--gp-surface, #FFFFFF)",
+    border: "1px solid var(--gp-outline, #ECEFF2)",
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
     padding: "0 16px",
     textDecoration: "none",
-    color: "#2E2E2E",
+    color: "var(--gp-on-surface, #2E2E2E)",
   },
   destructiveText: {
-    color: "#B91C1C",
+    color: "var(--gp-client-danger, #B91C1C)",
   },
 };
 
@@ -233,7 +235,7 @@ export default function ProfileMenuPage() {
                   height="60"
                   viewBox="0 0 24 24"
                   fill="none"
-                  stroke="#6B7280"
+                  stroke="currentColor"
                   strokeWidth="1.4"
                 >
                   <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
@@ -246,7 +248,7 @@ export default function ProfileMenuPage() {
 
           <ThemePreferences />
 
-          {logoutError ? <p role="alert" className="px-4 text-sm text-red-700">{logoutError}</p> : null}
+          {logoutError ? <p role="alert" className="px-4 text-sm" style={styles.destructiveText}>{logoutError}</p> : null}
           {menuItems.map((item) => (
             <button
               key={item.title}

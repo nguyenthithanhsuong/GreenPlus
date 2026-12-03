@@ -7,7 +7,12 @@ test('three web applications use the shared theme controller and CSS',()=>{
   const layout=get(`web-${name}/src/app/layout.tsx`);
   assert.match(layout,/ThemePreferences/);
   assert.match(layout,/support-ui\/theme.css/);
-  assert.match(layout,/<ThemePreferences\s*\/>/);
+  assert.match(layout,/<ThemePreferences\s+control=\{false\}\s*\/>/);
+ }
+ for(const path of ['web-admin/frontend/settings/SettingsManagement.tsx',
+  'web-client/frontend/profile/components/ProfileMenuPage.tsx',
+  'web-shipper/src/frontend/profile/Profile.tsx']) {
+  assert.match(get(path),/<ThemePreferences\s*\/>/);
  }
  assert.match(get('packages/support-ui/ThemePreferences.tsx'),/useSyncExternalStore/);
  assert.match(get('packages/support-ui/theme.css'),/prefers-reduced-motion/);

@@ -3,10 +3,31 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 export type ThemePreference = "light" | "dark" | "system";
+export type AccentPreference = "emerald" | "forest" | "ocean" | "amber" | "berry";
+
 const STORAGE_KEY = "greenplus.theme.v1";
+const ACCENT_STORAGE_KEY = "greenplus.accent.v1";
+
+export const ACCENT_OPTIONS: ReadonlyArray<{
+  id: AccentPreference;
+  label: string;
+  swatch: string;
+}> = [
+  { id: "emerald", label: "GreenPlus", swatch: "#087d49" },
+  { id: "forest", label: "Rừng xanh", swatch: "#1b5e3a" },
+  { id: "ocean", label: "Đại dương", swatch: "#0f766e" },
+  { id: "amber", label: "Thu hoạch", swatch: "#b45309" },
+  { id: "berry", label: "Mận chín", swatch: "#7e22ce" },
+];
 
 export function normalizeTheme(value: unknown): ThemePreference {
   return value === "light" || value === "dark" ? value : "system";
+}
+
+export function normalizeAccent(value: unknown): AccentPreference {
+  return value === "forest" || value === "ocean" || value === "amber" || value === "berry"
+    ? value
+    : "emerald";
 }
 
 function applyTheme(value: ThemePreference) {
@@ -15,18 +36,28 @@ function applyTheme(value: ThemePreference) {
   document.documentElement.style.colorScheme = dark ? "dark" : "light";
 }
 
+function applyAccent(value: AccentPreference) {
+  document.documentElement.dataset.gpAccent = value;
+}
+
 /**
  * Shared preference UI for every GreenPlus web portal.
- * The theme is a local appearance preference only. It never touches auth,
- * cookies, server data, or creates a cross-tenant identifier.
+ * The theme & accent are local appearance preferences only. They never touch
+ * auth, cookies, server data, or create a cross-tenant identifier.
  */
 function preferenceSnapshot(): ThemePreference {
   try { return normalizeTheme(localStorage.getItem(STORAGE_KEY)); }
   catch { return "system"; }
 }
+
+function accentSnapshot(): AccentPreference {
+  try { return normalizeAccent(localStorage.getItem(ACCENT_STORAGE_KEY)); }
+  catch { return "emerald"; }
+}
+
 function subscribePreference(onChange: () => void) {
   const storage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY) onChange();
+    if (event.key === STORAGE_KEY || event.key === ACCENT_STORAGE_KEY) onChange();
   };
   window.addEventListener("storage", storage);
   window.addEventListener("greenplus-theme-change", onChange);
@@ -35,10 +66,13 @@ function subscribePreference(onChange: () => void) {
     window.removeEventListener("greenplus-theme-change", onChange);
   };
 }
+
 const serverPreference = (): ThemePreference => "system";
+const serverAccent = (): AccentPreference => "emerald";
 
 export default function ThemePreferences({ control = true }: { control?: boolean }) {
   const preference = useSyncExternalStore(subscribePreference, preferenceSnapshot, serverPreference);
+  const accent = useSyncExternalStore(subscribePreference, accentSnapshot, serverAccent);
   const [systemPrefersDark, setSystemPrefersDark] = useState(false);
 
   useEffect(() => {
@@ -53,6 +87,10 @@ export default function ThemePreferences({ control = true }: { control?: boolean
     return () => media.removeEventListener("change", onSchemeChange);
   }, [preference]);
 
+  useEffect(() => {
+    applyAccent(accent);
+  }, [accent]);
+
   const isDark = preference === "dark" || (preference === "system" && systemPrefersDark);
 
   function choose(next: ThemePreference) {
@@ -61,23 +99,57 @@ export default function ThemePreferences({ control = true }: { control?: boolean
     applyTheme(next);
   }
 
+  function chooseAccent(next: AccentPreference) {
+    try { localStorage.setItem(ACCENT_STORAGE_KEY, next); } catch { /* local storage disabled */ }
+    window.dispatchEvent(new Event("greenplus-theme-change"));
+    applyAccent(next);
+  }
+
   if (!control) return null;
 
   return <section className="gp-theme-preferences" data-gp-theme-control aria-labelledby="gp-theme-title">
-    <div className="gp-theme-preferences-copy">
-      <h2 id="gp-theme-title" className="gp-theme-preferences-title">Giao diện</h2>
-      <p className="gp-theme-preferences-description">Chọn giao diện sáng hoặc tối trên thiết bị này.</p>
+    <div className="gp-theme-preferences-row">
+      <div className="gp-theme-preferences-copy">
+        <h2 id="gp-theme-title" className="gp-theme-preferences-title">Giao diện &amp; Màu sắc</h2>
+        <p className="gp-theme-preferences-description">Chuyển sáng/tối và đổi tông màu chủ đạo, tự động lưu trên thiết bị này.</p>
+      </div>
+      <button
+        className="gp-theme-toggle"
+        type="button"
+        role="switch"
+        aria-checked={isDark}
+        aria-label={isDark ? "Tắt giao diện tối" : "Bật giao diện tối"}
+        onClick={() => choose(isDark ? "light" : "dark")}
+      >
+        <span className="gp-theme-toggle-icon" aria-hidden="true">{isDark ? "☾" : "☼"}</span>
+        <span>{isDark ? "Đang bật tối" : "Đang bật sáng"}</span>
+      </button>
     </div>
-    <button
-      className="gp-theme-toggle"
-      type="button"
-      role="switch"
-      aria-checked={isDark}
-      aria-label={isDark ? "Tắt giao diện tối" : "Bật giao diện tối"}
-      onClick={() => choose(isDark ? "light" : "dark")}
-    >
-      <span className="gp-theme-toggle-icon" aria-hidden="true">{isDark ? "☾" : "☼"}</span>
-      <span>{isDark ? "Đang bật tối" : "Đang bật sáng"}</span>
-    </button>
+
+    <div className="gp-accent-picker" role="radiogroup" aria-label="Chọn tông màu chủ đạo">
+      <span className="gp-accent-label">Màu chủ đạo</span>
+      <div className="gp-accent-swatches">
+        {ACCENT_OPTIONS.map((option) => {
+          const active = accent === option.id;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              className={`gp-accent-chip${active ? " gp-accent-chip-active" : ""}`}
+              onClick={() => chooseAccent(option.id)}
+            >
+              <span
+                className="gp-accent-dot"
+                style={{ backgroundColor: option.swatch }}
+                aria-hidden="true"
+              />
+              <span>{option.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   </section>;
 }
