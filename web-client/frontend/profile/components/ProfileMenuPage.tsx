@@ -63,7 +63,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     boxShadow: "0px 4px 12px rgba(0,0,0,0.1)",
-    fontFamily: "'Inter', sans-serif",
+    fontFamily: "var(--gp-font-sans)",
   },
   topNav: {
     display: "flex",

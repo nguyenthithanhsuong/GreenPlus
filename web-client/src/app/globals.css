@@ -13,17 +13,10 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--gp-font-sans);
 }
 
 html {
@@ -48,11 +41,11 @@ body {
    than tinting images, QR codes or every white element with a global filter. */
 :root[data-gp-theme="dark"] {
   --gp-screen-background: var(--gp-canvas);
-  --gp-client-surface-muted: #1d3a2b;
-  --gp-client-avatar-surface: #284d40;
-  --gp-client-accent: var(--gp-accent-text, #6ee7a5);
-  --gp-client-danger: #ffb4ab;
-  --gp-client-hover: var(--gp-accent-soft, #234334);
+  --gp-client-surface-muted: var(--gp-surface-muted);
+  --gp-client-avatar-surface: var(--gp-accent-soft);
+  --gp-client-accent: var(--gp-accent-text);
+  --gp-client-danger: var(--gp-danger);
+  --gp-client-hover: var(--gp-accent-soft);
 }
 html { scrollbar-width: none; }
 html::-webkit-scrollbar { width: 0; height: 0; }

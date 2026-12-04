@@ -85,7 +85,7 @@ export default function AdminSidebar() {
   );
 
   return (
-    <aside className="flex h-screen w-[260px] shrink-0 flex-col border-r border-emerald-100 bg-white">
+    <aside className="gp-surface flex h-screen w-[260px] shrink-0 flex-col border-r">
       <div className="border-b border-emerald-50 px-6 py-5">
         <Link href="/dashboard" className="gp-admin-brand text-2xl font-black tracking-tight text-emerald-700">
           Green<span className="text-lime-500">Plus</span>

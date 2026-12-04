@@ -22,18 +22,18 @@ export default function AdminShell({
 }: AdminShellProps) {
   return (
     <PageGuard>
-    <div className="gp-admin-shell flex h-screen bg-gray-50 font-sans overflow-hidden">
+    <div className="gp-admin-shell gp-canvas flex h-screen font-sans overflow-hidden">
       <div className="hidden lg:block">
         <AdminSidebar />
       </div>
 
       <div className="min-w-0 flex-1 flex flex-col h-screen overflow-hidden">
         <AdminHeader />
-        <details className="relative z-40 border-b bg-white px-4 py-2 lg:hidden">
+        <details className="gp-surface relative z-40 border-b px-4 py-2 lg:hidden">
           <summary className="cursor-pointer text-sm font-semibold text-emerald-700">
             ☰ Mở menu quản trị
           </summary>
-          <div className="absolute left-0 top-full max-h-[70vh] w-[270px] max-w-full overflow-auto bg-white shadow-xl">
+          <div className="gp-surface absolute left-0 top-full max-h-[70vh] w-[270px] max-w-full overflow-auto shadow-xl">
             <AdminSidebar />
           </div>
         </details>

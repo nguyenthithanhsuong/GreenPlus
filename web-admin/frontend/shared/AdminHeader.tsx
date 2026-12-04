@@ -15,7 +15,7 @@ export default function AdminHeader() {
   };
 
   return (
-    <header className="h-20 bg-white border-b border-gray-100 flex items-center justify-between px-6 md:px-8 shrink-0">
+    <header className="gp-surface h-20 border-b flex items-center justify-between px-6 md:px-8 shrink-0">
       <div className="ml-auto flex items-center gap-3 sm:gap-6">
         <StoreSwitcher />
         <ActivityNotifications />

@@ -5,39 +5,90 @@
 :root,
 :root[data-gp-theme="light"] {
   color-scheme: light;
-  --background: #fff;
-  --foreground: #171717;
-  --gp-canvas: #f4faf6;
+  --background: var(--gp-canvas);
+  --foreground: var(--gp-on-surface);
+  --gp-canvas: #f3f7f3;
   --gp-surface: #fff;
-  --gp-surface-muted: #f6faf7;
-  --gp-on-surface: #16372b;
-  --gp-outline: #d5e9dc;
-  --gp-muted-text: #526b5b;
-  --gp-accent: #087d49;
-  --gp-accent-hover: #06663c;
-  --gp-accent-text: #066e36;
-  --gp-accent-soft: #eaf8ef;
-  --gp-accent-ring: #139565;
-  --gp-accent-gradient: linear-gradient(115deg, #084735, #087d49 65%, #169b65);
+  --gp-surface-muted: #f7faf6;
+  --gp-on-surface: #18382c;
+  --gp-outline: #dce8df;
+  --gp-muted-text: #5c7165;
+  --gp-brand: #13875e;
+  --gp-accent: var(--gp-brand);
+  --gp-accent-hover: #0e704d;
+  --gp-accent-text: #0d7652;
+  --gp-accent-soft: #e6f4e9;
+  --gp-accent-ring: #13875e;
+  --gp-accent-gradient: linear-gradient(115deg, #124a34, #176047 68%, #218c61);
+  --gp-primary: var(--gp-accent);
+  --gp-primary-hover: var(--gp-accent-hover);
+  --gp-on-primary: #fff;
+  --gp-success: #146743;
+  --gp-success-soft: #e6f4e9;
+  --gp-warning: #89550b;
+  --gp-warning-soft: #fff2dd;
+  --gp-danger: #a43b49;
+  --gp-danger-soft: #fce8ea;
+  --gp-info: #225c87;
+  --gp-info-soft: #e9f3fb;
+  --gp-chart-1: #13875e;
+  --gp-chart-2: #4388c4;
+  --gp-chart-3: #a76a15;
+  --gp-shadow: 0 3px 14px #163f2610;
+  --gp-space-1: 4px;
+  --gp-space-2: 8px;
+  --gp-space-3: 12px;
+  --gp-space-4: 16px;
+  --gp-space-6: 24px;
+  --gp-space-8: 32px;
+  --gp-radius-control: 10px;
+  --gp-radius-card: 17px;
+  --gp-radius-hero: 24px;
+  --gp-motion-fast: 180ms;
   --gp-client-accent: var(--gp-accent-text);
   --gp-client-hover: var(--gp-accent-soft);
+  --gp-client-surface-muted: var(--gp-surface-muted);
+  --gp-client-avatar-surface: var(--gp-accent-soft);
+  --gp-client-danger: var(--gp-danger);
 }
 
 :root[data-gp-theme="dark"] {
   color-scheme: dark;
-  --background: #0e1e17;
-  --foreground: #edf8ef;
-  --gp-canvas: #0e1e17;
-  --gp-surface: #172e23;
-  --gp-surface-muted: #1d3a2b;
-  --gp-on-surface: #edf8ef;
-  --gp-outline: #335543;
-  --gp-muted-text: #c6d9cd;
-  --gp-accent-text: #6ee7a5;
-  --gp-accent-soft: #234334;
+  --gp-canvas: #101c17;
+  --gp-surface: #182921;
+  --gp-surface-muted: #1c3026;
+  --gp-on-surface: #edf7ef;
+  --gp-outline: #30493b;
+  --gp-muted-text: #a6bdb0;
+  --gp-accent-text: #67d5a2;
+  --gp-accent-soft: #244535;
+  --gp-accent-ring: #67d5a2;
+  --gp-primary: var(--gp-accent-text);
+  --gp-primary-hover: color-mix(in srgb, var(--gp-primary), white 10%);
+  --gp-on-primary: #103222;
+  --gp-success: #88e0b2;
+  --gp-success-soft: #1f3d2f;
+  --gp-warning: #f0c57d;
+  --gp-warning-soft: #453823;
+  --gp-danger: #ffa8af;
+  --gp-danger-soft: #452d32;
+  --gp-info: #8fc8ff;
+  --gp-info-soft: #203a4d;
+  --gp-chart-1: #67d5a2;
+  --gp-chart-2: #8fc8ff;
+  --gp-chart-3: #f0c57d;
+  --gp-shadow: 0 3px 14px #0003;
   --gp-client-accent: var(--gp-accent-text);
   --gp-client-hover: var(--gp-accent-soft);
 }
+
+/* Next's font variables live on <body>, so resolve this alias there rather
+   than on :root (where the font variable is not available during inheritance). */
+body { --gp-font-sans: var(--font-geist-sans, Arial), Helvetica, sans-serif; }
+
+/* Opt-in surfaces. Legacy pages can migrate without changing layout or images. */
+:root .gp-canvas { background-color: var(--gp-canvas); color: var(--gp-on-surface); }
+:root .gp-surface { background-color: var(--gp-surface); color: var(--gp-on-surface); border-color: var(--gp-outline); }
 
 /* Accent palettes — persisted locally via data-gp-accent */
 :root[data-gp-accent="forest"] {
@@ -96,44 +147,46 @@
 .gp-theme-preferences {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 16px;
+  gap: var(--gp-space-4);
+  padding: var(--gp-space-4);
   border: 1px solid var(--gp-outline);
-  border-radius: 18px;
+  border-radius: var(--gp-radius-card);
   background: var(--gp-surface);
   color: var(--gp-on-surface);
-  transition: background-color .22s ease, border-color .22s ease, box-shadow .22s ease;
-}
-.gp-theme-preferences-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
+  font-family: var(--gp-font-sans);
 }
 .gp-theme-preferences-copy { min-width: 0; }
 .gp-theme-preferences-title { margin: 0; color: var(--gp-on-surface); font-size: 15px; font-weight: 800; }
 .gp-theme-preferences-description { margin: 4px 0 0; color: var(--gp-muted-text); font-size: 12px; line-height: 1.45; }
-.gp-theme-toggle {
-  display: inline-flex;
-  flex-shrink: 0;
+.gp-theme-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.gp-theme-fieldset legend { margin-bottom: 8px; padding: 0; font-size: 13px; font-weight: 650; }
+.gp-theme-fieldset:disabled { opacity: .6; }
+.gp-theme-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gp-space-2); }
+.gp-theme-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 9px 14px;
-  border: 1px solid var(--gp-accent);
-  border-radius: 999px;
-  background: var(--gp-accent);
-  color: #fff;
+  min-width: 0;
+  min-height: 76px;
+  padding: 12px 4px;
+  border: 1px solid var(--gp-outline);
+  border-radius: var(--gp-radius-control);
+  background: var(--gp-surface-muted);
+  color: var(--gp-on-surface);
   font-size: 13px;
-  font-weight: 750;
+  font-weight: 650;
+  text-align: center;
   cursor: pointer;
-  transition: transform .18s cubic-bezier(.22, 1, .36, 1), background-color .18s ease, box-shadow .18s ease;
+  transition: background-color var(--gp-motion-fast) ease, border-color var(--gp-motion-fast) ease;
 }
-.gp-theme-toggle:hover { background: var(--gp-accent-hover); transform: translateY(-1px); box-shadow: 0 6px 16px rgba(8, 125, 73, 0.22); }
-.gp-theme-toggle:active { transform: scale(.96); }
-.gp-theme-toggle:focus-visible { outline: 3px solid var(--gp-accent-ring); outline-offset: 3px; }
-.gp-theme-toggle-icon { font-size: 18px; line-height: 1; }
+.gp-theme-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.gp-theme-option:has(input:checked) { background: var(--gp-accent-soft); border-color: var(--gp-accent-ring); color: var(--gp-accent-text); }
+.gp-theme-option:hover { border-color: var(--gp-accent-ring); }
+.gp-theme-option:has(input:focus-visible) { outline: 3px solid var(--gp-accent-ring); outline-offset: 3px; }
+.gp-theme-option:has(input:disabled) { cursor: wait; }
 
 .gp-accent-picker {
   display: flex;
@@ -156,7 +209,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 11px;
   border: 1px solid var(--gp-outline);
   border-radius: 999px;
@@ -174,9 +227,9 @@
 .gp-accent-chip:active { transform: scale(.95); }
 .gp-accent-chip:focus-visible { outline: 3px solid var(--gp-accent-ring); outline-offset: 2px; }
 .gp-accent-chip-active {
-  background: var(--gp-accent);
-  border-color: var(--gp-accent);
-  color: #fff;
+  background: var(--gp-primary);
+  border-color: var(--gp-primary);
+  color: var(--gp-on-primary);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
 }
 .gp-accent-dot {
@@ -204,7 +257,7 @@
 :root[data-gp-theme="dark"] .gp-input,
 :root[data-gp-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
 :root[data-gp-theme="dark"] textarea,
-:root[data-gp-theme="dark"] select { background-color: #10241a; color: #f1f9f3; border-color: var(--gp-outline); }
+:root[data-gp-theme="dark"] select { background-color: var(--gp-surface-muted); color: var(--gp-on-surface); border-color: var(--gp-outline); }
 :root[data-gp-theme="dark"] .gp-muted,
 :root[data-gp-theme="dark"] .gp-page-heading p { color: var(--gp-muted-text); }
 
@@ -261,11 +314,7 @@
   animation: gpCardReveal .32s cubic-bezier(.22, 1, .36, 1) both;
 }
 
-@media (max-width: 420px) {
-  .gp-theme-preferences-row { align-items: stretch; flex-direction: column; gap: 12px; }
-  .gp-theme-toggle { width: 100%; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .gp-theme-toggle, .gp-accent-chip, .gp-theme-preferences { transition: none; }
+  .gp-theme-option, .gp-accent-chip, .gp-theme-preferences { transition: none; }
   .gp-animate-backdrop, .gp-animate-modal, .gp-animate-fade-up { animation: none; }
 }

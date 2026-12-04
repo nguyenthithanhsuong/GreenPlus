@@ -5,7 +5,8 @@ import { test, expect, type APIRequestContext } from "@playwright/test";
 test.skip(process.env.GREENPLUS_E2E_APP !== "client"
   || !process.env.GREENPLUS_E2E_CUSTOMER_EMAIL || !process.env.GREENPLUS_E2E_CUSTOMER_PASSWORD,
   "Requires Web Client and local demo credentials in the environment");
-test.use({ baseURL: "http://localhost:3002", launchOptions: process.env.GREENPLUS_E2E_CHROME_PATH
+const baseURL = process.env.GREENPLUS_E2E_BASE_URL ?? "http://localhost:3002";
+test.use({ baseURL, launchOptions: process.env.GREENPLUS_E2E_CHROME_PATH
   ? { executablePath: process.env.GREENPLUS_E2E_CHROME_PATH } : {} });
 
 type Login = {
@@ -16,9 +17,9 @@ let login: Login;
 let cookies: Awaited<ReturnType<APIRequestContext["storageState"]>>["cookies"];
 
 test.beforeAll(async ({ playwright }) => {
-  const api = await playwright.request.newContext({ baseURL: "http://localhost:3002" });
+  const api = await playwright.request.newContext({ baseURL });
   try {
-    const response = await api.post("/api/auth/sign-in", { data: {
+    const response = await api.post("/api/auth/sign-in", { timeout: 45000, data: {
       email: process.env.GREENPLUS_E2E_CUSTOMER_EMAIL,
       password: process.env.GREENPLUS_E2E_CUSTOMER_PASSWORD,
     } });
@@ -44,16 +45,16 @@ for (const [width, height] of [[320, 568], [440, 956], [1366, 900]]) {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
     await page.goto("/profile", { waitUntil: "domcontentloaded" });
-    const toggle = page.getByRole("switch");
     const profile = page.getByRole("button", { name: "Profile của tôi", exact: true });
     await expect(page.getByText(login.user.name, { exact: true })).toBeVisible();
 
     for (const theme of ["light", "dark"] as const) {
-      await expect(toggle).toBeInViewport();
-      if (theme === "dark") await toggle.click();
+      const choice = page.getByRole("radio", { name: theme === "light" ? "Sáng" : "Tối", exact: true });
+      await expect(choice).toBeInViewport();
+      await choice.check();
       await expect(page.locator("html")).toHaveAttribute("data-gp-theme", theme);
-      await expect(toggle).toHaveAttribute("aria-checked", theme === "dark" ? "true" : "false");
-      await expect(profile).toHaveCSS("background-color", theme === "dark" ? "rgb(23, 46, 35)" : "rgb(255, 255, 255)");
+      await expect(choice).toBeChecked();
+      await expect(profile).toHaveCSS("background-color", theme === "dark" ? "rgb(24, 41, 33)" : "rgb(255, 255, 255)");
 
       // Check rendered text against its actual painted ancestor background.
       // Attribute/localStorage assertions alone missed the original regression.
@@ -87,9 +88,9 @@ for (const [width, height] of [[320, 568], [440, 956], [1366, 900]]) {
 
     // A subsequent page load must retain the actual dark surfaces, not only the switch label.
     await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(toggle).toHaveAttribute("aria-checked", "true");
-    await expect(profile).toHaveCSS("background-color", "rgb(23, 46, 35)");
-    await toggle.click();
+    await expect(page.getByRole("radio", { name: "Tối", exact: true })).toBeChecked();
+    await expect(profile).toHaveCSS("background-color", "rgb(24, 41, 33)");
+    await page.getByRole("radio", { name: "Sáng", exact: true }).check();
     await expect(page.locator("html")).toHaveAttribute("data-gp-theme", "light");
     await expect(profile).toHaveCSS("background-color", "rgb(255, 255, 255)");
     expect(await page.evaluate(() => localStorage.getItem("greenplus.theme.v1"))).toBe("light");
