@@ -172,11 +172,14 @@ const navItems: NavItem[] = [
   },
 ];
 
-const NavigationBar = () => {
+const NavigationBar = ({ placement = "fixed", className = "" }: {
+  placement?: "fixed" | "header";
+  className?: string;
+}) => {
   const pathname = usePathname();
 
   return (
-    <nav className="gp-client-nav" aria-label="Điều hướng chính" style={styles.navBar}>
+    <nav className={`gp-client-nav ${className}`} data-placement={placement} aria-label="Điều hướng chính" style={styles.navBar}>
       <div style={styles.navList}>
         {navItems.map((item) => {
           const isActive =

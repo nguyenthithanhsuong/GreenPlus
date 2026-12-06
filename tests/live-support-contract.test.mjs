@@ -43,7 +43,7 @@ test('desktop storefront has separate responsive product/category grids',async()
    Promise.resolve(readFileSync(new URL('frontend/shared/storefront.module.css',root),'utf8')),
  ]);
  assert.match(dashboard,/className=\{ui.productGrid\}/);
- assert.match(dashboard,/className=\{ui.categoryGrid\}/);
+ assert.match(dashboard,/ui\.categoryGrid/);
  assert.match(css,/@media \(min-width: 1024px\)/);
  assert.match(css,/\.productGrid\s*\{[^}]*repeat\(4,/);
  assert.match(css,/\.categoryGrid\s*\{[^}]*repeat\(6,/);

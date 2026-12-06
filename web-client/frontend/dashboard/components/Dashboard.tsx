@@ -10,7 +10,8 @@ import { useRouter } from "next/navigation";
 import NavigationBar from "./NavigationBar";
 import StorefrontProductCard, { StorefrontArt } from "../../shared/components/StorefrontProductCard";
 import ui from "../../shared/storefront.module.css";
-import { ArrowRight, CheckCircle2, CircleAlert, Search, Sprout } from "lucide-react";
+import home from "./Dashboard.module.css";
+import { ArrowRight, CheckCircle2, CircleAlert, Leaf, ScanLine, Search, ShoppingCart, Sprout, Truck, UserRound } from "lucide-react";
 import { useAuthStore } from "@/lib/stores/authStore";
 
 type CategoryItem = {
@@ -64,7 +65,6 @@ const Dashboard = () => {
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [productsError, setProductsError] = useState<string | null>(null);
-  const [categoryColumns, setCategoryColumns] = useState(4);
   const [searchValue, setSearchValue] = useState("");
   const [cartActionMessage, setCartActionMessage] = useState<string | null>(null);
   const [cartActionSucceeded, setCartActionSucceeded] = useState(false);
@@ -138,29 +138,6 @@ const Dashboard = () => {
       setCartActionLoading(false);
     }
   };
-
-  useEffect(() => {
-    const resolveColumns = () => {
-      const width = window.innerWidth;
-      if (width >= 1024) {
-        setCategoryColumns(6);
-        return;
-      }
-      if (width <= 330) {
-        setCategoryColumns(2);
-        return;
-      }
-      if (width <= 370) {
-        setCategoryColumns(3);
-        return;
-      }
-      setCategoryColumns(4);
-    };
-
-    resolveColumns();
-    window.addEventListener("resize", resolveColumns);
-    return () => window.removeEventListener("resize", resolveColumns);
-  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -277,9 +254,9 @@ const Dashboard = () => {
     ],
     [categories],
   );
-  const twoRowCategories = useMemo(
-    () => displayCategories.slice(0, categoryColumns * 2),
-    [displayCategories, categoryColumns],
+  const featuredCategories = useMemo(
+    () => displayCategories.slice(0, 6),
+    [displayCategories],
   );
   const productRowSplit = Math.min(4, Math.ceil(products.length / 2));
   const freshProducts = useMemo(() => products.slice(0, productRowSplit), [products, productRowSplit]);
@@ -291,97 +268,126 @@ const Dashboard = () => {
   }).toString()}`;
 
   return (
-    <div className={ui.page}>
-      <div className={ui.shell}>
-        <header className={ui.header}>
-          <Link href="/dashboard" className={ui.brand} aria-label="GreenPlus - Trang chủ">
-            <span className={ui.brandIcon}><Sprout size={26} aria-hidden="true" /></span>
-            <div><strong>GreenPlus</strong><small>Đi chợ theo cách của bạn</small></div>
-          </Link>
-          <span className={ui.headerNote}>Nông sản &amp; thực phẩm</span>
-        </header>
-        <div className={ui.storePicker}>
-          <StoreSelector />
-        </div>
-
-        <main className={ui.main}>
-          <div className={ui.welcome}>
-            <h1>Hôm nay bạn cần gì?</h1>
-            <p>Khám phá sản phẩm tươi sạch và chọn món cho bữa ăn của bạn.</p>
+    <div className={`${ui.page} ${home.page}`} data-gp-storefront-home>
+      <div className={`${ui.shell} ${home.shell}`}>
+        <header className={home.header}>
+          <div className={home.topRow}>
+            <Link href="/dashboard" className={`${ui.brand} ${home.brand}`} aria-label="GreenPlus - Trang chủ">
+              <span className={ui.brandIcon}><Sprout size={26} aria-hidden="true" /></span>
+              <div><strong>GreenPlus</strong><small>Đi chợ theo cách của bạn</small></div>
+            </Link>
+            <div className={home.storePicker}>
+              <StoreSelector />
+            </div>
+            <section className={`${ui.searchRow} ${home.search}`} aria-label="Tìm sản phẩm">
+              <div className={ui.searchBox}>
+                <Search size={21} aria-hidden="true" />
+                <input
+                  value={searchValue}
+                  onChange={(event) => setSearchValue(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      runSearch();
+                    }
+                  }}
+                  placeholder="Tìm rau, trái cây, thực phẩm…"
+                  aria-label="Tìm kiếm sản phẩm"
+                />
+              </div>
+              <button
+                type="button"
+                className={ui.searchButton}
+                aria-label="Tìm kiếm"
+                onClick={runSearch}
+              >
+                <Search size={22} aria-hidden="true" />
+              </button>
+            </section>
+            <Link href="/cart" className={home.cartLink} aria-label="Giỏ hàng">
+              <ShoppingCart size={21} aria-hidden="true" /><span>Giỏ hàng</span>
+            </Link>
+            <Link href="/profile" className={home.profileLink} aria-label="Hồ sơ">
+              <UserRound size={21} aria-hidden="true" />
+            </Link>
           </div>
+          <div className={home.secondaryRow}>
+            <NavigationBar placement="header" className={home.navigation} />
+            <Link href="/profile/scan-batch" className={home.qrLink}><ScanLine size={18} aria-hidden="true" />Truy xuất QR</Link>
+          </div>
+        </header>
 
-          <section className={ui.searchRow} aria-label="Tìm sản phẩm">
-            <div className={ui.searchBox}>
-              <Search size={21} aria-hidden="true" />
-              <input
-                value={searchValue}
-                onChange={(event) => setSearchValue(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    runSearch();
-                  }
-                }}
-                placeholder="Tìm rau, trái cây, thực phẩm…"
-                aria-label="Tìm kiếm sản phẩm"
-              />
+        <main className={`${ui.main} ${home.main}`}>
+          <section className={home.heroGrid} aria-label="Khám phá GreenPlus">
+            <div className={home.hero}>
+              <div className={home.heroCopy}>
+                <p className={home.eyebrow}>TƯƠI XANH MỖI NGÀY</p>
+                <h1>Ăn lành.<br />Sống xanh.</h1>
+                <p className={home.heroDescription}>Chọn thực phẩm tươi ngon, khám phá nguồn gốc và chăm sóc bữa ăn của bạn.</p>
+                <Link href={allProductsHref} className={home.heroAction}><ArrowRight size={16} aria-hidden="true" />Khám phá sản phẩm</Link>
+              </div>
+              {/* Decorative artwork reused from the supplied prototype; product photos remain API data. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/illustrations/market-basket.svg" alt="" aria-hidden="true" className={home.heroArt} />
             </div>
-            <button
-              type="button"
-              className={ui.searchButton}
-              aria-label="Tìm kiếm"
-              onClick={runSearch}
-            >
-              <Search size={22} aria-hidden="true" />
-            </button>
-          </section>
-
-          <section className={ui.reveal} aria-label="Ưu đãi tại cửa hàng">
-            <div className={ui.bannerScroller}>
-              {promotions.length ? promotions.slice(0, 5).map(promotion => (
-                <Link href="/ai/promotions" key={promotion.id} className={ui.bannerCard}>
-                  <div>
-                    <span className={ui.bannerEyebrow}>ƯU ĐÃI TẠI CỬA HÀNG</span>
-                    <h2>{promotion.product_name}</h2>
-                    <span className={ui.bannerAction}>
-                      {promotion.discount_type === "percentage"
-                        ? `Giảm ${promotion.discount_value}%`
-                        : `Giảm ${promotion.discount_value.toLocaleString("vi-VN")}đ`}
-                      {" · Xem ưu đãi "}
-                      <ArrowRight size={16} aria-hidden="true" />
-                    </span>
-                  </div>
-                  {promotion.image_url && (
-                    <div className={ui.bannerImage}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={promotion.image_url} alt={`Khuyến mãi ${promotion.product_name}`} />
+            <div className={home.promos}>
+              <div className={home.offerScroller} aria-label="Ưu đãi tại cửa hàng">
+                {promotions.length ? promotions.slice(0, 5).map(promotion => (
+                  <Link href="/ai/promotions" key={promotion.id} className={home.promoCard}>
+                    <div className={home.promoCopy}>
+                      <p className={home.eyebrow}>ƯU ĐÃI CỬA HÀNG</p>
+                      <h2>
+                        {promotion.discount_type === "percentage"
+                          ? `Giảm ${promotion.discount_value}%`
+                          : `Giảm ${promotion.discount_value.toLocaleString("vi-VN")}đ`}
+                      </h2>
+                      <p className={home.promoProduct}>{promotion.product_name}</p>
                     </div>
-                  )}
-                </Link>
-              )) : (
-                <Link href="/ai/promotions" className={ui.bannerCard}>
-                  <div>
-                    <span className={ui.bannerEyebrow}>CÙNG GREENPLUS MỖI NGÀY</span>
-                    <h2>Thêm xanh cho<br />bữa ăn của bạn.</h2>
-                    <span className={ui.bannerAction}>Khám phá ưu đãi <ArrowRight size={16} aria-hidden="true" /></span>
-                  </div>
-                  <Sprout className={ui.bannerDecoration} strokeWidth={1} aria-hidden="true" />
-                </Link>
-              )}
+                    <span className={home.promoAction}>Xem ưu đãi <ArrowRight size={14} aria-hidden="true" /></span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={promotion.image_url || "/illustrations/market-orange.svg"} alt="" className={home.promoArt} />
+                  </Link>
+                )) : (
+                  <Link href="/ai/promotions" className={home.promoCard}>
+                    <div className={home.promoCopy}>
+                      <p className={home.eyebrow}>KHÁM PHÁ ƯU ĐÃI</p>
+                      <h2>Ưu đãi của cửa hàng</h2>
+                    </div>
+                    <span className={home.promoAction}>Xem chương trình <ArrowRight size={14} aria-hidden="true" /></span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/illustrations/market-orange.svg" alt="" aria-hidden="true" className={home.promoArt} />
+                  </Link>
+                )}
+              </div>
+              <Link href="/ai/recipes" className={`${home.promoCard} ${home.aiCard}`}>
+                <div className={home.promoCopy}>
+                  <p className={home.eyebrow}>GREENPLUS AI</p>
+                  <h2>Bữa ngon từ nguyên liệu sẵn có.</h2>
+                </div>
+                <span className={home.promoAction}>Gợi ý thực đơn <ArrowRight size={14} aria-hidden="true" /></span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/illustrations/market-greens.svg" alt="" aria-hidden="true" className={home.promoArt} />
+              </Link>
             </div>
           </section>
+
+          <div className={home.benefits} aria-label="Tiện ích mua sắm">
+            <Link href="/profile/scan-batch" className={home.benefit}><ScanLine size={23} aria-hidden="true" /><span><strong>Truy xuất nguồn gốc</strong><small>Tra cứu thông tin từng lô hàng</small></span></Link>
+            <Link href="/orders" className={home.benefit}><Truck size={23} aria-hidden="true" /><span><strong>Theo dõi đơn hàng</strong><small>Cập nhật trạng thái giao hàng</small></span></Link>
+            <Link href="/category" className={home.benefit}><Leaf size={23} aria-hidden="true" /><span><strong>Mua sắm xanh</strong><small>Chọn thực phẩm theo nhu cầu</small></span></Link>
+          </div>
 
           <section>
             <div className={ui.sectionHeader}>
-              <h2>Danh mục</h2>
+              <div className={home.sectionHeading}><h2>Mua theo danh mục</h2><p>Tìm thực phẩm phù hợp với bạn</p></div>
               <Link href="/category">
                 Xem thêm <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </div>
 
             {loadingCategories && (
-              <div className={ui.categoryGrid} aria-busy="true" aria-label="Đang tải danh mục">
-                {Array.from({ length: categoryColumns }).map((_, idx) => (
+              <div className={`${ui.categoryGrid} ${home.categories}`} aria-busy="true" aria-label="Đang tải danh mục">
+                {Array.from({ length: 6 }).map((_, idx) => (
                   <div key={idx} className={`${ui.skeletonCategory} ${ui.shimmer}`} />
                 ))}
               </div>
@@ -389,13 +395,13 @@ const Dashboard = () => {
             {!loadingCategories && categoryError && (
               <p className={`${ui.state} ${ui.error}`}>{categoryError}</p>
             )}
-            {!loadingCategories && !categoryError && twoRowCategories.length === 0 && (
+            {!loadingCategories && !categoryError && featuredCategories.length === 0 && (
               <p className={ui.state}>Không có danh mục để hiển thị.</p>
             )}
 
-            {!loadingCategories && !categoryError && twoRowCategories.length > 0 && (
-              <div className={ui.categoryGrid}>
-                {twoRowCategories.map((category, idx) => {
+            {!loadingCategories && !categoryError && featuredCategories.length > 0 && (
+              <div className={`${ui.categoryGrid} ${home.categories}`}>
+                {featuredCategories.map((category, idx) => {
                   const hasImage =
                     Boolean(category.imageUrl) &&
                     !brokenImageIds[category.categoryId];
@@ -440,7 +446,7 @@ const Dashboard = () => {
 
           <section>
             <div className={ui.sectionHeader}>
-              <h2>Nông sản tươi ngon</h2>
+              <div className={home.sectionHeading}><h2>Gợi ý hôm nay</h2><p>Sản phẩm tại cửa hàng bạn đã chọn</p></div>
               <Link href={allProductsHref}>
                 Xem thêm <ArrowRight size={14} aria-hidden="true" />
               </Link>
@@ -458,6 +464,9 @@ const Dashboard = () => {
             )}
             {!loadingProducts && productsError && (
               <p className={`${ui.state} ${ui.error}`}>{productsError}</p>
+            )}
+            {!loadingProducts && !productsError && products.length === 0 && (
+              <p className={ui.state}>Chưa có sản phẩm phù hợp. Hãy thử từ khóa khác hoặc chọn cửa hàng khác.</p>
             )}
             {!loadingProducts && !productsError && (
               <div className={ui.productGrid}>
@@ -499,8 +508,6 @@ const Dashboard = () => {
             </div>
           </section>
         </main>
-
-        <NavigationBar />
 
         {cartActionMessage && (
           <div className={ui.toastWrap} role="status" aria-live="polite">
