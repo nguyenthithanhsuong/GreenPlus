@@ -19,6 +19,16 @@ export default function CustomerAssistant() {
   const [expanded, setExpanded] = useState(false);
   const hidden = pathname === "/" || pathname === "/login" || pathname === "/register"
     || pathname === "/ai/chat" || pathname === "/install";
+  const hideLauncherOnMobile =
+    pathname === "/cart" ||
+    pathname.startsWith("/product-detail/") ||
+    pathname.startsWith("/orders") ||
+    pathname.startsWith("/subscriptions") ||
+    pathname.startsWith("/profile/") ||
+    pathname === "/green-upload" ||
+    pathname.startsWith("/complaints") ||
+    pathname.startsWith("/payment") ||
+    pathname.startsWith("/group-purchase");
 
   // Close on navigation (including chat shortcuts), without losing a draft on
   // ordinary close/reopen. Leaving for authentication unmounts the chat.
@@ -63,7 +73,11 @@ export default function CustomerAssistant() {
   if (hidden) return null;
 
   return (
-    <div ref={widgetRef} className={styles.widget} data-gp-assistant>
+    <div
+      ref={widgetRef}
+      className={`${styles.widget}${hideLauncherOnMobile ? ` ${styles.hideOnMobile}` : ""}`}
+      data-gp-assistant
+    >
       <button
         ref={triggerRef}
         type="button"

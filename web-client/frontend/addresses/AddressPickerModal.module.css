@@ -1,0 +1,242 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal {
+  width: min(100%, 640px);
+  max-height: min(90dvh, 840px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  background: var(--gp-surface, #ffffff);
+  border: 1px solid var(--gp-outline, #dce8e0);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--gp-outline, #e5eee8);
+  flex-shrink: 0;
+}
+
+.headerLeft {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.headerIcon,
+.backBtn,
+.closeBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.headerIcon {
+  background: var(--gp-accent-soft, #ecfdf5);
+  color: var(--gp-accent-text, #047857);
+}
+
+.backBtn,
+.closeBtn {
+  border: 1px solid var(--gp-outline, #dce8e0);
+  background: var(--gp-surface-muted, #f8fafc);
+  color: var(--gp-on-surface, #334155);
+  cursor: pointer;
+}
+
+.backBtn:hover,
+.closeBtn:hover {
+  border-color: var(--gp-primary, #10b981);
+  color: var(--gp-accent-text, #047857);
+}
+
+.title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--gp-on-surface, #0f172a);
+}
+
+.subtitle {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--gp-muted-text, #64748b);
+  line-height: 1.45;
+}
+
+.body {
+  padding: 18px 20px 22px;
+  overflow-y: auto;
+}
+
+.listWrap {
+  display: grid;
+  gap: 14px;
+}
+
+.addressList {
+  display: grid;
+  gap: 10px;
+}
+
+.addressCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 15px;
+  border: 1.5px solid var(--gp-outline, #dce8e0);
+  background: var(--gp-surface, #ffffff);
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.addressCard:hover {
+  border-color: var(--gp-primary, #10b981);
+}
+
+.addressCardSelected {
+  border-color: var(--gp-primary, #059669);
+  background: var(--gp-accent-soft, #f0fdf6);
+}
+
+.addressSelectArea {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+}
+
+.radioDot {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border-radius: 999px;
+  border: 2px solid var(--gp-outline, #cbd5e1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--gp-surface, #ffffff);
+}
+
+.radioDotActive {
+  border-color: var(--gp-primary, #059669);
+  background: var(--gp-primary, #059669);
+  color: #ffffff;
+}
+
+.addressInfo {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.addressTopRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.addressLabel {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gp-on-surface, #0f172a);
+}
+
+.defaultPill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gp-accent-soft, #dcfce7);
+  color: var(--gp-accent-text, #047857);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.addressText {
+  font-size: 13px;
+  color: var(--gp-muted-text, #475569);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.editIconBtn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--gp-outline, #dce8e0);
+  background: var(--gp-surface, #ffffff);
+  color: var(--gp-muted-text, #475569);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.editIconBtn:hover {
+  border-color: var(--gp-primary, #10b981);
+  color: var(--gp-accent-text, #047857);
+}
+
+.addNewBtn {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--gp-primary, #10b981);
+  background: var(--gp-accent-soft, #ecfdf5);
+  color: var(--gp-accent-text, #047857);
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.addNewBtn:hover {
+  background: var(--gp-primary, #059669);
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .backdrop {
+    padding: 0;
+    align-items: flex-end;
+  }
+
+  .modal {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 22px 22px 0 0;
+  }
+}

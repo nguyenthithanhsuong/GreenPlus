@@ -70,6 +70,18 @@
 }
 
 @media (max-width: 767px) {
+  .hideOnMobile .launcher {
+    display: none;
+  }
+
+  .launcher {
+    right: 12px;
+    bottom: max(calc(76px + env(safe-area-inset-bottom, 0px)), var(--assistant-prompt-bottom));
+    min-width: 46px;
+    min-height: 46px;
+    padding: 11px;
+  }
+
   .dialog {
     inset: var(--assistant-viewport-top, 0px) 0 auto;
     width: 100%;

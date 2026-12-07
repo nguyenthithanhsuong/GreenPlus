@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ChevronDown,
   LocateFixed,
@@ -22,6 +23,8 @@ export default function StoreSelector() {
   const authUser = useAuthStore((state) =>
     state.isAuthenticated ? state.user : null,
   );
+  const triggerRef = useRef<HTMLDivElement | null>(null);
+  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
   const [stores, setStores] = useState<ActiveStore[]>([]);
   const [id, setId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -207,11 +210,177 @@ export default function StoreSelector() {
 
   const chosen = stores.find((store) => store.store_id === id);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [open]);
+
+  const formatStoreAddress = (store: ActiveStore) => {
+    const base = (store.address ?? "").trim();
+    const parts = [base];
+    const normalizedBase = base.toLowerCase();
+    for (const part of [store.ward, store.district, store.city]) {
+      const value = (part ?? "").trim();
+      if (!value) continue;
+      if (normalizedBase.includes(value.toLowerCase())) continue;
+      if (!parts.some((existing) => existing.toLowerCase() === value.toLowerCase())) {
+        parts.push(value);
+      }
+    }
+    return parts.filter(Boolean).join(", ");
+  };
+
+  const inDialog = Boolean(portalHost);
+
+  const modal = open ? (
+    <div
+      className={`gp-animate-backdrop ${
+        inDialog
+          ? "absolute inset-0 z-[5000] flex items-end justify-center bg-slate-950/45 p-3 sm:items-center"
+          : "fixed inset-0 z-[5000] flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
+      }`}
+      onClick={() => setOpen(false)}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label="Chọn cửa hàng"
+        onClick={(event) => event.stopPropagation()}
+        className={`gp-animate-modal w-full overflow-auto border border-[color:var(--gp-outline)] bg-[var(--gp-surface)] text-[color:var(--gp-on-surface)] shadow-2xl ${
+          inDialog
+            ? "max-h-full rounded-2xl p-5"
+            : "max-h-[85vh] max-w-lg rounded-t-3xl p-6 sm:rounded-3xl"
+        }`}
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-black text-[color:var(--gp-on-surface)]">
+            Mua sắm tại cửa hàng
+          </h2>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label="Đóng"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-[color:var(--gp-muted-text)] hover:bg-[var(--gp-surface-muted)]"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        <p className="mt-2 text-sm text-[color:var(--gp-muted-text)]">
+          Giá và tồn kho có thể khác nhau giữa các cửa hàng.
+        </p>
+        <button
+          type="button"
+          onClick={() => recommend(stores, true)}
+          disabled={busy || stores.length === 0}
+          className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--gp-accent-soft)] py-3 font-semibold text-[color:var(--gp-accent-text)] disabled:opacity-50"
+        >
+          <LocateFixed size={18} />
+          {busy ? "Đang tìm cửa hàng..." : "Gợi ý cửa hàng gần tôi"}
+        </button>
+        <form
+          onSubmit={(event) => void locateFromAddress(event)}
+          className="mt-3 flex flex-col gap-2 sm:flex-row"
+        >
+          <label htmlFor="manual-address" className="sr-only">
+            Nhập vị trí của bạn
+          </label>
+          <input
+            id="manual-address"
+            value={address}
+            onChange={(event) => {
+              setAddressDraft({
+                userId: authUserId,
+                value: event.target.value,
+              });
+              setResolvedAddress("");
+              setSuggested(null);
+              setError("");
+            }}
+            placeholder="Nhập địa chỉ của bạn..."
+            autoComplete="street-address"
+            maxLength={160}
+            className="min-w-0 flex-1 rounded-xl border border-[color:var(--gp-outline)] bg-[var(--gp-surface-muted)] px-3 py-3 text-sm text-[color:var(--gp-on-surface)] focus:border-[color:var(--gp-accent-ring)] focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={busy || !address.trim()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--gp-primary)] px-4 py-3 text-sm font-bold text-[color:var(--gp-on-primary)] disabled:opacity-50"
+          >
+            <Search size={17} />
+            Tìm địa chỉ
+          </button>
+        </form>
+        <p className="mt-2 text-xs text-[color:var(--gp-muted-text)]">
+          {authUser?.address?.trim() && addressDraft?.userId !== authUserId
+            ? "Đã điền địa chỉ từ hồ sơ. Bạn có thể sửa và bấm Tìm địa chỉ để nhận gợi ý cửa hàng gần nhất. "
+            : "Nhập địa chỉ của bạn để nhận gợi ý cửa hàng gần nhất. "}
+          Bạn vẫn tự chọn cửa hàng bên dưới.
+        </p>
+        {resolvedAddress && (
+          <p className="mt-2 text-sm text-[color:var(--gp-accent-text)]">
+            Địa chỉ tìm thấy: {resolvedAddress}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="mt-3 text-sm text-[color:var(--gp-danger)]">
+            {error}
+          </p>
+        )}
+        <ul className="mt-4 space-y-3">
+          {stores.map((store) => (
+            <li key={store.store_id}>
+              <button
+                type="button"
+                onClick={() => choose(store.store_id)}
+                className={`flex w-full items-start gap-3 rounded-2xl border p-4 text-left ${id === store.store_id ? "border-[color:var(--gp-accent-ring)] bg-[var(--gp-accent-soft)]" : "border-[color:var(--gp-outline)] hover:bg-[var(--gp-surface-muted)]"}`}
+              >
+                <StoreIcon
+                  size={20}
+                  className="mt-1 shrink-0 text-emerald-600"
+                />
+                <span>
+                  <span className="block font-bold text-[color:var(--gp-on-surface)]">
+                    {store.name}
+                    {suggested === store.store_id && (
+                      <span className="ml-2 rounded-full bg-lime-200 px-2 py-0.5 text-xs text-emerald-900">
+                        Gần bạn nhất
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-1 block text-xs text-[color:var(--gp-muted-text)]">
+                    {formatStoreAddress(store)}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {stores.length === 0 && (
+          <p className="py-6 text-center text-[color:var(--gp-muted-text)]">
+            Không có cửa hàng đang hoạt động.
+          </p>
+        )}
+      </section>
+    </div>
+  ) : null;
+
   return (
-    <div className="relative w-full">
+    <div ref={triggerRef} className="relative w-full">
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          const host = triggerRef.current?.closest("dialog") ?? null;
+          setPortalHost(host instanceof HTMLElement ? host : null);
+          setOpen(true);
+        }}
         className="flex w-full items-center justify-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold text-[color:var(--gp-on-surface)] hover:bg-[var(--gp-accent-soft)]"
         aria-label="Chọn cửa hàng mua sắm"
       >
@@ -221,131 +390,9 @@ export default function StoreSelector() {
         </span>
         <ChevronDown size={17} />
       </button>
-      {open && (
-        <div
-          className="fixed inset-0 z-[5000] flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-5"
-          onClick={() => setOpen(false)}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-label="Chọn cửa hàng"
-            onClick={(event) => event.stopPropagation()}
-            className="max-h-[85vh] w-full max-w-lg overflow-auto rounded-t-3xl bg-[var(--gp-surface)] p-6 text-[color:var(--gp-on-surface)] shadow-2xl sm:rounded-3xl"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-black text-[color:var(--gp-on-surface)]">
-                Mua sắm tại cửa hàng
-              </h2>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Đóng"
-              >
-                <X />
-              </button>
-            </div>
-            <p className="mt-2 text-sm text-[color:var(--gp-muted-text)]">
-              Giá và tồn kho có thể khác nhau giữa các cửa hàng.
-            </p>
-            <button
-              type="button"
-              onClick={() => recommend(stores, true)}
-              disabled={busy || stores.length === 0}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--gp-accent-soft)] py-3 font-semibold text-[color:var(--gp-accent-text)] disabled:opacity-50"
-            >
-              <LocateFixed size={18} />
-              {busy ? "Đang tìm cửa hàng..." : "Gợi ý cửa hàng gần tôi"}
-            </button>
-            <form
-              onSubmit={(event) => void locateFromAddress(event)}
-              className="mt-3 flex flex-col gap-2 sm:flex-row"
-            >
-              <label htmlFor="manual-address" className="sr-only">
-                Nhập vị trí của bạn
-              </label>
-              <input
-                id="manual-address"
-                value={address}
-                onChange={(event) => {
-                  setAddressDraft({
-                    userId: authUserId,
-                    value: event.target.value,
-                  });
-                  setResolvedAddress("");
-                  setSuggested(null);
-                  setError("");
-                }}
-                placeholder="Địa chỉ hoặc 10.82, 106.74"
-                autoComplete="street-address"
-                maxLength={160}
-                className="min-w-0 flex-1 rounded-xl border border-[color:var(--gp-outline)] bg-[var(--gp-surface-muted)] px-3 py-3 text-sm text-[color:var(--gp-on-surface)] focus:border-[color:var(--gp-accent-ring)] focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={busy || !address.trim()}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--gp-primary)] px-4 py-3 text-sm font-bold text-[color:var(--gp-on-primary)] disabled:opacity-50"
-              >
-                <Search size={17} />
-                Tìm địa chỉ
-              </button>
-            </form>
-            <p className="mt-2 text-xs text-[color:var(--gp-muted-text)]">
-              {authUser?.address?.trim() && addressDraft?.userId !== authUserId
-                ? "Đã điền địa chỉ từ hồ sơ. Bạn có thể sửa và bấm Tìm địa chỉ để nhận gợi ý cửa hàng gần nhất. "
-                : "Không cần bật GPS: nhập địa chỉ chi tiết hoặc tọa độ để nhận gợi ý cửa hàng. "}
-              Bạn vẫn tự chọn cửa hàng bên dưới. Khoảng cách gợi ý là đường chim
-              bay, không phải phí ship.
-            </p>
-            {resolvedAddress && (
-              <p className="mt-2 text-sm text-[color:var(--gp-accent-text)]">
-                Địa chỉ tìm thấy: {resolvedAddress}
-              </p>
-            )}
-            {error && (
-              <p role="alert" className="mt-3 text-sm text-[color:var(--gp-danger)]">
-                {error}
-              </p>
-            )}
-            <ul className="mt-4 space-y-3">
-              {stores.map((store) => (
-                <li key={store.store_id}>
-                  <button
-                    type="button"
-                    onClick={() => choose(store.store_id)}
-                    className={`flex w-full items-start gap-3 rounded-2xl border p-4 text-left ${id === store.store_id ? "border-[color:var(--gp-accent-ring)] bg-[var(--gp-accent-soft)]" : "border-[color:var(--gp-outline)] hover:bg-[var(--gp-surface-muted)]"}`}
-                  >
-                    <StoreIcon
-                      size={20}
-                      className="mt-1 shrink-0 text-emerald-600"
-                    />
-                    <span>
-                      <span className="block font-bold text-[color:var(--gp-on-surface)]">
-                        {store.name}
-                        {suggested === store.store_id && (
-                          <span className="ml-2 rounded-full bg-lime-200 px-2 py-0.5 text-xs text-emerald-900">
-                            Gần nhất (đường chim bay)
-                          </span>
-                        )}
-                      </span>
-                      <span className="mt-1 block text-xs text-[color:var(--gp-muted-text)]">
-                        {[store.address, store.ward, store.district, store.city]
-                          .filter(Boolean)
-                          .join(", ")}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {stores.length === 0 && (
-              <p className="py-6 text-center text-[color:var(--gp-muted-text)]">
-                Không có cửa hàng đang hoạt động.
-              </p>
-            )}
-          </section>
-        </div>
-      )}
+      {modal && typeof document !== "undefined"
+        ? createPortal(modal, portalHost ?? document.body)
+        : null}
     </div>
   );
 }

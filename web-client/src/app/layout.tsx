@@ -7,6 +7,7 @@ import ThemePreferences from "../../../packages/support-ui/ThemePreferences";
 import ThemeBootstrap from "../../../packages/support-ui/ThemeBootstrap";
 import { AppProviders } from "./providers";
 import CustomerAssistant from "../../frontend/ai/CustomerAssistant";
+import CustomerShell from "../../frontend/shared/components/CustomerShell";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -43,7 +44,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <PwaRegister />
-        <AppProviders>{children}</AppProviders>
+        <AppProviders><CustomerShell>{children}</CustomerShell></AppProviders>
         <CustomerAssistant />
         <ThemePreferences control={false} />
       </body>
