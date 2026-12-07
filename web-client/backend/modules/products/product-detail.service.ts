@@ -116,6 +116,7 @@ export class ProductDetailService {
     return {
       productId: product.product_id,
       name: product.name,
+      unit: product.unit?.trim() || null,
       description: product.description,
       nutrition: product.nutrition,
       images: product.image_url ? [product.image_url] : [],

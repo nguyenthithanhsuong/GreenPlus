@@ -29,6 +29,9 @@ export type OrderItemRow = {
 
 export type OrderItemImageRow = {
   order_id: string;
+  product_id: string;
+  quantity: number;
+  price: number;
   products: RelObj;
 };
 
@@ -233,7 +236,7 @@ export class OrderRepository {
 
     const { data, error } = await supabaseServer
       .from("order_items")
-      .select("order_id,products(image_url)")
+      .select("order_id,product_id,quantity,price,products(name,image_url)")
       .in("order_id", orderIds)
       .eq("store_id", storeId);
 
@@ -311,19 +314,54 @@ export class OrderRepository {
   ): Promise<{ cart_id: string; user_id: string; store_id: string } | null> {
     const { data, error } = await supabaseServer
       .from("carts")
-      .select("cart_id,user_id,store_id")
+      .select("cart_id,user_id,store_id,updated_at,created_at")
       .eq("user_id", userId)
       .eq("store_id", storeId)
-      .maybeSingle();
+      .order("updated_at", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false })
+      .order("cart_id", { ascending: true })
+      .limit(20);
 
     if (error) {
       throw new Error(error.message);
     }
 
-    return (
-      (data as { cart_id: string; user_id: string; store_id: string } | null) ??
-      null
+    const carts = (data ?? []) as Array<{
+      cart_id: string;
+      user_id: string;
+      store_id: string;
+    }>;
+    if (carts.length === 0) {
+      return null;
+    }
+    if (carts.length === 1) {
+      return {
+        cart_id: String(carts[0].cart_id),
+        user_id: String(carts[0].user_id),
+        store_id: String(carts[0].store_id),
+      };
+    }
+
+    const cartIds = carts.map((row) => String(row.cart_id));
+    const { data: itemRows } = await supabaseServer
+      .from("cart_items")
+      .select("cart_id")
+      .in("cart_id", cartIds)
+      .eq("store_id", storeId)
+      .limit(50);
+
+    const populatedCartIds = new Set(
+      (itemRows ?? []).map((row) => String(row.cart_id)),
     );
+    const chosen =
+      carts.find((row) => populatedCartIds.has(String(row.cart_id))) ??
+      carts[0];
+
+    return {
+      cart_id: String(chosen.cart_id),
+      user_id: String(chosen.user_id),
+      store_id: String(chosen.store_id),
+    };
   }
 
   async listCartItems(

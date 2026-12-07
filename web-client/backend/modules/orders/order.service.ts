@@ -125,9 +125,39 @@ export class OrderService {
     }
 
     const imageMap = new Map<string, string[]>();
+    const previewItemsMap = new Map<
+      string,
+      Array<{
+        product_id: string;
+        product_name: string | null;
+        image_url: string | null;
+        quantity: number;
+        price: number;
+      }>
+    >();
+    const itemCountMap = new Map<string, number>();
+
     imageRows.forEach((row) => {
       const orderId = String(row.order_id);
       const imageUrl = readRelationValue<string>(row.products, "image_url");
+      const productName = readRelationValue<string>(row.products, "name");
+
+      itemCountMap.set(orderId, (itemCountMap.get(orderId) ?? 0) + 1);
+
+      const currentItems = previewItemsMap.get(orderId) ?? [];
+      if (currentItems.length < 3) {
+        previewItemsMap.set(orderId, [
+          ...currentItems,
+          {
+            product_id: String(row.product_id),
+            product_name: productName,
+            image_url: imageUrl,
+            quantity: Number(row.quantity ?? 1),
+            price: Number(row.price ?? 0),
+          },
+        ]);
+      }
+
       if (!imageUrl) {
         return;
       }
@@ -143,6 +173,8 @@ export class OrderService {
     return rows.map((row) => ({
       ...this.mapOrderSummary(statusStrategy, row),
       preview_images: imageMap.get(row.order_id) ?? [],
+      preview_items: previewItemsMap.get(row.order_id) ?? [],
+      item_count: itemCountMap.get(row.order_id) ?? 0,
     }));
   }
 

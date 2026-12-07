@@ -33,6 +33,12 @@ export type CommunityPostSummary = {
   type: CommunityPostType;
   status: CommunityPostStatus;
   created_at: string;
+  author_name?: string | null;
+  author_avatar?: string | null;
+  like_count?: number;
+  comment_count?: number;
+  bookmark_count?: number;
+  interactions?: CommunityPostInteractionSummary[];
 };
 
 export type UpdateCommunityPostInput = {
@@ -83,6 +89,8 @@ export type CommunityPostInteraction = {
   comment: string | null;
   created_at: string;
   status: CommunityPostInteractionStatus | null;
+  author_name?: string | null;
+  author_avatar?: string | null;
 };
 
 export type CommunityPostInteractionSummary = CommunityPostInteraction;

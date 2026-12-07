@@ -1,9 +1,7 @@
 import { readOwnedAddress } from "../../../../backend/modules/addresses/saved-address.mjs";
 import { getSupabaseServer } from "../../../../backend/core/supabase";
-import {
-  resolveDeliveryAddress,
-  LocationError,
-} from "../../../../../packages/location/index.mjs";
+import { LocationError } from "../../../../../packages/location/index.mjs";
+import { resolveCustomerAddressFallback } from "../../../../backend/modules/addresses/vn-address-resolver";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AppError } from "../../../../backend/core/errors";
@@ -127,7 +125,7 @@ export const POST = withSentry(async (request: Request) => {
 
     let location;
     try {
-      location = body.deliveryAddressId === undefined ? await resolveDeliveryAddress(deliveryAddress) : await readOwnedAddress(getSupabaseServer(),identity.userId,body.deliveryAddressId);
+      location = body.deliveryAddressId === undefined ? await resolveCustomerAddressFallback(deliveryAddress) : await readOwnedAddress(getSupabaseServer(),identity.userId,body.deliveryAddressId);
       if(body.deliveryAddressId !== undefined) deliveryAddress=location.address;
     } catch (error) {
       return NextResponse.json(
