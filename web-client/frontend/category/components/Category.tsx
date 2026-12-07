@@ -2,14 +2,15 @@
 
 import { storeFetch } from "@/lib/stores/store-fetch";
 import { STORE_CHANGE_EVENT } from "@/lib/stores/store-selection";
-import StoreSelector from "../../stores/StoreSelector";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpDown, ChevronLeft, Search } from "lucide-react";
-import NavigationBar from "../../dashboard/components/NavigationBar";
+import { ArrowUpDown, LayoutGrid, Search } from "lucide-react";
+import CustomerHeader from "../../shared/components/CustomerHeader";
 import { StorefrontArt } from "../../shared/components/StorefrontProductCard";
+import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
 import ui from "../../shared/storefront.module.css";
+import catalog from "../../shared/catalog.module.css";
 
 type CategoryItem = {
   categoryId: string;
@@ -31,7 +32,9 @@ const Category = () => {
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [brokenImageIds, setBrokenImageIds] = useState<Record<string, boolean>>({});
+  const [brokenImageIds, setBrokenImageIds] = useState<Record<string, boolean>>(
+    {},
+  );
 
   useEffect(() => {
     const refresh = () => setStoreRevision((current) => current + 1);
@@ -50,7 +53,8 @@ const Category = () => {
         const response = await storeFetch(`/api/categories?sort=${sortValue}`, {
           signal: controller.signal,
         });
-        const data = (await response.json()) as CategoriesResponse | { error?: string };
+        const data = (await response.json()) as
+          CategoriesResponse | { error?: string };
 
         if (!response.ok) {
           const message =
@@ -93,8 +97,7 @@ const Category = () => {
     const allCategory: CategoryItem = {
       categoryId: "all",
       name: "Tất cả",
-      imageUrl:
-        "/icons/icon-192.png",
+      imageUrl: null,
     };
 
     const keyword = searchValue.trim().toLowerCase();
@@ -111,67 +114,82 @@ const Category = () => {
   }, [categories, searchValue]);
 
   return (
-    <div className={ui.page}>
-      <div className={ui.shell}>
-        <header className={ui.listHeader}>
-          <Link
-            href="/dashboard"
-            className={ui.backButton}
-            aria-label="Quay lại Trang chủ"
-          >
-            <ChevronLeft size={22} aria-hidden="true" />
-          </Link>
-          <h1>Danh mục</h1>
-        </header>
+    <div className={`${ui.page} ${catalog.page}`} data-gp-storefront-catalog>
+      <div className={`${ui.shell} ${catalog.shell}`}>
+        <CustomerHeader
+          search={
+            <section className={ui.searchRow} aria-label="Tìm danh mục">
+              <div className={ui.searchBox}>
+                <Search size={20} aria-hidden="true" />
+                <input
+                  type="text"
+                  value={searchValue}
+                  onChange={(event) => setSearchValue(event.target.value)}
+                  placeholder="Tìm kiếm danh mục..."
+                  aria-label="Tìm kiếm danh mục"
+                />
+              </div>
+            </section>
+          }
+        />
 
-        <div className={ui.storePicker}>
-          <StoreSelector />
-        </div>
+        <StorefrontPageHeader
+          title="Danh mục"
+          description="Tìm nguyên liệu cho bữa ăn của bạn tại cửa hàng đang chọn."
+          backHref="/dashboard"
+          backLabel="Quay lại Trang chủ"
+        />
 
-        <main className={ui.main}>
-          <div className={ui.searchRow}>
-            <div className={ui.searchBox}>
-              <Search size={20} aria-hidden="true" />
-              <input
-                type="text"
-                value={searchValue}
-                onChange={(event) => setSearchValue(event.target.value)}
-                placeholder="Tìm kiếm danh mục..."
-                aria-label="Tìm kiếm danh mục"
-              />
-            </div>
-            <button
-              type="button"
-              className={ui.sortButton}
-              onClick={handleCycleSort}
-              aria-label={`Đổi kiểu sắp xếp: ${sortLabel}`}
-            >
-              <span>{sortLabel}</span>
-              <ArrowUpDown size={16} aria-hidden="true" />
-            </button>
-          </div>
-
+        <main className={`${ui.main} ${catalog.main}`}>
           <section>
-            <div className={ui.sectionHeader}>
+            <div className={`${ui.sectionHeader} ${catalog.results}`}>
               <h2>Tất cả danh mục</h2>
+              <div className={catalog.resultsActions}>
+                {!loading && !error && (
+                  <span className={catalog.count}>
+                    {Math.max(0, filteredCategories.length - 1)} danh mục
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className={`${ui.sortButton} ${catalog.sortButton}`}
+                  onClick={handleCycleSort}
+                  aria-label={`Đổi kiểu sắp xếp: ${sortLabel}`}
+                >
+                  <span>{sortLabel}</span>
+                  <ArrowUpDown size={16} aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             {loading && (
-              <div className={ui.categoryGrid} aria-busy="true" aria-label="Đang tải danh mục">
+              <div
+                className={`${ui.categoryGrid} ${catalog.categories}`}
+                aria-busy="true"
+                aria-label="Đang tải danh mục"
+              >
                 {Array.from({ length: 8 }).map((_, idx) => (
-                  <div key={idx} className={`${ui.skeletonCategory} ${ui.shimmer}`} />
+                  <div
+                    key={idx}
+                    className={`${ui.skeletonCategory} ${ui.shimmer}`}
+                  />
                 ))}
               </div>
             )}
             {!loading && error && (
-              <p className={`${ui.state} ${ui.error}`}>{error}</p>
+              <p
+                className={`${ui.state} ${catalog.state} ${ui.error}`}
+                role="alert"
+              >
+                {error}
+              </p>
             )}
             {!loading && !error && filteredCategories.length === 0 && (
               <p className={ui.state}>Không có danh mục phù hợp.</p>
             )}
 
             {!loading && !error && filteredCategories.length > 0 && (
-              <div className={ui.categoryGrid}>
+              <div className={`${ui.categoryGrid} ${catalog.categories}`}>
                 {filteredCategories.map((category, idx) => {
                   const hasImage =
                     Boolean(category.imageUrl) &&
@@ -183,13 +201,18 @@ const Category = () => {
                       key={category.categoryId}
                       href={categoryHref}
                       className={ui.categoryLink}
+                      aria-label={category.name}
                     >
                       <article
-                        className={ui.categoryCard}
+                        className={`${ui.categoryCard} ${catalog.categoryCard}${category.categoryId === "all" ? ` ${catalog.allCategory}` : ""}`}
                         style={{ "--i": idx } as React.CSSProperties}
                       >
-                        <div className={ui.categoryMedia}>
-                          {hasImage ? (
+                        <div
+                          className={`${ui.categoryMedia} ${catalog.categoryMedia}${category.categoryId === "all" ? ` ${catalog.allCategoryMedia}` : ""}`}
+                        >
+                          {category.categoryId === "all" ? (
+                            <LayoutGrid size={26} aria-hidden="true" />
+                          ) : hasImage ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={category.imageUrl ?? ""}
@@ -206,7 +229,11 @@ const Category = () => {
                             <StorefrontArt name={category.name} />
                           )}
                         </div>
-                        <span className={ui.categoryName}>{category.name}</span>
+                        <span
+                          className={`${ui.categoryName} ${catalog.categoryName}`}
+                        >
+                          {category.name}
+                        </span>
                       </article>
                     </Link>
                   );
@@ -215,8 +242,6 @@ const Category = () => {
             )}
           </section>
         </main>
-
-        <NavigationBar />
       </div>
     </div>
   );
