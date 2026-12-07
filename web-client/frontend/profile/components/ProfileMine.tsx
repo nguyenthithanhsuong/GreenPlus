@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
+import { Camera } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import NavigationBar from "../../dashboard/components/NavigationBar";
@@ -10,7 +11,6 @@ import { getSupabaseClient } from "@/lib/supabaseClient";
 import {
   SCREEN_BACKGROUND_GRADIENT,
   SCREEN_CONTENT_PADDING_X,
-  SCREEN_HEADER_PADDING_X,
   SCREEN_MAX_WIDTH_PX,
   SCREEN_SIDE_PADDING_PX,
 } from "../../shared/screen.styles";
@@ -36,40 +36,19 @@ const styles: Record<string, React.CSSProperties> = {
     width: "100%",
     maxWidth: SCREEN_MAX_WIDTH_PX,
     minHeight: "100vh",
-    background: "#FFFFFF",
-    fontFamily: "'Inter', sans-serif",
+    background: "var(--gp-canvas)",
+    color: "var(--gp-on-surface)",
+    fontFamily: "var(--gp-font-sans)",
     margin: "0 auto",
     boxSizing: "border-box",
     display: "flex",
     flexDirection: "column",
-    boxShadow: "0px 4px 12px rgba(0,0,0,0.1)",
-  },
-  topNav: {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: `12px ${SCREEN_HEADER_PADDING_X}`,
-    height: "48px",
-    flexShrink: 0,
-  },
-  headerTitle: {
-    fontWeight: 700,
-    fontSize: "20px",
-    color: "#1E1E1E",
-    margin: 0,
-  },
-  backLink: {
-    width: "24px",
-    height: "24px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#1E1E1E",
-    textDecoration: "none",
   },
   mainContent: {
     flex: 1,
+    width: "100%",
+    maxWidth: "760px",
+    marginInline: "auto",
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
@@ -78,9 +57,8 @@ const styles: Record<string, React.CSSProperties> = {
   },
   profileHero: {
     width: "100%",
-    borderRadius: "24px",
-    background:
-      "linear-gradient(160deg, #0f172a 0%, #115e59 60%, #10b981 100%)",
+    borderRadius: "var(--gp-radius-hero)",
+    background: "var(--gp-accent-gradient)",
     color: "#FFFFFF",
     padding: "20px",
     display: "flex",
@@ -96,8 +74,8 @@ const styles: Record<string, React.CSSProperties> = {
   avatar: {
     width: "104px",
     height: "104px",
-    background: "#F9FAFB",
-    border: "2px solid #EFEFEF",
+    background: "var(--gp-surface-muted)",
+    border: "2px solid rgba(255,255,255,0.6)",
     borderRadius: "50%",
     display: "flex",
     justifyContent: "center",
@@ -112,30 +90,55 @@ const styles: Record<string, React.CSSProperties> = {
   avatarUploadSection: {
     width: "100%",
     display: "flex",
-    justifyContent: "center",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: "8px",
   },
   avatarUploadLabel: {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: "12px",
-    border: "1px solid rgba(255,255,255,0.45)",
-    padding: "8px 12px",
+    gap: "7px",
+    borderRadius: "999px",
+    border: "1px solid rgba(255,255,255,0.48)",
+    padding: "8px 16px",
     fontSize: "13px",
     fontWeight: 700,
     cursor: "pointer",
+    color: "#FFFFFF",
+    background: "rgba(15, 23, 42, 0.24)",
+  },
+  avatarFeedbackSuccess: {
+    margin: 0,
+    padding: "6px 12px",
+    borderRadius: "10px",
+    background: "rgba(16, 185, 129, 0.24)",
+    border: "1px solid rgba(255,255,255,0.35)",
     color: "#ECFDF5",
-    background: "rgba(15, 23, 42, 0.18)",
+    fontSize: "12.5px",
+    fontWeight: 600,
+    textAlign: "center",
+  },
+  avatarFeedbackError: {
+    margin: 0,
+    padding: "6px 12px",
+    borderRadius: "10px",
+    background: "rgba(220, 38, 38, 0.28)",
+    border: "1px solid rgba(254, 202, 202, 0.5)",
+    color: "#FEF2F2",
+    fontSize: "12.5px",
+    fontWeight: 600,
+    textAlign: "center",
   },
   hiddenFileInput: {
     display: "none",
   },
   infoCard: {
     width: "100%",
-    borderRadius: "18px",
-    border: "1px solid #E5E7EB",
-    background: "#FFFFFF",
-    padding: "16px",
+    borderRadius: "var(--gp-radius-card)",
+    border: "1px solid var(--gp-outline)",
+    background: "var(--gp-surface)",
+    padding: "18px",
     display: "flex",
     flexDirection: "column",
     gap: "12px",
@@ -150,15 +153,15 @@ const styles: Record<string, React.CSSProperties> = {
   infoLabel: {
     margin: 0,
     fontSize: "12px",
-    letterSpacing: "0.12em",
+    letterSpacing: "0.08em",
     textTransform: "uppercase",
-    color: "#6B7280",
+    color: "var(--gp-muted-text)",
   },
   infoValue: {
     margin: 0,
     fontSize: "14px",
     fontWeight: 700,
-    color: "#1E1E1E",
+    color: "var(--gp-on-surface)",
   },
   statGrid: {
     width: "100%",
@@ -167,9 +170,9 @@ const styles: Record<string, React.CSSProperties> = {
     gap: "12px",
   },
   statCard: {
-    borderRadius: "16px",
-    border: "1px solid #E5E7EB",
-    background: "#F9FAFB",
+    borderRadius: "var(--gp-radius-card)",
+    border: "1px solid var(--gp-outline)",
+    background: "var(--gp-surface-muted)",
     padding: "14px",
     display: "flex",
     flexDirection: "column",
@@ -178,7 +181,7 @@ const styles: Record<string, React.CSSProperties> = {
   statTitle: {
     margin: 0,
     fontSize: "12px",
-    color: "#6B7280",
+    color: "var(--gp-muted-text)",
     textTransform: "uppercase",
     letterSpacing: "0.08em",
   },
@@ -186,19 +189,19 @@ const styles: Record<string, React.CSSProperties> = {
     margin: 0,
     fontSize: "15px",
     fontWeight: 700,
-    color: "#1A4331",
+    color: "var(--gp-on-surface)",
     wordBreak: "break-word",
   },
   infoText: {
     fontSize: "13px",
-    color: "#6B7280",
+    color: "var(--gp-muted-text)",
     textAlign: "center",
     margin: 0,
     padding: "10px 0",
   },
   errorText: {
     fontSize: "13px",
-    color: "#B91C1C",
+    color: "var(--gp-danger)",
     textAlign: "center",
     margin: 0,
     padding: "10px 0",
@@ -217,29 +220,29 @@ const styles: Record<string, React.CSSProperties> = {
     margin: 0,
     fontSize: "12px",
     fontWeight: 700,
-    color: "#374151",
+    color: "var(--gp-on-surface)",
   },
   textInput: {
     width: "100%",
     boxSizing: "border-box",
-    borderRadius: "12px",
-    border: "1px solid #D1D5DB",
+    borderRadius: "var(--gp-radius-control)",
+    border: "1px solid var(--gp-outline)",
     padding: "10px 12px",
     fontSize: "14px",
-    color: "#111827",
+    color: "var(--gp-on-surface)",
     outline: "none",
-    background: "#FFFFFF",
+    background: "var(--gp-surface-muted)",
   },
   textArea: {
     width: "100%",
     boxSizing: "border-box",
-    borderRadius: "12px",
-    border: "1px solid #D1D5DB",
+    borderRadius: "var(--gp-radius-control)",
+    border: "1px solid var(--gp-outline)",
     padding: "10px 12px",
     fontSize: "14px",
-    color: "#111827",
+    color: "var(--gp-on-surface)",
     outline: "none",
-    background: "#FFFFFF",
+    background: "var(--gp-surface-muted)",
     minHeight: "92px",
     resize: "vertical",
     fontFamily: "inherit",
@@ -254,29 +257,30 @@ const styles: Record<string, React.CSSProperties> = {
   },
   submitButton: {
     border: "none",
-    borderRadius: "14px",
+    borderRadius: "12px",
     padding: "12px 16px",
     fontSize: "14px",
     fontWeight: 700,
     cursor: "pointer",
-    background: "#51B788",
-    color: "#FFFFFF",
+    background: "var(--gp-primary)",
+    color: "var(--gp-on-primary)",
   },
   actionButton: {
     border: "none",
-    borderRadius: "14px",
+    borderRadius: "12px",
     padding: "12px 16px",
     fontSize: "14px",
     fontWeight: 700,
     cursor: "pointer",
   },
   actionPrimary: {
-    background: "#51B788",
-    color: "#FFFFFF",
+    background: "var(--gp-primary)",
+    color: "var(--gp-on-primary)",
   },
   actionSecondary: {
-    background: "#F3F4F6",
-    color: "#111827",
+    background: "var(--gp-surface-muted)",
+    border: "1px solid var(--gp-outline)",
+    color: "var(--gp-on-surface)",
   },
 };
 
@@ -310,8 +314,21 @@ export default function ProfileMine() {
   const [checkingAddress, setCheckingAddress] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
+  const [avatarFeedback, setAvatarFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
   const [imageUrlInput, setImageUrlInput] = useState("");
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (avatarPreviewUrl) {
+        URL.revokeObjectURL(avatarPreviewUrl);
+      }
+    };
+  }, [avatarPreviewUrl]);
 
   useEffect(() => {
     if (!initialized) {
@@ -400,9 +417,15 @@ export default function ProfileMine() {
   const displayEmail = profile?.email ?? user?.email ?? "";
   const displayPhone = profile?.phone ?? "Chưa cập nhật";
   const displayAddress = profile?.address ?? "Chưa cập nhật";
-  const displayStatus = profile?.status ?? user?.status ?? "unknown";
+  const rawStatus = profile?.status ?? user?.status ?? "";
+  const displayStatus =
+    rawStatus === "active"
+      ? "Đang hoạt động"
+      : rawStatus === "inactive"
+        ? "Tạm khóa"
+        : "Đang cập nhật";
   const displayAvatar =
-    imageUrlInput || profile?.image_url || user?.image_url || "";
+    avatarPreviewUrl || imageUrlInput || profile?.image_url || user?.image_url || "";
 
   const profileFields = useMemo(
     () => [
@@ -482,7 +505,7 @@ export default function ProfileMine() {
 
     const addressChanged =
       addressInput.trim() !== (profile?.address ?? "").trim();
-    if (!addressInput.trim()) {
+    if (addressChanged && !addressInput.trim()) {
       setSaveMessage("Vui lòng nhập địa chỉ giao hàng đầy đủ.");
       return;
     }
@@ -572,22 +595,37 @@ export default function ProfileMine() {
     }
 
     if (!userId) {
-      setSaveMessage("Không tìm thấy tài khoản để cập nhật ảnh đại diện.");
+      setAvatarFeedback({
+        type: "error",
+        text: "Không tìm thấy tài khoản để cập nhật ảnh đại diện.",
+      });
       return;
     }
 
     if (!selectedFile.type.startsWith("image/")) {
-      setSaveMessage("Chỉ hỗ trợ tệp ảnh cho ảnh đại diện.");
+      setAvatarFeedback({
+        type: "error",
+        text: "Chỉ hỗ trợ tệp ảnh cho ảnh đại diện.",
+      });
       return;
     }
 
     const maxBytes = 5 * 1024 * 1024;
     if (selectedFile.size > maxBytes) {
-      setSaveMessage("Ảnh đại diện phải nhỏ hơn 5MB.");
+      setAvatarFeedback({
+        type: "error",
+        text: "Ảnh đại diện phải nhỏ hơn 5MB.",
+      });
       return;
     }
 
+    const localPreview = URL.createObjectURL(selectedFile);
+    setAvatarPreviewUrl((previous) => {
+      if (previous) URL.revokeObjectURL(previous);
+      return localPreview;
+    });
     setUploadingAvatar(true);
+    setAvatarFeedback(null);
     setSaveMessage(null);
 
     try {
@@ -605,25 +643,79 @@ export default function ProfileMine() {
         error?: string;
       };
       if (!uploadResponse.ok || !uploadData.publicUrl) {
-        throw new Error(uploadData.error ?? "Không thể upload ảnh đại diện.");
+        throw new Error(uploadData.error ?? "Không thể tải ảnh đại diện lên.");
       }
 
-      setImageUrlInput(uploadData.publicUrl);
+      const uploadedUrl = uploadData.publicUrl;
+      setImageUrlInput(uploadedUrl);
       setProfile((current) =>
-        current
-          ? { ...current, image_url: uploadData.publicUrl ?? null }
-          : current,
+        current ? { ...current, image_url: uploadedUrl } : current,
       );
-      updateUser({ image_url: uploadData.publicUrl });
-      setSaveMessage(
-        "Upload ảnh đại diện thành công. Nhấn 'Lưu thay đổi' để cập nhật hồ sơ.",
-      );
+      updateUser({ image_url: uploadedUrl });
+
+      // Persist the new avatar URL to the profile record immediately so it does not revert on navigation.
+      const resolvedName = (nameInput || profile?.name || user?.name || "").trim();
+      const resolvedEmail = (emailInput || profile?.email || user?.email || "").trim();
+      const resolvedPhone = (phoneInput || profile?.phone || user?.phone || "").trim();
+
+      if (resolvedName && resolvedEmail && resolvedPhone) {
+        const persistResponse = await fetch("/api/account/profile", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId,
+            name: resolvedName,
+            email: resolvedEmail,
+            phone: resolvedPhone,
+            imageUrl: uploadedUrl,
+          }),
+        });
+
+        const persistData = (await persistResponse.json()) as
+          | ProfileResult
+          | { error?: string };
+
+        if (persistResponse.ok && "user_id" in persistData) {
+          setProfile(persistData);
+          setImageUrlInput(persistData.image_url ?? uploadedUrl);
+          updateUser({
+            name: persistData.name,
+            email: persistData.email,
+            phone: persistData.phone,
+            address: persistData.address,
+            image_url: persistData.image_url,
+            status: persistData.status,
+          });
+          setAvatarPreviewUrl((previous) => {
+            if (previous) URL.revokeObjectURL(previous);
+            return null;
+          });
+          setAvatarFeedback({
+            type: "success",
+            text: "Đã cập nhật ảnh đại diện thành công.",
+          });
+          return;
+        }
+      }
+
+      setAvatarFeedback({
+        type: "success",
+        text: "Đã tải ảnh lên. Hãy bổ sung đầy đủ thông tin và nhấn \"Lưu thay đổi\" bên dưới để lưu.",
+      });
     } catch (uploadError) {
-      setSaveMessage(
-        uploadError instanceof Error
-          ? uploadError.message
-          : "Không thể upload ảnh đại diện.",
-      );
+      setAvatarPreviewUrl((previous) => {
+        if (previous) URL.revokeObjectURL(previous);
+        return null;
+      });
+      const rawError =
+        uploadError instanceof Error ? uploadError.message : "";
+      const friendlyError = /bucket not found/i.test(rawError)
+        ? "Dịch vụ lưu ảnh đại diện hiện chưa sẵn sàng. Vui lòng thử lại sau."
+        : rawError || "Không thể tải ảnh đại diện lên.";
+      setAvatarFeedback({
+        type: "error",
+        text: friendlyError,
+      });
     } finally {
       setUploadingAvatar(false);
     }
@@ -632,25 +724,12 @@ export default function ProfileMine() {
   return (
     <div style={styles.page}>
       <div style={styles.container}>
-        <header style={styles.topNav}>
-          <Link
-            href="/profile"
-            style={styles.backLink}
-            aria-label="Quay lại profile"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M15 18L9 12L15 6"
-                stroke="#1E1E1E"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </Link>
-          <h1 style={styles.headerTitle}>Profile của tôi</h1>
-          <div style={{ width: "24px" }} />
-        </header>
+        <StorefrontPageHeader
+          title="Hồ sơ của tôi"
+          description="Cập nhật thông tin cá nhân và tài khoản của bạn."
+          backHref="/profile"
+          backLabel="Quay lại Hồ sơ"
+        />
 
         <main style={styles.mainContent}>
           {loading && <p style={styles.infoText}>Đang tải hồ sơ...</p>}
@@ -684,12 +763,18 @@ export default function ProfileMine() {
                 </div>
                 <div style={styles.avatarUploadSection}>
                   <label
-                    style={styles.avatarUploadLabel}
+                    style={{
+                      ...styles.avatarUploadLabel,
+                      ...(uploadingAvatar ? { opacity: 0.7, cursor: "wait" } : {}),
+                    }}
                     htmlFor="profile-avatar-upload"
                   >
-                    {uploadingAvatar
-                      ? "Đang upload ảnh..."
-                      : "Đổi ảnh đại diện"}
+                    <Camera size={15} aria-hidden="true" />
+                    <span>
+                      {uploadingAvatar
+                        ? "Đang cập nhật ảnh..."
+                        : "Đổi ảnh đại diện"}
+                    </span>
                   </label>
                   <input
                     id="profile-avatar-upload"
@@ -701,9 +786,28 @@ export default function ProfileMine() {
                     }}
                     disabled={uploadingAvatar}
                   />
+                  {avatarFeedback ? (
+                    <p
+                      role={avatarFeedback.type === "error" ? "alert" : "status"}
+                      style={
+                        avatarFeedback.type === "error"
+                          ? styles.avatarFeedbackError
+                          : styles.avatarFeedbackSuccess
+                      }
+                    >
+                      {avatarFeedback.text}
+                    </p>
+                  ) : null}
                 </div>
                 <div>
-                  <p style={styles.infoLabel}>Hồ sơ của</p>
+                  <p
+                    style={{
+                      ...styles.infoLabel,
+                      color: "rgba(236, 253, 245, 0.8)",
+                    }}
+                  >
+                    Hồ sơ của
+                  </p>
                   <h2
                     style={{
                       margin: 0,

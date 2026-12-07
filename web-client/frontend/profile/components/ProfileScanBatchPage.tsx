@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import jsQR from "jsqr";
 import NavigationBar from "../../dashboard/components/NavigationBar";
+import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
 import {
   SCREEN_BACKGROUND_GRADIENT,
   SCREEN_CONTENT_PADDING_X,
-  SCREEN_HEADER_PADDING_X,
   SCREEN_MAX_WIDTH_PX,
   SCREEN_SIDE_PADDING_PX,
 } from "../../shared/screen.styles";
@@ -39,104 +39,90 @@ function decodeWithJsQr(imageData: ImageData): string {
 
 const styles: Record<string, React.CSSProperties> = {
   page: {
-    minHeight: "100vh",
+    minHeight: "100dvh",
     background: SCREEN_BACKGROUND_GRADIENT,
     padding: `0 ${SCREEN_SIDE_PADDING_PX}`,
   },
   container: {
     width: "100%",
     maxWidth: SCREEN_MAX_WIDTH_PX,
-    minHeight: "100vh",
-    background: "#FFFFFF",
+    minHeight: "100dvh",
+    background: "var(--gp-canvas)",
+    color: "var(--gp-on-surface)",
     margin: "0 auto",
     boxSizing: "border-box",
     display: "flex",
     flexDirection: "column",
-    boxShadow: "0px 4px 12px rgba(0,0,0,0.1)",
-    fontFamily: "'Inter', sans-serif",
-  },
-  topNav: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: `12px ${SCREEN_HEADER_PADDING_X}`,
-    height: "48px",
-    flexShrink: 0,
-  },
-  title: {
-    margin: 0,
-    fontSize: "20px",
-    fontWeight: 700,
-    color: "#1E1E1E",
-  },
-  backLink: {
-    width: "24px",
-    height: "24px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#1E1E1E",
-    textDecoration: "none",
+    fontFamily: "var(--gp-font-sans)",
   },
   mainContent: {
     flex: 1,
-    padding: `16px ${SCREEN_CONTENT_PADDING_X} 120px`,
-    display: "flex",
-    flexDirection: "column",
-    gap: "12px",
+    padding: `20px ${SCREEN_CONTENT_PADDING_X} 120px`,
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+    gap: "20px",
+    alignItems: "start",
   },
   scannerSection: {
-    borderRadius: "16px",
-    border: "1px solid #E5E7EB",
-    background: "#FFFFFF",
-    padding: "14px",
+    borderRadius: "var(--gp-radius-card)",
+    border: "1px solid var(--gp-outline)",
+    background: "var(--gp-surface)",
+    padding: "20px",
     display: "flex",
     flexDirection: "column",
-    gap: "10px",
+    gap: "14px",
   },
   sectionTitle: {
     margin: 0,
-    fontSize: "15px",
-    fontWeight: 700,
-    color: "#1A4331",
+    fontSize: "16px",
+    fontWeight: 750,
+    color: "var(--gp-on-surface)",
   },
   sectionHint: {
     margin: 0,
-    fontSize: "12px",
-    color: "#6B7280",
-    lineHeight: "18px",
+    fontSize: "13px",
+    color: "var(--gp-muted-text)",
+    lineHeight: "20px",
   },
   scanControls: {
     display: "flex",
     flexWrap: "wrap",
-    gap: "8px",
+    gap: "10px",
   },
   scanButton: {
     border: "none",
     borderRadius: "12px",
-    background: "#51B788",
-    color: "#FFFFFF",
+    background: "var(--gp-primary)",
+    color: "var(--gp-on-primary)",
     fontWeight: 700,
-    fontSize: "13px",
-    padding: "10px 12px",
+    fontSize: "13.5px",
+    minHeight: "44px",
+    padding: "0 18px",
     cursor: "pointer",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
   },
   scanButtonAlt: {
-    border: "1px solid #D1D5DB",
+    border: "1px solid var(--gp-outline)",
     borderRadius: "12px",
-    background: "#FFFFFF",
-    color: "#1F2937",
-    fontWeight: 700,
-    fontSize: "13px",
-    padding: "10px 12px",
+    background: "var(--gp-surface-muted)",
+    color: "var(--gp-on-surface)",
+    fontWeight: 600,
+    fontSize: "13.5px",
+    minHeight: "44px",
+    padding: "0 16px",
     cursor: "pointer",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
   },
   videoPreview: {
     width: "100%",
-    borderRadius: "12px",
-    border: "1px solid #E5E7EB",
-    background: "#F8FAFC",
-    maxHeight: "220px",
+    borderRadius: "14px",
+    border: "1px solid var(--gp-outline)",
+    background: "#0f172a",
+    maxHeight: "260px",
     objectFit: "cover",
   },
   hiddenVideoPreview: {
@@ -148,100 +134,119 @@ const styles: Record<string, React.CSSProperties> = {
   },
   inlineInputRow: {
     display: "grid",
-    gridTemplateColumns: "1fr auto",
-    gap: "8px",
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    gap: "10px",
   },
   textInput: {
+    minHeight: "44px",
     borderRadius: "12px",
-    border: "1px solid #D1D5DB",
-    padding: "10px 12px",
-    fontSize: "13px",
-    color: "#111827",
+    border: "1px solid var(--gp-outline)",
+    background: "var(--gp-surface-muted)",
+    padding: "10px 14px",
+    fontSize: "14px",
+    color: "var(--gp-on-surface)",
     outline: "none",
   },
   scanStatusText: {
     margin: 0,
-    fontSize: "12px",
-    color: "#6B7280",
+    fontSize: "13px",
+    color: "var(--gp-muted-text)",
   },
   scanErrorText: {
     margin: 0,
-    fontSize: "12px",
-    color: "#B91C1C",
+    fontSize: "13px",
+    fontWeight: 600,
+    color: "var(--gp-danger, #dc2626)",
   },
-  resultCard: {
-    borderRadius: "16px",
-    border: "1px solid #D1FAE5",
-    background: "#ECFDF5",
-    padding: "16px",
+  emptyResultCard: {
+    borderRadius: "var(--gp-radius-card)",
+    border: "1px dashed var(--gp-outline)",
+    background: "var(--gp-surface)",
+    padding: "32px 20px",
     display: "flex",
     flexDirection: "column",
-    gap: "14px",
+    gap: "8px",
+    textAlign: "center",
+  },
+  resultCard: {
+    borderRadius: "var(--gp-radius-card)",
+    border: "1px solid var(--gp-accent-ring, var(--gp-outline))",
+    background: "var(--gp-surface)",
+    padding: "20px",
+    display: "flex",
+    flexDirection: "column",
+    gap: "16px",
   },
   resultImage: {
     width: "100%",
-    height: "180px",
+    aspectRatio: "16 / 10",
     borderRadius: "12px",
     objectFit: "cover",
-    background: "#F0F2F5",
+    background: "var(--gp-surface-muted)",
   },
   resultPlaceholderImage: {
     width: "100%",
-    height: "180px",
+    aspectRatio: "16 / 10",
     borderRadius: "12px",
-    background: "#D1E8DC",
+    background: "var(--gp-surface-muted)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    color: "#059669",
-    fontSize: "12px",
+    color: "var(--gp-muted-text)",
+    fontSize: "13px",
   },
   resultProductName: {
     margin: 0,
-    fontSize: "16px",
-    fontWeight: 700,
-    color: "#065F46",
+    fontSize: "18px",
+    fontWeight: 750,
+    color: "var(--gp-on-surface)",
   },
   resultInfoGrid: {
     display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    gap: "10px",
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+    gap: "12px",
   },
   resultInfoItem: {
     display: "flex",
     flexDirection: "column",
     gap: "3px",
+    padding: "10px 12px",
+    borderRadius: "12px",
+    background: "var(--gp-surface-muted)",
+    border: "1px solid var(--gp-outline)",
   },
   resultInfoLabel: {
     margin: 0,
     fontSize: "11px",
     fontWeight: 700,
-    color: "#047857",
+    color: "var(--gp-muted-text)",
     textTransform: "uppercase",
-    letterSpacing: "0.5px",
+    letterSpacing: "0.4px",
   },
   resultInfoValue: {
     margin: 0,
-    fontSize: "13px",
-    color: "#065F46",
-    lineHeight: "1.4",
+    fontSize: "13.5px",
+    fontWeight: 600,
+    color: "var(--gp-on-surface)",
+    lineHeight: "1.45",
   },
   resultFullWidth: {
     gridColumn: "1 / -1",
   },
   resultButtonGroup: {
     display: "flex",
-    gap: "8px",
+    gap: "10px",
   },
   resultButton: {
     flex: 1,
+    minHeight: "44px",
     borderRadius: "12px",
     border: "none",
-    background: "#10B981",
-    color: "#FFFFFF",
+    background: "var(--gp-primary)",
+    color: "var(--gp-on-primary)",
     fontWeight: 700,
-    fontSize: "13px",
-    padding: "12px 16px",
+    fontSize: "14px",
+    padding: "0 16px",
     cursor: "pointer",
     textDecoration: "none",
     textAlign: "center" as const,
@@ -296,11 +301,11 @@ export default function ProfileScanBatchPage() {
   const fetchBatchInfo = async (batchId: string): Promise<void> => {
     const normalized = batchId.trim();
     if (!normalized) {
-      setScanError("Vui lòng nhập batch ID.");
+      setScanError("Vui lòng nhập mã lô hàng.");
       return;
     }
 
-    setScanStatus("Đang tra cứu batch...");
+    setScanStatus("Đang tra cứu lô hàng...");
     setScanError(null);
     setScanResult(null);
 
@@ -374,7 +379,7 @@ export default function ProfileScanBatchPage() {
   const startCamera = async () => {
     if (!cameraSupported) {
       setScanError(
-        "Trình duyệt không hỗ trợ camera hoặc cần HTTPS/localhost để sử dụng camera.",
+        "Không mở được camera. Hãy kiểm tra quyền truy cập camera hoặc chọn ảnh mã QR.",
       );
       return;
     }
@@ -563,32 +568,19 @@ export default function ProfileScanBatchPage() {
   return (
     <div style={styles.page}>
       <div style={styles.container}>
-        <header style={styles.topNav}>
-          <Link
-            href="/profile"
-            style={styles.backLink}
-            aria-label="Quay lại profile"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M15 18L9 12L15 6"
-                stroke="#1E1E1E"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </Link>
-          <h1 style={styles.title}>Quét QR Batch</h1>
-          <div style={{ width: "24px" }} />
-        </header>
+        <StorefrontPageHeader
+          title="Truy xuất nguồn gốc"
+          description="Quét mã QR hoặc nhập mã lô hàng để kiểm tra nguồn gốc sản phẩm."
+          backHref="/profile"
+          backLabel="Quay lại Hồ sơ"
+        />
 
         <main style={styles.mainContent}>
           <section style={styles.scannerSection}>
-            <h2 style={styles.sectionTitle}>Tra cứu theo batch</h2>
+            <h2 style={styles.sectionTitle}>Tra cứu lô hàng</h2>
             <p style={styles.sectionHint}>
-              Quét bằng camera, tải ảnh QR, hoặc nhập trực tiếp batch ID để xem
-              thông tin lô hàng.
+              Quét bằng camera, tải ảnh QR, hoặc nhập mã lô hàng để xem thông
+              tin lô hàng.
             </p>
 
             <div style={styles.inlineInputRow}>
@@ -596,7 +588,7 @@ export default function ProfileScanBatchPage() {
                 type="text"
                 value={batchIdInput}
                 onChange={(event) => setBatchIdInput(event.target.value)}
-                placeholder="Nhập batch ID"
+                placeholder="Nhập mã lô hàng"
                 style={styles.textInput}
               />
               <button
@@ -656,77 +648,79 @@ export default function ProfileScanBatchPage() {
                 cameraActive ? styles.videoPreview : styles.hiddenVideoPreview
               }
             />
-            {!canUseBarcodeDetector && (
-              <p style={styles.scanStatusText}>
-                BarcodeDetector không có sẵn, đang dùng chế độ quét dự phòng.
-              </p>
-            )}
             {scanStatus && <p style={styles.scanStatusText}>{scanStatus}</p>}
             {scanError && <p style={styles.scanErrorText}>{scanError}</p>}
+          </section>
 
-            {scanResult && (
-              <div style={styles.resultCard}>
-                {scanResult.image_url ? (
-                  <img
-                    src={scanResult.image_url}
-                    alt={scanResult.product_name}
-                    style={styles.resultImage}
-                  />
-                ) : (
-                  <div style={styles.resultPlaceholderImage}>Không có ảnh</div>
-                )}
-                <h3 style={styles.resultProductName}>
-                  {scanResult.product_name}
-                </h3>
-                <div style={styles.resultInfoGrid}>
-                  <div style={styles.resultInfoItem}>
-                    <span style={styles.resultInfoLabel}>Batch</span>
-                    <span style={styles.resultInfoValue}>
-                      {scanResult.batch_number}
-                    </span>
-                  </div>
-                  <div style={styles.resultInfoItem}>
-                    <span style={styles.resultInfoLabel}>Nhà cung cấp</span>
-                    <span style={styles.resultInfoValue}>
-                      {scanResult.supplier_name ?? "Đang cập nhật"}
-                    </span>
-                  </div>
-                  <div style={styles.resultInfoItem}>
-                    <span style={styles.resultInfoLabel}>Nơi sản xuất</span>
-                    <span style={styles.resultInfoValue}>
-                      {scanResult.production_location ?? "Đang cập nhật"}
-                    </span>
-                  </div>
-                  <div style={styles.resultInfoItem}>
-                    <span style={styles.resultInfoLabel}>Thu hoạch</span>
-                    <span style={styles.resultInfoValue}>
-                      {scanResult.harvest_date}
-                    </span>
-                  </div>
-                  <div style={styles.resultInfoItem}>
-                    <span style={styles.resultInfoLabel}>Hạn sử dụng</span>
-                    <span style={styles.resultInfoValue}>
-                      {scanResult.expire_date}
-                    </span>
-                  </div>
-                  <div style={styles.resultInfoItem}>
-                    <span style={styles.resultInfoLabel}>Chứng nhận</span>
-                    <span style={styles.resultInfoValue}>
-                      {scanResult.certification ?? "Không có"}
-                    </span>
-                  </div>
+          {scanResult ? (
+            <section style={styles.resultCard} aria-label="Kết quả truy xuất nguồn gốc">
+              {scanResult.image_url ? (
+                <img
+                  src={scanResult.image_url}
+                  alt={scanResult.product_name}
+                  style={styles.resultImage}
+                />
+              ) : (
+                <div style={styles.resultPlaceholderImage}>Chưa có hình ảnh</div>
+              )}
+              <h3 style={styles.resultProductName}>
+                {scanResult.product_name}
+              </h3>
+              <div style={styles.resultInfoGrid}>
+                <div style={styles.resultInfoItem}>
+                  <span style={styles.resultInfoLabel}>Lô hàng</span>
+                  <span style={styles.resultInfoValue}>
+                    {scanResult.batch_number}
+                  </span>
                 </div>
-                <div style={styles.resultButtonGroup}>
-                  <Link
-                    href={`/product-detail/${scanResult.product_id}`}
-                    style={styles.resultButton}
-                  >
-                    Xem sản phẩm
-                  </Link>
+                <div style={styles.resultInfoItem}>
+                  <span style={styles.resultInfoLabel}>Nhà cung cấp</span>
+                  <span style={styles.resultInfoValue}>
+                    {scanResult.supplier_name ?? "Đang cập nhật"}
+                  </span>
+                </div>
+                <div style={styles.resultInfoItem}>
+                  <span style={styles.resultInfoLabel}>Nơi sản xuất</span>
+                  <span style={styles.resultInfoValue}>
+                    {scanResult.production_location ?? "Đang cập nhật"}
+                  </span>
+                </div>
+                <div style={styles.resultInfoItem}>
+                  <span style={styles.resultInfoLabel}>Thu hoạch</span>
+                  <span style={styles.resultInfoValue}>
+                    {scanResult.harvest_date}
+                  </span>
+                </div>
+                <div style={styles.resultInfoItem}>
+                  <span style={styles.resultInfoLabel}>Hạn sử dụng</span>
+                  <span style={styles.resultInfoValue}>
+                    {scanResult.expire_date}
+                  </span>
+                </div>
+                <div style={styles.resultInfoItem}>
+                  <span style={styles.resultInfoLabel}>Chứng nhận</span>
+                  <span style={styles.resultInfoValue}>
+                    {scanResult.certification ?? "Không có"}
+                  </span>
                 </div>
               </div>
-            )}
-          </section>
+              <div style={styles.resultButtonGroup}>
+                <Link
+                  href={`/product-detail/${scanResult.product_id}`}
+                  style={styles.resultButton}
+                >
+                  Xem sản phẩm
+                </Link>
+              </div>
+            </section>
+          ) : (
+            <section style={styles.emptyResultCard}>
+              <h3 style={styles.sectionTitle}>Thông tin nguồn gốc sản phẩm</h3>
+              <p style={styles.sectionHint}>
+                Nhập mã lô hàng, mở camera quét trực tiếp hoặc tải ảnh mã QR trên bao bì để xem nhà cung cấp, ngày thu hoạch và hạn sử dụng.
+              </p>
+            </section>
+          )}
         </main>
 
         <NavigationBar />

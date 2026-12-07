@@ -1,0 +1,320 @@
+.page {
+  min-height: 100dvh;
+  background: var(--gp-canvas);
+  color: var(--gp-on-surface);
+}
+
+.shell {
+  width: 100%;
+  max-width: var(--gp-shell-max-width);
+  min-height: 100dvh;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px var(--gp-screen-content-padding) 116px;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--gp-accent-soft);
+  border: 1px solid var(--gp-accent-ring, var(--gp-primary));
+  color: var(--gp-accent-text);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.noticeError {
+  background: var(--gp-danger-soft, rgba(220, 38, 38, 0.1));
+  border-color: var(--gp-danger, rgba(220, 38, 38, 0.35));
+  color: var(--gp-danger, #dc2626);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.card {
+  border-radius: var(--gp-radius-card);
+  border: 1px solid var(--gp-outline);
+  background: var(--gp-surface);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cardTitleGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cardIcon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--gp-accent-soft);
+  color: var(--gp-accent-text, var(--gp-primary));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 750;
+  color: var(--gp-on-surface);
+}
+
+.desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--gp-muted-text);
+}
+
+.statusRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--gp-surface-muted);
+  border: 1px solid var(--gp-outline);
+  color: var(--gp-muted-text);
+}
+
+.pillActive {
+  background: var(--gp-accent-soft);
+  border-color: var(--gp-accent-ring, var(--gp-primary));
+  color: var(--gp-accent-text);
+}
+
+.sessionList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sessionItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--gp-outline);
+  background: var(--gp-surface-muted);
+}
+
+.sessionInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sessionDevice {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gp-on-surface);
+}
+
+.sessionMeta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--gp-muted-text);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gp-on-surface);
+}
+
+.input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--gp-outline);
+  background: var(--gp-surface-muted);
+  color: var(--gp-on-surface);
+  padding: 10px 14px;
+  font-size: 14px;
+  outline: none;
+}
+
+.input:focus {
+  border-color: var(--gp-accent-ring, var(--gp-primary));
+  background: var(--gp-surface);
+  box-shadow: 0 0 0 3px var(--gp-accent-soft);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.primaryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: none;
+  background: var(--gp-primary);
+  color: var(--gp-on-primary);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primaryBtn:hover:not(:disabled) {
+  background: var(--gp-primary-hover, var(--gp-primary));
+  filter: brightness(1.04);
+}
+
+.secondaryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: 1px solid var(--gp-outline);
+  background: var(--gp-surface-muted);
+  color: var(--gp-on-surface);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.secondaryBtn:hover:not(:disabled) {
+  border-color: var(--gp-accent-ring, var(--gp-primary));
+  background: var(--gp-accent-soft);
+  color: var(--gp-accent-text);
+}
+
+.dangerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: 1px solid var(--gp-danger, #dc2626);
+  background: var(--gp-danger-soft, rgba(220, 38, 38, 0.1));
+  color: var(--gp-danger, #dc2626);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primaryBtn:disabled,
+.secondaryBtn:disabled,
+.dangerBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.secretBox {
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--gp-accent-ring, var(--gp-primary));
+  background: var(--gp-accent-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.secretCode {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--gp-on-surface);
+  word-break: break-all;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--gp-surface);
+  border: 1px solid var(--gp-outline);
+}
+
+.divider {
+  height: 1px;
+  background: var(--gp-outline);
+  margin: 4px 0;
+}
+
+.googleWrap {
+  max-width: 320px;
+}
+
+.completionMain {
+  max-width: 440px;
+  margin: 40px auto;
+  padding: 24px;
+  border-radius: var(--gp-radius-card);
+  border: 1px solid var(--gp-outline);
+  background: var(--gp-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (min-width: 900px) {
+  .main {
+    padding-bottom: 56px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

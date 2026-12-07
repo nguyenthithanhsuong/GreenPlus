@@ -1,16 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useAuthStore } from "@/lib/stores/authStore";
-import NavigationBar from "../../dashboard/components/NavigationBar";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  SCREEN_BACKGROUND_GRADIENT,
-  SCREEN_CONTENT_PADDING_X,
-  SCREEN_HEADER_PADDING_X,
-  SCREEN_MAX_WIDTH_PX,
-  SCREEN_SIDE_PADDING_PX,
-} from "../../shared/screen.styles";
+  AlertCircle,
+  ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  FileText,
+  ImagePlus,
+  Loader2,
+  Plus,
+  Send,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useAuthStore } from "@/lib/stores/authStore";
+import { useCartUiStore } from "@/lib/stores/cartUiStore";
+import NavigationBar from "../../dashboard/components/NavigationBar";
+import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
+import { splitPhotoCredits } from "../../shared/photo-credits";
+import styles from "./GreenUpload.module.css";
 
 const BACKEND_TEST_USER_STORAGE_KEY = "backend-testing-user-id";
 
@@ -23,6 +33,8 @@ type PostSummary = {
   content: string;
   type: PostType;
   status: "pending" | "approved" | "rejected";
+  media_url?: string | null;
+  media_urls?: string[];
   created_at: string;
 };
 
@@ -34,240 +46,41 @@ type CreatedPostResult = {
   created_at: string;
 };
 
-const styles: Record<string, React.CSSProperties> = {
-  page: {
-    minHeight: "100vh",
-    background: SCREEN_BACKGROUND_GRADIENT,
-    padding: `0 ${SCREEN_SIDE_PADDING_PX}`,
-  },
-  container: {
-    width: "100%",
-    maxWidth: SCREEN_MAX_WIDTH_PX,
-    minHeight: "100vh",
-    background: "#FFFFFF",
-    margin: "0 auto",
-    boxSizing: "border-box",
-    display: "flex",
-    flexDirection: "column",
-    boxShadow: "0px 4px 12px rgba(0,0,0,0.1)",
-    fontFamily: "'Inter', sans-serif",
-  },
-  topNav: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: `12px ${SCREEN_HEADER_PADDING_X}`,
-    height: "48px",
-    flexShrink: 0,
-  },
-  title: {
-    margin: 0,
-    fontSize: "20px",
-    fontWeight: 700,
-    color: "#1E1E1E",
-  },
-  iconButton: {
-    width: "24px",
-    height: "24px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#1E1E1E",
-    textDecoration: "none",
-  },
-  mainContent: {
-    flex: 1,
-    padding: `16px ${SCREEN_CONTENT_PADDING_X} 120px`,
-    display: "flex",
-    flexDirection: "column",
-    gap: "12px",
-  },
-  card: {
-    borderRadius: "16px",
-    border: "1px solid #E8EDF2",
-    background: "#FFFFFF",
-    padding: "14px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "10px",
-  },
-  helperText: {
-    margin: 0,
-    color: "#6B7280",
-    fontSize: "12px",
-    lineHeight: "18px",
-  },
-  label: {
-    color: "#1E1E1E",
-    fontSize: "13px",
-    fontWeight: 600,
-  },
-  input: {
-    width: "100%",
-    boxSizing: "border-box",
-    borderRadius: "12px",
-    border: "1px solid #CFD8E3",
-    padding: "10px 12px",
-    outline: "none",
-    fontSize: "14px",
-    color: "#1E1E1E",
-    background: "#FDFEFE",
-  },
-  textarea: {
-    width: "100%",
-    boxSizing: "border-box",
-    borderRadius: "12px",
-    border: "1px solid #CFD8E3",
-    padding: "10px 12px",
-    outline: "none",
-    fontSize: "14px",
-    color: "#1E1E1E",
-    minHeight: "124px",
-    resize: "vertical",
-    background: "#FDFEFE",
-  },
-  select: {
-    width: "100%",
-    boxSizing: "border-box",
-    borderRadius: "12px",
-    border: "1px solid #CFD8E3",
-    padding: "10px 12px",
-    outline: "none",
-    fontSize: "14px",
-    color: "#1E1E1E",
-    background: "#FDFEFE",
-  },
-  row: {
-    display: "grid",
-    gridTemplateColumns: "1fr",
-    gap: "10px",
-  },
-  previewCard: {
-    borderRadius: "14px",
-    border: "1px solid #D1E7D8",
-    background: "linear-gradient(180deg, #F4FBF6 0%, #FFFFFF 100%)",
-    padding: "12px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "10px",
-  },
-  previewFrame: {
-    width: "100%",
-    borderRadius: "12px",
-    overflow: "hidden",
-    background: "#0F172A",
-    aspectRatio: "16 / 9",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  previewImage: {
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-    display: "block",
-  },
-  previewVideo: {
-    width: "100%",
-    height: "100%",
-    display: "block",
-    objectFit: "contain",
-    background: "#000000",
-  },
-  actionRow: {
-    display: "flex",
-    gap: "10px",
-    flexWrap: "wrap",
-  },
-  buttonPrimary: {
-    border: "none",
-    borderRadius: "12px",
-    background: "#11A94D",
-    color: "#FFFFFF",
-    fontWeight: 700,
-    fontSize: "13px",
-    padding: "10px 14px",
-    cursor: "pointer",
-  },
-  buttonSecondary: {
-    border: "1px solid #9CA3AF",
-    borderRadius: "12px",
-    background: "#FFFFFF",
-    color: "#1F2937",
-    fontWeight: 600,
-    fontSize: "13px",
-    padding: "10px 14px",
-    cursor: "pointer",
-  },
-  disabledButton: {
-    opacity: 0.6,
-    cursor: "not-allowed",
-  },
-  statusChip: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: "999px",
-    padding: "4px 8px",
-    fontSize: "11px",
-    fontWeight: 700,
-    textTransform: "uppercase",
-    letterSpacing: "0.3px",
-  },
-  postItem: {
-    borderRadius: "12px",
-    border: "1px solid #E5E7EB",
-    padding: "12px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "6px",
-  },
-  postTitle: {
-    margin: 0,
-    color: "#111827",
-    fontSize: "15px",
-    fontWeight: 700,
-  },
-  postMeta: {
-    margin: 0,
-    color: "#6B7280",
-    fontSize: "12px",
-  },
-  postContent: {
-    margin: 0,
-    color: "#374151",
-    fontSize: "13px",
-    lineHeight: "19px",
-    whiteSpace: "pre-wrap",
-  },
-  error: {
-    margin: 0,
-    color: "#B91C1C",
-    fontSize: "13px",
-    fontWeight: 600,
-  },
-  success: {
-    margin: 0,
-    color: "#047857",
-    fontSize: "13px",
-    fontWeight: 600,
-  },
-};
-
-function toStatusStyle(status: PostSummary["status"]): React.CSSProperties {
-  if (status === "approved") {
-    return { ...styles.statusChip, color: "#065F46", background: "#D1FAE5" };
-  }
-
-  if (status === "rejected") {
-    return { ...styles.statusChip, color: "#991B1B", background: "#FEE2E2" };
-  }
-
-  return { ...styles.statusChip, color: "#92400E", background: "#FEF3C7" };
-}
-
 function toMediaTypeFromType(type: PostType): "JPG" | "MP4" {
   return type === "video" ? "MP4" : "JPG";
+}
+
+function getStatusBadge(status: PostSummary["status"]): {
+  label: string;
+  className: string;
+} {
+  if (status === "approved") {
+    return { label: "Đã duyệt", className: styles.statusApproved };
+  }
+  if (status === "rejected") {
+    return { label: "Từ chối", className: styles.statusRejected };
+  }
+  return { label: "Chờ duyệt", className: styles.statusPending };
+}
+
+function getPostTypeLabel(type: PostType): string {
+  if (type === "video") return "Video";
+  if (type === "blog") return "Bài viết có ảnh";
+  return "Bài viết";
+}
+
+function formatPostDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+function getFileKey(file: File): string {
+  return `${file.name}-${file.size}-${file.lastModified}`;
 }
 
 export default function GreenUpload() {
@@ -275,28 +88,31 @@ export default function GreenUpload() {
   const [content, setContent] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [filePreviewUrls, setFilePreviewUrls] = useState<string[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
   const [posts, setPosts] = useState<PostSummary[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loadingPosts, setLoadingPosts] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const showToast = useCartUiStore((state) => state.showToast);
 
   const authUserId = useAuthStore((state) => state.user?.user_id ?? "");
   const activeUserId =
     authUserId ||
     (typeof window !== "undefined"
-      ? (window.localStorage.getItem(BACKEND_TEST_USER_STORAGE_KEY)?.trim() ??
-        "")
+      ? (window.localStorage.getItem(BACKEND_TEST_USER_STORAGE_KEY)?.trim() ?? "")
       : "");
 
   const loadMyPosts = useCallback(async () => {
     if (!activeUserId) {
-      setError("Không tìm thấy user_id. Vui lòng đăng nhập trước.");
+      setLoadingPosts(false);
       return;
     }
 
-    setLoading(true);
-    setError(null);
-
+    setLoadingPosts(true);
     try {
       const response = await fetch(
         `/api/community/posts?userId=${encodeURIComponent(activeUserId)}`,
@@ -307,7 +123,7 @@ export default function GreenUpload() {
         const messageText =
           !Array.isArray(data) && "error" in data
             ? data.error
-            : "Không thể tải danh sách bài đăng";
+            : "Không thể tải danh sách bài viết của bạn.";
         throw new Error(messageText);
       }
 
@@ -316,10 +132,10 @@ export default function GreenUpload() {
       setError(
         requestError instanceof Error
           ? requestError.message
-          : "Unexpected error",
+          : "Không thể tải danh sách bài viết của bạn.",
       );
     } finally {
-      setLoading(false);
+      setLoadingPosts(false);
     }
   }, [activeUserId]);
 
@@ -345,13 +161,89 @@ export default function GreenUpload() {
     if (files.some((file) => file.type.startsWith("video/"))) {
       return "video";
     }
-
     if (files.some((file) => file.type.startsWith("image/"))) {
       return "blog";
     }
-
     return "community";
   }, [files]);
+
+  const hasVideo = useMemo(
+    () => files.some((file) => file.type.startsWith("video/")),
+    [files],
+  );
+
+  const applyPickedFiles = (picked: File[], appendImages: boolean) => {
+    if (!picked.length) return;
+
+    const imageFiles = picked.filter((item) => item.type.startsWith("image/"));
+    const videoFiles = picked.filter((item) => item.type.startsWith("video/"));
+    const unknownCount = picked.length - imageFiles.length - videoFiles.length;
+
+    if (unknownCount > 0) {
+      setError("Chỉ hỗ trợ tệp ảnh hoặc video.");
+      return;
+    }
+
+    if (videoFiles.length > 1) {
+      setError("Mỗi bài viết chỉ hỗ trợ tối đa 1 video.");
+      return;
+    }
+
+    if (videoFiles.length === 1 && imageFiles.length > 0) {
+      setError("Không thể chọn ảnh và video trong cùng một bài viết.");
+      return;
+    }
+
+    if (videoFiles.length === 1) {
+      if (appendImages && files.some((f) => f.type.startsWith("image/"))) {
+        setError("Vui lòng xóa ảnh đã chọn trước khi thêm video.");
+        return;
+      }
+      setError(null);
+      setFiles(videoFiles);
+      return;
+    }
+
+    if (appendImages && files.length > 0 && !hasVideo) {
+      const existingKeys = new Set(files.map(getFileKey));
+      const merged = [
+        ...files,
+        ...imageFiles.filter((f) => !existingKeys.has(getFileKey(f))),
+      ];
+      setError(null);
+      setFiles(merged);
+      return;
+    }
+
+    setError(null);
+    setFiles(imageFiles);
+  };
+
+  const onAttachmentChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(event.target.files ?? []);
+    applyPickedFiles(picked, true);
+    event.target.value = "";
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDragging(false);
+    const dropped = Array.from(event.dataTransfer.files ?? []);
+    applyPickedFiles(dropped, true);
+  };
+
+  const handleRemoveFile = (indexToRemove: number) => {
+    setFiles((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+    setError(null);
+  };
+
+  const handleClearFiles = () => {
+    setFiles([]);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+    setError(null);
+  };
 
   const uploadAttachment = async (
     ownerUserId: string,
@@ -375,54 +267,26 @@ export default function GreenUpload() {
       error?: string;
     };
     if (!response.ok || !Array.isArray(data.mediaUrls)) {
-      throw new Error(data.error ?? "Upload file thất bại");
+      throw new Error(data.error ?? "Tải ảnh hoặc video lên thất bại.");
     }
 
     return data.mediaUrls;
   };
 
-  const onAttachmentChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = Array.from(event.target.files ?? []);
+  const submitPost = async (event: React.FormEvent) => {
+    event.preventDefault();
 
-    if (!picked.length) {
-      setFiles([]);
-      return;
-    }
-
-    const imageCount = picked.filter((item) =>
-      item.type.startsWith("image/"),
-    ).length;
-    const videoCount = picked.filter((item) =>
-      item.type.startsWith("video/"),
-    ).length;
-    const unknownCount = picked.length - imageCount - videoCount;
-
-    if (unknownCount > 0) {
-      setError("Chỉ hỗ trợ tệp ảnh hoặc video.");
-      return;
-    }
-
-    if (videoCount > 1) {
-      setError("Chỉ được chọn tối đa 1 video.");
-      return;
-    }
-
-    if (videoCount === 1 && imageCount > 0) {
-      setError("Không thể chọn video và ảnh cùng lúc.");
-      return;
-    }
-
-    setError(null);
-    setFiles(picked);
-  };
-
-  const submitPost = async () => {
     if (!activeUserId) {
-      setError("Không tìm thấy user_id. Vui lòng đăng nhập trước.");
+      setError("Vui lòng đăng nhập để đăng bài viết.");
       return;
     }
 
-    setLoading(true);
+    if (!content.trim()) {
+      setError("Vui lòng nhập nội dung bài viết trước khi gửi.");
+      return;
+    }
+
+    setSubmitting(true);
     setError(null);
     setMessage(null);
 
@@ -432,19 +296,20 @@ export default function GreenUpload() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userId: activeUserId,
-          title,
-          content,
+          title: title.trim(),
+          content: content.trim(),
           type: inferredType,
           mediaType: toMediaTypeFromType(inferredType),
         }),
       });
 
       const createData = (await createResponse.json()) as
-        CreatedPostResult | { error?: string };
+        | CreatedPostResult
+        | { error?: string };
       if (!createResponse.ok || !("post_id" in createData)) {
         const errorMessage =
           "error" in createData ? createData.error : undefined;
-        throw new Error(errorMessage ?? "Tạo bài đăng thất bại");
+        throw new Error(errorMessage ?? "Đăng bài thất bại, vui lòng thử lại.");
       }
 
       if (files.length) {
@@ -452,221 +317,392 @@ export default function GreenUpload() {
       }
 
       setMessage(
-        files.length
-          ? "Đăng bài và upload tệp thành công. Bài viết đang ở trạng thái pending."
-          : "Đăng bài thành công. Bài viết đang ở trạng thái pending.",
+        "Đã gửi bài viết thành công! Bài viết sẽ hiển thị trên Green Creator sau khi được duyệt.",
       );
       setTitle("");
       setContent("");
       setFiles([]);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
       await loadMyPosts();
     } catch (requestError) {
       setError(
         requestError instanceof Error
           ? requestError.message
-          : "Unexpected error",
+          : "Đã xảy ra lỗi khi gửi bài viết.",
       );
     } finally {
-      setLoading(false);
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteOwnPost = async (postId: string) => {
+    if (!activeUserId || deletingPostId === postId) return;
+    setDeletingPostId(postId);
+    try {
+      const response = await fetch("/api/community/posts", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: activeUserId, postId }),
+      });
+      if (!response.ok) {
+        const data = (await response.json()) as { error?: string };
+        throw new Error(data.error || "Không thể xóa bài viết.");
+      }
+      setPosts((prev) => prev.filter((item) => item.post_id !== postId));
+      showToast({
+        tone: "success",
+        title: "Đã xóa bài viết",
+        description: "Bài viết đã được gỡ khỏi danh sách của bạn.",
+      });
+    } catch (err) {
+      showToast({
+        tone: "error",
+        title: "Xóa bài viết thất bại",
+        description: err instanceof Error ? err.message : "Vui lòng thử lại.",
+      });
+    } finally {
+      setDeletingPostId(null);
     }
   };
 
   return (
-    <div style={styles.page}>
-      <div style={styles.container}>
-        <header style={styles.topNav}>
-          <Link
-            href="/green-creators"
-            style={styles.iconButton}
-            aria-label="Quay lại nhà sáng tạo"
+    <div className={styles.page}>
+      <div className={styles.shell}>
+        <StorefrontPageHeader
+          title="Đăng bài mới"
+          description="Chia sẻ công thức và câu chuyện sống xanh cùng cộng đồng."
+          backHref="/green-creators"
+          backLabel="Quay lại Green Creator"
+        />
+
+        <main className={styles.main}>
+          <form
+            className={styles.composerCard}
+            onSubmit={(e) => void submitPost(e)}
+            noValidate
           >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M15 18L9 12L15 6"
-                stroke="#1E1E1E"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </Link>
-          <h1 style={styles.title}>Green Upload</h1>
-          <div style={{ width: "24px" }} />
-        </header>
-
-        <main style={styles.mainContent}>
-          <section style={styles.card}>
-            {/* <p style={styles.helperText}>Theo schema posts: title, content, type và status mặc định pending.</p> */}
-            <div style={styles.row}>
-              <label style={styles.label} htmlFor="post-title">
-                Tiêu đề
-              </label>
-              <input
-                id="post-title"
-                style={styles.input}
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                maxLength={200}
-                placeholder="Nhập tiêu đề bài viết"
-              />
-            </div>
-
-            <div style={styles.row}>
-              <label style={styles.label} htmlFor="post-content">
-                Nội dung
-              </label>
-              <textarea
-                id="post-content"
-                style={styles.textarea}
-                value={content}
-                onChange={(event) => setContent(event.target.value)}
-                maxLength={1000}
-                placeholder="Nhập nội dung bài viết"
-              />
-              <p style={styles.helperText}>{content.length}/1000 ký tự</p>
-            </div>
-
-            <div style={styles.row}>
-              <label style={styles.label} htmlFor="post-type">
-                Loại bài (tự động)
-              </label>
-              <input
-                id="post-type"
-                style={styles.input}
-                value={inferredType}
-                disabled
-                readOnly
-              />
-              <p style={styles.helperText}>
-                Hệ thống tự gán: video nếu chọn video, blog nếu chọn ảnh.
-              </p>
-            </div>
-
-            <div style={styles.row}>
-              <label style={styles.label} htmlFor="post-attachment">
-                Tệp đính kèm (tùy chọn)
-              </label>
-              <input
-                id="post-attachment"
-                type="file"
-                accept="image/*,video/*"
-                multiple
-                style={styles.input}
-                onChange={onAttachmentChange}
-              />
-              <p style={styles.helperText}>
-                {files.length ? `Đã chọn ${files.length} tệp` : "Chưa chọn tệp"}
-              </p>
-              {filePreviewUrls.length ? (
-                <div style={styles.previewCard}>
-                  <p style={styles.label}>Xem trước</p>
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns:
-                        "repeat(auto-fit, minmax(180px, 1fr))",
-                      gap: "10px",
-                    }}
-                  >
-                    {filePreviewUrls.map((url, index) => {
-                      const currentFile = files[index];
-                      if (!currentFile) {
-                        return null;
-                      }
-
-                      return (
-                        <div
-                          key={`${currentFile.name}-${index}`}
-                          style={styles.previewFrame}
-                        >
-                          {currentFile.type.startsWith("image/") ? (
-                            <img
-                              src={url}
-                              alt={`Xem trước ${currentFile.name}`}
-                              style={styles.previewImage}
-                            />
-                          ) : currentFile.type.startsWith("video/") ? (
-                            <video
-                              src={url}
-                              controls
-                              playsInline
-                              preload="metadata"
-                              style={styles.previewVideo}
-                            />
-                          ) : (
-                            <p
-                              style={{
-                                ...styles.helperText,
-                                color: "#FFFFFF",
-                                textAlign: "center",
-                                padding: "0 12px",
-                              }}
-                            >
-                              Không hỗ trợ xem trước định dạng này.
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
+            <div className={styles.composerGrid}>
+              <div className={styles.textColumn}>
+                <div className={styles.field}>
+                  <div className={styles.fieldHeader}>
+                    <label className={styles.label} htmlFor="post-title">
+                      Tiêu đề bài viết
+                      <span className={styles.optional}>(tùy chọn)</span>
+                    </label>
+                    {title.length > 0 ? (
+                      <span className={styles.counter}>{title.length}/200</span>
+                    ) : null}
                   </div>
+                  <input
+                    id="post-title"
+                    className={styles.input}
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                    maxLength={200}
+                    placeholder="Ví dụ: Cách trộn salad bơ rau xanh giòn ngon cho bữa trưa"
+                  />
                 </div>
-              ) : null}
-            </div>
 
-            <div style={styles.actionRow}>
-              <button
-                type="button"
-                style={{
-                  ...styles.buttonPrimary,
-                  ...(loading ? styles.disabledButton : {}),
-                }}
-                disabled={loading}
-                onClick={() => void submitPost()}
-              >
-                Đăng bài
-              </button>
-              <button
-                type="button"
-                style={{
-                  ...styles.buttonSecondary,
-                  ...(loading ? styles.disabledButton : {}),
-                }}
-                disabled={loading}
-                onClick={() => void loadMyPosts()}
-              >
-                Tải bài của tôi
-              </button>
-            </div>
+                <div className={styles.fieldGrow}>
+                  <div className={styles.fieldHeader}>
+                    <label className={styles.label} htmlFor="post-content">
+                      Nội dung chia sẻ
+                      <span className={styles.required} aria-hidden="true">
+                        *
+                      </span>
+                    </label>
+                    <span className={styles.counter}>{content.length}/1000</span>
+                  </div>
+                  <textarea
+                    id="post-content"
+                    className={styles.textarea}
+                    value={content}
+                    onChange={(event) => {
+                      setContent(event.target.value);
+                      if (error) setError(null);
+                    }}
+                    maxLength={1000}
+                    placeholder="Chia sẻ công thức nấu ăn, mẹo chọn thực phẩm tươi ngon hoặc trải nghiệm sống xanh của bạn..."
+                    required
+                  />
+                </div>
+              </div>
 
-            {error ? <p style={styles.error}>{error}</p> : null}
-            {message ? <p style={styles.success}>{message}</p> : null}
-          </section>
+              <div className={styles.mediaColumn}>
+                <div className={styles.fieldHeader}>
+                  <label className={styles.label} htmlFor="post-attachment">
+                    Ảnh hoặc video minh họa
+                    <span className={styles.optional}>(tùy chọn)</span>
+                  </label>
+                  {files.length > 0 ? (
+                    <button
+                      type="button"
+                      className={styles.clearMediaBtn}
+                      onClick={handleClearFiles}
+                    >
+                      Xóa tất cả
+                    </button>
+                  ) : null}
+                </div>
 
-          <section style={styles.card}>
-            <p style={styles.label}>Bài đăng của tôi</p>
-            {posts.length === 0 ? (
-              <p style={styles.helperText}>Chưa có bài viết nào.</p>
-            ) : null}
-            {posts.map((post) => (
-              <article key={post.post_id} style={styles.postItem}>
+                <input
+                  ref={fileInputRef}
+                  id="post-attachment"
+                  type="file"
+                  accept="image/*,video/*"
+                  multiple
+                  className={styles.hiddenInput}
+                  onChange={onAttachmentChange}
+                />
+
                 <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "8px",
+                  className={styles.mediaPanel}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    setIsDragging(true);
                   }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={handleDrop}
                 >
-                  <h2 style={styles.postTitle}>{post.title}</h2>
-                  <span style={toStatusStyle(post.status)}>{post.status}</span>
+                  {filePreviewUrls.length === 0 ? (
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      className={`${styles.dropzone} ${
+                        isDragging ? styles.dropzoneActive : ""
+                      }`}
+                      onClick={() => fileInputRef.current?.click()}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          fileInputRef.current?.click();
+                        }
+                      }}
+                    >
+                      <span className={styles.dropzoneIcon} aria-hidden="true">
+                        <ImagePlus size={26} />
+                      </span>
+                      <p className={styles.dropzoneTitle}>
+                        Thêm ảnh hoặc video
+                      </p>
+                      <p className={styles.dropzoneHint}>
+                        Nhấn để chọn hoặc kéo thả vào khung này. Hỗ trợ nhiều ảnh hoặc 1 video.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        className={`${styles.previewGrid} ${
+                          hasVideo ? styles.previewGridSingle : ""
+                        }`}
+                      >
+                        {filePreviewUrls.map((url, index) => {
+                          const currentFile = files[index];
+                          if (!currentFile) return null;
+
+                          return (
+                            <div
+                              key={`${getFileKey(currentFile)}-${index}`}
+                              className={`${styles.previewTile} ${
+                                hasVideo ? styles.previewTileVideo : ""
+                              }`}
+                            >
+                              {currentFile.type.startsWith("image/") ? (
+                                <img
+                                  src={url}
+                                  alt={`Xem trước ${currentFile.name}`}
+                                  className={styles.previewImage}
+                                />
+                              ) : (
+                                <video
+                                  src={url}
+                                  controls
+                                  playsInline
+                                  preload="metadata"
+                                  className={styles.previewVideo}
+                                />
+                              )}
+                              <button
+                                type="button"
+                                className={styles.removeFileBtn}
+                                aria-label={`Xóa ${currentFile.name}`}
+                                onClick={() => handleRemoveFile(index)}
+                              >
+                                <X size={15} aria-hidden="true" />
+                              </button>
+                            </div>
+                          );
+                        })}
+
+                        {!hasVideo ? (
+                          <button
+                            type="button"
+                            className={styles.addMoreTile}
+                            onClick={() => fileInputRef.current?.click()}
+                          >
+                            <Plus size={22} aria-hidden="true" />
+                            <span>Thêm ảnh</span>
+                          </button>
+                        ) : null}
+                      </div>
+
+                      {hasVideo ? (
+                        <button
+                          type="button"
+                          className={styles.replaceVideoBtn}
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          <ImagePlus size={15} aria-hidden="true" />
+                          <span>Đổi video khác</span>
+                        </button>
+                      ) : null}
+                    </>
+                  )}
                 </div>
-                <p style={styles.postMeta}>
-                  type: {post.type} |{" "}
-                  {new Date(post.created_at).toLocaleString("vi-VN")}
-                </p>
-                <p style={styles.postContent}>{post.content}</p>
-              </article>
-            ))}
+              </div>
+            </div>
+
+            {error ? (
+              <div role="alert" className={`${styles.alert} ${styles.alertError}`}>
+                <AlertCircle size={18} className={styles.alertIcon} aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            ) : null}
+
+            {message ? (
+              <div role="status" className={`${styles.alert} ${styles.alertSuccess}`}>
+                <CheckCircle2 size={18} className={styles.alertIcon} aria-hidden="true" />
+                <span>{message}</span>
+              </div>
+            ) : null}
+
+            <div className={styles.footerBar}>
+              <p className={styles.reviewNote}>
+                <Clock size={15} aria-hidden="true" />
+                <span>Bài viết sẽ hiển thị trên Green Creator sau khi được duyệt</span>
+              </p>
+
+              <div className={styles.actions}>
+                <Link href="/green-creators" className={styles.cancelLink}>
+                  Hủy
+                </Link>
+                <button
+                  type="submit"
+                  className={styles.submitBtn}
+                  disabled={submitting || !content.trim()}
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 size={16} className={styles.spin} aria-hidden="true" />
+                      <span>Đang đăng...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send size={15} aria-hidden="true" />
+                      <span>Đăng bài</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <section className={styles.postsSection} aria-label="Bài viết đã gửi của bạn">
+            <div className={styles.sectionHeader}>
+              <div className={styles.sectionTitleGroup}>
+                <h2 className={styles.sectionTitle}>Bài viết của bạn</h2>
+                {!loadingPosts ? (
+                  <span className={styles.countPill}>{posts.length}</span>
+                ) : null}
+              </div>
+            </div>
+
+            {loadingPosts ? (
+              <div className={styles.postGrid} aria-busy="true">
+                {[0, 1, 2].map((idx) => (
+                  <div key={idx} className={styles.skeletonCard}>
+                    <div className={styles.skeletonLine} />
+                    <div className={`${styles.skeletonLine} ${styles.skeletonShort}`} />
+                  </div>
+                ))}
+              </div>
+            ) : posts.length === 0 ? (
+              <div className={styles.emptyBanner}>
+                <FileText size={20} className={styles.emptyBannerIcon} aria-hidden="true" />
+                <span>
+                  Bạn chưa gửi bài viết nào. Các bài viết sau khi gửi sẽ hiển thị tại đây để bạn theo dõi trạng thái duyệt.
+                </span>
+              </div>
+            ) : (
+              <div className={styles.postGrid}>
+                {posts.map((post) => {
+                  const badge = getStatusBadge(post.status);
+                  const cleanBody = splitPhotoCredits(post.content).body;
+                  const createdLabel = formatPostDate(post.created_at);
+                  const coverUrl =
+                    (post.media_urls && post.media_urls[0]) ||
+                    post.media_url ||
+                    "";
+
+                  return (
+                    <article key={post.post_id} className={styles.postItem}>
+                      {coverUrl && post.type !== "video" ? (
+                        <Link
+                          href={`/green-creators/${encodeURIComponent(post.post_id)}`}
+                          className={styles.postThumbLink}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={coverUrl}
+                            alt={post.title || "Ảnh bài viết"}
+                            className={styles.postThumbImg}
+                          />
+                        </Link>
+                      ) : null}
+                      <div className={styles.postItemTop}>
+                        <h3 className={styles.postTitle}>
+                          {post.title?.trim() || "Bài viết cộng đồng"}
+                        </h3>
+                        <span className={`${styles.statusBadge} ${badge.className}`}>
+                          {badge.label}
+                        </span>
+                      </div>
+                      <p className={styles.postMeta}>
+                        {getPostTypeLabel(post.type)}
+                        {createdLabel ? ` · ${createdLabel}` : ""}
+                      </p>
+                      {cleanBody ? (
+                        <p className={styles.postExcerpt}>{cleanBody}</p>
+                      ) : null}
+                      <div className={styles.postCardActions}>
+                        <Link
+                          href={`/green-creators/${encodeURIComponent(post.post_id)}`}
+                          className={styles.postLink}
+                        >
+                          Xem chi tiết
+                          <ArrowUpRight size={14} aria-hidden="true" />
+                        </Link>
+                        <button
+                          type="button"
+                          className={styles.postDeleteBtn}
+                          disabled={deletingPostId === post.post_id}
+                          onClick={() => void handleDeleteOwnPost(post.post_id)}
+                        >
+                          <Trash2 size={13} aria-hidden="true" />
+                          <span>
+                            {deletingPostId === post.post_id
+                              ? "Đang xóa…"
+                              : "Xóa"}
+                          </span>
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </section>
         </main>
 

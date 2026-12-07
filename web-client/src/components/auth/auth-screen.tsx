@@ -9,7 +9,7 @@ import { useEffect } from "react";
 import { useState } from "react";
 import ConfirmActionDialog from "../../../frontend/shared/ConfirmActionDialog";
 import { useAuthStore } from "@/lib/stores/authStore";
-import { Eye, EyeOff, Leaf } from "lucide-react";
+import { Eye, EyeOff, Leaf, QrCode, Sparkles } from "lucide-react";
 import { logger } from "@/lib/logger";
 
 type AuthMode = "login" | "register";
@@ -342,32 +342,93 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   }
 
   return (
-    <main className="relative min-h-dvh overflow-hidden bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.22),_transparent_35%),linear-gradient(180deg,_#ecfdf5_0%,_#f8fafc_52%,_#f1f5f9_100%)] text-slate-900">
-      <div className="absolute inset-0 bg-[linear-gradient(rgba(148,163,184,0.12)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.12)_1px,transparent_1px)] bg-[size:28px_28px] opacity-50" />
+    <main className="relative min-h-dvh overflow-hidden bg-[var(--gp-canvas)] text-[var(--gp-on-surface)]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(19,135,94,0.14),_transparent_42%),radial-gradient(circle_at_bottom_right,_rgba(16,185,129,0.10),_transparent_40%)]"
+      />
 
-      <div className="relative mx-auto flex min-h-dvh max-w-6xl items-center px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
-        <div className="mx-auto grid w-full max-w-2xl overflow-hidden rounded-[2rem] border border-white/70 bg-white/90 shadow-[0_30px_90px_rgba(15,23,42,0.16)] backdrop-blur xl:mx-0 xl:max-w-none xl:grid-cols-[1.05fr_0.95fr]">
-          <section className="hidden flex-col justify-between bg-[linear-gradient(160deg,_#0f172a_0%,_#115e59_55%,_#10b981_100%)] p-10 text-white xl:flex">
+      <div className="relative mx-auto flex min-h-dvh max-w-5xl items-center px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+        <div className="mx-auto grid w-full max-w-xl overflow-hidden rounded-[28px] border border-[var(--gp-outline)] bg-[var(--gp-surface)] shadow-[0_24px_70px_rgba(15,23,42,0.12)] lg:mx-0 lg:max-w-none lg:grid-cols-[1.02fr_0.98fr]">
+          <section
+            className="hidden flex-col justify-between p-10 text-white lg:flex"
+            style={{ background: "var(--gp-accent-gradient)" }}
+          >
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.28em] text-emerald-200">
-                GreenPlus
-              </p>
-              <h1 className="mt-4 max-w-md text-4xl font-semibold leading-tight">
+              <div className="flex items-center gap-3 text-xl font-bold tracking-tight">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/favicon.ico"
+                  width={38}
+                  height={38}
+                  alt=""
+                  className="size-[38px] rounded-xl bg-white p-0.5 shadow-sm"
+                />
+                <span>GreenPlus</span>
+              </div>
+              <h1 className="mt-7 max-w-md text-3xl font-bold leading-snug tracking-tight">
                 {copy.panelHeadline}
               </h1>
-              <p className="mt-4 max-w-lg text-sm leading-6 text-emerald-50/90">
+              <p className="mt-3 max-w-md text-sm leading-6 text-emerald-50/90">
                 {copy.panelText}
               </p>
             </div>
+
+            <ul className="mt-10 space-y-4 border-t border-white/15 pt-7 text-sm">
+              <li className="flex items-start gap-3">
+                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-white/15 text-emerald-100">
+                  <Leaf className="size-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-semibold text-white">Thực phẩm tươi sạch mỗi ngày</p>
+                  <p className="mt-0.5 text-xs leading-5 text-emerald-50/80">
+                    Đặt rau củ, trái cây trực tiếp từ cửa hàng gần bạn.
+                  </p>
+                </div>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-white/15 text-emerald-100">
+                  <QrCode className="size-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-semibold text-white">Truy xuất nguồn gốc minh bạch</p>
+                  <p className="mt-0.5 text-xs leading-5 text-emerald-50/80">
+                    Quét mã QR xem ngay nhà cung cấp, ngày thu hoạch và hạn dùng.
+                  </p>
+                </div>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-white/15 text-emerald-100">
+                  <Sparkles className="size-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-semibold text-white">Cộng đồng Green Creator</p>
+                  <p className="mt-0.5 text-xs leading-5 text-emerald-50/80">
+                    Khám phá thực đơn và chia sẻ câu chuyện sống xanh.
+                  </p>
+                </div>
+              </li>
+            </ul>
           </section>
-          <section className="p-5 sm:p-10 lg:p-12">
-            <div className="mx-auto max-w-xl">
-              <div className="mb-6 flex items-center gap-3 rounded-2xl bg-[linear-gradient(120deg,_#0f172a_0%,_#115e59_58%,_#10b981_100%)] px-4 py-3 text-white shadow-sm xl:hidden">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15 text-emerald-100 ring-1 ring-white/20">
-                  <Leaf size={21} aria-hidden="true" />
+
+          <section className="p-6 sm:p-9 lg:p-10">
+            <div className="mx-auto max-w-md">
+              <div
+                className="mb-6 flex items-center gap-3 rounded-2xl px-4 py-3 text-white lg:hidden"
+                style={{ background: "var(--gp-accent-gradient)" }}
+              >
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15 ring-1 ring-white/20">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/favicon.ico"
+                    width={30}
+                    height={30}
+                    alt=""
+                    className="size-[30px] rounded-md bg-white p-0.5"
+                  />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-100">
+                  <span className="block text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-100">
                     GreenPlus
                   </span>
                   <span className="mt-0.5 block text-sm font-semibold leading-5 text-white">
@@ -375,70 +436,93 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   </span>
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-sm font-semibold uppercase tracking-[0.24em] text-emerald-700">
-                    {copy.routeLabel}
-                  </p>
-                  <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">
-                    {copy.title}
-                  </h2>
-                  <p className="mt-3 text-sm leading-6 text-slate-600">
-                    {copy.subtitle}
-                  </p>
-                </div>
+
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--gp-accent-text)]">
+                  {copy.routeLabel}
+                </p>
+                <h2 className="mt-2 text-2xl font-bold tracking-tight text-[var(--gp-on-surface)] sm:text-[26px]">
+                  {copy.title}
+                </h2>
+                <p className="mt-1.5 text-sm leading-6 text-[var(--gp-muted-text)]">
+                  {copy.subtitle}
+                </p>
               </div>
 
-              <form className="mt-8 space-y-5" onSubmit={submit}>
+              <form className="mt-7 space-y-4" onSubmit={submit}>
                 {!isLogin && (
                   <div>
-                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                    <label
+                      htmlFor="auth-name"
+                      className="mb-1.5 block text-sm font-semibold text-[var(--gp-on-surface)]"
+                    >
                       Họ và tên
                     </label>
                     <input
+                      id="auth-name"
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Nhập họ và tên"
-                      className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
+                      autoComplete="name"
+                      className="w-full rounded-xl border border-[var(--gp-outline)] bg-[var(--gp-surface-muted)] px-4 py-3 text-sm text-[var(--gp-on-surface)] placeholder:text-[var(--gp-muted-text)] focus:border-[var(--gp-accent-ring)] focus:bg-[var(--gp-surface)] focus:outline-none focus:ring-3 focus:ring-[var(--gp-accent-soft)]"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                  <label
+                    htmlFor="auth-email"
+                    className="mb-1.5 block text-sm font-semibold text-[var(--gp-on-surface)]"
+                  >
                     Email
                   </label>
                   <input
+                    id="auth-email"
                     type="email"
                     value={email}
-                    onChange={(e) => { setEmail(e.target.value); setOtpRequired(false); setOtp(""); }}
-                    placeholder="Nhập email"
-                    className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setOtpRequired(false);
+                      setOtp("");
+                    }}
+                    placeholder="name@example.com"
+                    autoComplete="email"
+                    className="w-full rounded-xl border border-[var(--gp-outline)] bg-[var(--gp-surface-muted)] px-4 py-3 text-sm text-[var(--gp-on-surface)] placeholder:text-[var(--gp-muted-text)] focus:border-[var(--gp-accent-ring)] focus:bg-[var(--gp-surface)] focus:outline-none focus:ring-3 focus:ring-[var(--gp-accent-soft)]"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                  <label
+                    htmlFor="auth-password"
+                    className="mb-1.5 block text-sm font-semibold text-[var(--gp-on-surface)]"
+                  >
                     Mật khẩu
                   </label>
                   <div className="relative">
                     <input
+                      id="auth-password"
                       type={showPassword ? "text" : "password"}
                       value={password}
-                      onChange={(e) => { setPassword(e.target.value); setOtpRequired(false); setOtp(""); }}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setOtpRequired(false);
+                        setOtp("");
+                      }}
                       placeholder="Nhập mật khẩu"
-                      className="w-full rounded-2xl border border-slate-200 px-4 py-3 pr-12 text-sm focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
+                      autoComplete={isLogin ? "current-password" : "new-password"}
+                      className="w-full rounded-xl border border-[var(--gp-outline)] bg-[var(--gp-surface-muted)] px-4 py-3 pr-12 text-sm text-[var(--gp-on-surface)] placeholder:text-[var(--gp-muted-text)] focus:border-[var(--gp-accent-ring)] focus:bg-[var(--gp-surface)] focus:outline-none focus:ring-3 focus:ring-[var(--gp-accent-soft)]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600"
+                      aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                      className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-[var(--gp-muted-text)] hover:text-[var(--gp-on-surface)]"
                     >
                       {showPassword ? (
-                        <EyeOff className="h-5 w-5" />
+                        <EyeOff className="h-5 w-5" aria-hidden="true" />
                       ) : (
-                        <Eye className="h-5 w-5" />
+                        <Eye className="h-5 w-5" aria-hidden="true" />
                       )}
                     </button>
                   </div>
@@ -446,68 +530,87 @@ export function AuthScreen({ mode }: AuthScreenProps) {
 
                 {!isLogin && (
                   <div>
-                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                    <label
+                      htmlFor="auth-confirm-password"
+                      className="mb-1.5 block text-sm font-semibold text-[var(--gp-on-surface)]"
+                    >
                       Xác nhận mật khẩu
                     </label>
                     <div className="relative">
                       <input
+                        id="auth-confirm-password"
                         type={showConfirmPassword ? "text" : "password"}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Nhập lại mật khẩu"
-                        className="w-full rounded-2xl border border-slate-200 px-4 py-3 pr-12 text-sm focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
+                        autoComplete="new-password"
+                        className="w-full rounded-xl border border-[var(--gp-outline)] bg-[var(--gp-surface-muted)] px-4 py-3 pr-12 text-sm text-[var(--gp-on-surface)] placeholder:text-[var(--gp-muted-text)] focus:border-[var(--gp-accent-ring)] focus:bg-[var(--gp-surface)] focus:outline-none focus:ring-3 focus:ring-[var(--gp-accent-soft)]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword((prev) => !prev)}
-                        className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600"
+                        aria-label={
+                          showConfirmPassword
+                            ? "Ẩn mật khẩu xác nhận"
+                            : "Hiện mật khẩu xác nhận"
+                        }
+                        className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-[var(--gp-muted-text)] hover:text-[var(--gp-on-surface)]"
                       >
                         {showConfirmPassword ? (
-                          <EyeOff className="h-5 w-5" />
+                          <EyeOff className="h-5 w-5" aria-hidden="true" />
                         ) : (
-                          <Eye className="h-5 w-5" />
+                          <Eye className="h-5 w-5" aria-hidden="true" />
                         )}
                       </button>
                     </div>
                   </div>
                 )}
 
-                {isLogin && otpRequired && <OtpField value={otp} onChange={setOtp}/>}
+                {isLogin && otpRequired && <OtpField value={otp} onChange={setOtp} />}
+
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full rounded-2xl bg-emerald-600 px-5 py-3.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
+                  className="w-full rounded-xl bg-[var(--gp-primary)] px-5 py-3.5 text-sm font-bold text-[var(--gp-on-primary)] transition hover:brightness-105 disabled:opacity-60"
                 >
                   {loading ? "Vui lòng chờ..." : copy.submitLabel}
                 </button>
               </form>
-              {isLogin && <AuthOptions/>}
 
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-slate-600">
+              {isLogin && <AuthOptions />}
+
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gp-outline)] pt-5">
+                <p className="text-sm text-[var(--gp-muted-text)]">
                   {isLogin ? "Chưa có tài khoản?" : "Đã có tài khoản?"}
                 </p>
                 <Link
                   href={copy.toggleHref}
-                  className="text-sm font-semibold text-emerald-700 hover:text-emerald-600 underline"
+                  className="text-sm font-semibold text-[var(--gp-accent-text)] hover:underline"
                 >
                   {copy.toggleLabel}
                 </Link>
               </div>
 
               {error && (
-                <p className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                <p
+                  role="alert"
+                  className="mt-4 rounded-xl border border-[var(--gp-danger)] bg-[var(--gp-danger-soft)] px-4 py-3 text-sm font-medium text-[var(--gp-danger)]"
+                >
                   {error}
                 </p>
               )}
 
               {success && (
-                <p className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                <p
+                  role="status"
+                  className="mt-4 rounded-xl border border-[var(--gp-accent-ring)] bg-[var(--gp-accent-soft)] px-4 py-3 text-sm font-medium text-[var(--gp-accent-text)]"
+                >
                   {success}
                 </p>
               )}
             </div>
           </section>
+
           <ConfirmActionDialog
             open={unlockDialogOpen}
             title="Tài khoản bị khóa"

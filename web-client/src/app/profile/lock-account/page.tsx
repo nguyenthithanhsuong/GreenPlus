@@ -7,153 +7,134 @@ import { useAuthStore } from "@/lib/stores/authStore";
 import { signOutCustomerSession } from "@/lib/sign-out-customer";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import ConfirmActionDialog from "../../../../frontend/shared/ConfirmActionDialog";
+import StorefrontPageHeader from "../../../../frontend/shared/components/StorefrontPageHeader";
 import {
   SCREEN_BACKGROUND_GRADIENT,
   SCREEN_CONTENT_PADDING_X,
-  SCREEN_HEADER_PADDING_X,
   SCREEN_MAX_WIDTH_PX,
   SCREEN_SIDE_PADDING_PX,
 } from "../../../../frontend/shared/screen.styles";
 
 const styles: Record<string, React.CSSProperties> = {
   page: {
-    minHeight: "100vh",
+    minHeight: "100dvh",
     background: SCREEN_BACKGROUND_GRADIENT,
     padding: `0 ${SCREEN_SIDE_PADDING_PX}`,
   },
   container: {
     width: "100%",
     maxWidth: SCREEN_MAX_WIDTH_PX,
-    minHeight: "100vh",
-    background: "#FFFFFF",
+    minHeight: "100dvh",
+    background: "var(--gp-canvas)",
+    color: "var(--gp-on-surface)",
     margin: "0 auto",
     boxSizing: "border-box",
     display: "flex",
     flexDirection: "column",
-    boxShadow: "0px 4px 12px rgba(0,0,0,0.1)",
-    fontFamily: "'Inter', sans-serif",
-  },
-  topNav: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: `12px ${SCREEN_HEADER_PADDING_X}`,
-    height: "48px",
-    flexShrink: 0,
-  },
-  title: {
-    margin: 0,
-    fontSize: "20px",
-    fontWeight: 700,
-    color: "#1E1E1E",
-  },
-  backLink: {
-    width: "24px",
-    height: "24px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#1E1E1E",
-    textDecoration: "none",
+    fontFamily: "var(--gp-font-sans)",
   },
   mainContent: {
     flex: 1,
-    padding: `20px ${SCREEN_CONTENT_PADDING_X} 120px`,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
+    width: "100%",
+    maxWidth: "600px",
+    marginInline: "auto",
+    padding: `24px ${SCREEN_CONTENT_PADDING_X} 120px`,
+    boxSizing: "border-box",
   },
   card: {
     width: "100%",
-    borderRadius: "24px",
-    border: "1px solid #E5E7EB",
-    background: "linear-gradient(180deg, #fff 0%, #f8fafc 100%)",
-    padding: "20px",
+    borderRadius: "var(--gp-radius-card)",
+    border: "1px solid var(--gp-outline)",
+    background: "var(--gp-surface)",
+    padding: "24px",
     display: "flex",
     flexDirection: "column",
-    gap: "14px",
-    boxShadow: "0 16px 40px rgba(15, 23, 42, 0.08)",
+    gap: "16px",
   },
   badge: {
     display: "inline-flex",
     alignSelf: "flex-start",
     borderRadius: "999px",
-    background: "#FEF3C7",
-    color: "#92400E",
-    padding: "6px 10px",
+    background: "rgba(245, 158, 11, 0.16)",
+    color: "#d97706",
+    padding: "5px 12px",
     fontSize: "12px",
     fontWeight: 700,
   },
   headline: {
     margin: 0,
-    fontSize: "28px",
-    lineHeight: "34px",
-    fontWeight: 800,
-    color: "#0F172A",
+    fontSize: "20px",
+    lineHeight: "28px",
+    fontWeight: 750,
+    color: "var(--gp-on-surface)",
   },
   description: {
     margin: 0,
-    color: "#475569",
+    color: "var(--gp-muted-text)",
     fontSize: "14px",
     lineHeight: "22px",
   },
   userBox: {
-    borderRadius: "18px",
-    background: "#EFF6FF",
-    border: "1px solid #BFDBFE",
-    padding: "14px",
+    borderRadius: "14px",
+    background: "var(--gp-surface-muted)",
+    border: "1px solid var(--gp-outline)",
+    padding: "16px",
     display: "flex",
     flexDirection: "column",
     gap: "6px",
   },
   userLabel: {
     margin: 0,
-    fontSize: "12px",
-    letterSpacing: "0.12em",
+    fontSize: "11.5px",
+    letterSpacing: "0.08em",
     textTransform: "uppercase",
-    color: "#2563EB",
+    color: "var(--gp-accent-text, var(--gp-primary))",
     fontWeight: 700,
   },
   userValue: {
     margin: 0,
-    fontSize: "15px",
+    fontSize: "16px",
     fontWeight: 700,
-    color: "#0F172A",
+    color: "var(--gp-on-surface)",
   },
   buttonRow: {
     display: "flex",
     gap: "12px",
     flexWrap: "wrap",
+    paddingTop: "8px",
   },
   primaryButton: {
     border: "none",
-    borderRadius: "14px",
-    padding: "12px 16px",
+    borderRadius: "12px",
+    minHeight: "44px",
+    padding: "0 18px",
     fontSize: "14px",
     fontWeight: 700,
     cursor: "pointer",
-    background: "#B91C1C",
+    background: "var(--gp-danger, #dc2626)",
     color: "#FFFFFF",
   },
   secondaryButton: {
-    border: "1px solid #D1D5DB",
-    borderRadius: "14px",
-    padding: "12px 16px",
+    border: "1px solid var(--gp-outline)",
+    borderRadius: "12px",
+    minHeight: "44px",
+    padding: "0 18px",
     fontSize: "14px",
-    fontWeight: 700,
+    fontWeight: 600,
     cursor: "pointer",
-    background: "#FFFFFF",
-    color: "#111827",
+    background: "var(--gp-surface-muted)",
+    color: "var(--gp-on-surface)",
   },
   infoText: {
     margin: 0,
-    fontSize: "13px",
-    color: "#475569",
+    fontSize: "13.5px",
+    color: "var(--gp-muted-text)",
   },
   errorText: {
     margin: 0,
-    fontSize: "13px",
-    color: "#B91C1C",
+    fontSize: "13.5px",
+    fontWeight: 600,
+    color: "var(--gp-danger, #dc2626)",
   },
 };
 
@@ -248,26 +229,12 @@ export default function LockAccountPage() {
   return (
     <div style={styles.page}>
       <div style={styles.container}>
-        <header style={styles.topNav}>
-          <button
-            type="button"
-            onClick={() => router.back()}
-            style={styles.backLink}
-            aria-label="Quay lại"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M15 18L9 12L15 6"
-                stroke="#1E1E1E"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-          <h1 style={styles.title}>Khóa tài khoản</h1>
-          <div style={{ width: "24px" }} />
-        </header>
+        <StorefrontPageHeader
+          title="Khóa tài khoản"
+          description="Tạm ngưng hoạt động tài khoản của bạn."
+          onBack={() => router.back()}
+          backLabel="Quay lại"
+        />
 
         <main style={styles.mainContent}>
           <section style={styles.card}>
@@ -285,7 +252,12 @@ export default function LockAccountPage() {
               <p style={styles.userValue}>{user?.name ?? "Người dùng"}</p>
               <p style={styles.infoText}>{user?.email ?? "Chưa có email"}</p>
               <p style={styles.infoText}>
-                Trạng thái hiện tại: {user?.status ?? "không xác định"}
+                Trạng thái hiện tại:{" "}
+                {user?.status === "active"
+                  ? "Đang hoạt động"
+                  : user?.status === "inactive"
+                    ? "Tạm khóa"
+                    : "Đang cập nhật"}
               </p>
             </div>
 
@@ -318,7 +290,7 @@ export default function LockAccountPage() {
         <ConfirmActionDialog
           open={confirmOpen}
           title="Xác nhận khóa tài khoản"
-          message="Bạn chắc chắn muốn khóa tài khoản này và đăng xuất ngay bây giờ? Hành động này sẽ đặt trạng thái tài khoản về 'inactive'."
+          message="Bạn chắc chắn muốn tạm khóa tài khoản này và đăng xuất ngay bây giờ?"
           confirmLabel="Khóa và đăng xuất"
           confirmVariant="danger"
           loading={processing}

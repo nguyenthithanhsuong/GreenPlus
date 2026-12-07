@@ -1,18 +1,317 @@
 "use client";
-import {useCallback,useEffect,useState,type FormEvent} from "react";
-import Link from "next/link";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  MapPin,
+  Pencil,
+  Plus,
+  Star,
+  Trash2,
+} from "lucide-react";
+import AddressFormPanel from "../../addresses/AddressFormPanel";
+import type { SavedAddress } from "../../addresses/address-types";
 import NavigationBar from "../../dashboard/components/NavigationBar";
-import {SCREEN_BACKGROUND_GRADIENT,SCREEN_MAX_WIDTH_PX} from "../../shared/screen.styles";
-type Saved={id:string;label:string;address:string;latitude:number;longitude:number;is_default:boolean};
-type Candidate={address:string;latitude:number;longitude:number};
-const blank={label:"Nhà",address:"",isDefault:false};
-export default function AddressBook(){
- const [items,setItems]=useState<Saved[]>([]),[draft,setDraft]=useState(blank),[id,setId]=useState<string|null>(null),[candidates,setCandidates]=useState<Candidate[]>([]),[selected,setSelected]=useState<Candidate|null>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[editing,setEditing]=useState(false);
- const load=useCallback(async(signal?:AbortSignal)=>{setLoading(true);try{const r=await fetch('/api/account/addresses',{cache:'no-store',signal});const d=await r.json();if(!r.ok)throw Error(d.error||'Không tải được địa chỉ');if(!signal?.aborted)setItems(d.items??[]);}catch(e){if(!signal?.aborted)setError(e instanceof Error?e.message:'Không tải được địa chỉ');}finally{if(!signal?.aborted)setLoading(false);}},[]);
- useEffect(()=>{const c=new AbortController();void load(c.signal);return()=>c.abort();},[load]);
- function edit(item?:Saved){setEditing(true);setId(item?.id??null);setDraft(item?{label:item.label,address:item.address,isDefault:item.is_default}:blank);setCandidates([]);setSelected(null);setNotice('');setError('');}
- async function verify(){if(busy)return;setBusy(true);setError('');setSelected(null);setCandidates([]);try{const r=await fetch('/api/location?q='+encodeURIComponent(draft.address),{cache:'no-store'});const d=await r.json();if(!r.ok||!d.items?.length)throw Error(d.error||'Không tìm thấy địa chỉ');setCandidates(d.items);}catch(e){setError(e instanceof Error?e.message:'Không xác minh được địa chỉ');}finally{setBusy(false);}}
- async function save(e:FormEvent){e.preventDefault();if(busy||!selected)return;setBusy(true);setError('');try{const r=await fetch('/api/account/addresses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,label:draft.label,address:draft.address,latitude:selected.latitude,longitude:selected.longitude,isDefault:draft.isDefault})});const d=await r.json();if(!r.ok)throw Error(d.error||'Không lưu được địa chỉ');setEditing(false);setNotice('Đã lưu địa chỉ.');await load();}catch(e){setError(e instanceof Error?e.message:'Không lưu được địa chỉ');}finally{setBusy(false);}}
- async function remove(item:Saved){if(busy||!window.confirm('Xóa địa chỉ '+item.label+'?'))return;setBusy(true);setError('');try{const r=await fetch('/api/account/addresses',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id})});const d=await r.json();if(!r.ok)throw Error(d.error||'Không xóa được địa chỉ');setNotice('Đã xóa địa chỉ.');await load();}catch(e){setError(e instanceof Error?e.message:'Không xóa được địa chỉ');}finally{setBusy(false);}}
- return <div style={{minHeight:'100vh',background:SCREEN_BACKGROUND_GRADIENT}}><main style={{maxWidth:SCREEN_MAX_WIDTH_PX,margin:'auto',padding:'20px 16px 120px',minHeight:'100vh'}} className="bg-white text-slate-900"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><Link href="/profile" className="text-sm text-emerald-700">← Tài khoản</Link><button type="button" className="rounded-xl bg-emerald-700 px-3 py-2 text-white" disabled={busy||items.length>=20} onClick={()=>edit()}>Thêm địa chỉ</button></div><h1 className="text-xl font-bold">Sổ địa chỉ giao hàng</h1><p className="mt-1 text-sm text-slate-500">Lưu tối đa 20 địa chỉ. Chọn một địa chỉ mặc định.</p>{error?<p role="alert" className="mt-3 text-sm text-red-700">{error}</p>:null}{notice?<p role="status" className="mt-3 text-sm text-emerald-700">{notice}</p>:null}{loading?<p className="mt-4" role="status">Đang tải...</p>:items.length?items.map(item=><article key={item.id} className="mt-3 rounded-xl border p-4"><div className="flex flex-wrap items-center gap-2"><strong>{item.label}</strong>{item.is_default?<span className="text-xs text-emerald-700">Mặc định</span>:null}</div><p className="mt-2 break-words text-sm">{item.address}</p><div className="mt-3 flex gap-4 text-sm"><button type="button" disabled={busy} onClick={()=>edit(item)} className="text-emerald-700">Sửa / đặt mặc định</button><button type="button" disabled={busy} onClick={()=>void remove(item)} className="text-red-700">Xóa</button></div></article>):<p className="mt-4 text-sm text-slate-500">Chưa có địa chỉ đã lưu.</p>}{editing?<form className="mt-4 space-y-3 rounded-xl border p-4" onSubmit={save}><h2 className="font-bold">{id?'Chỉnh sửa địa chỉ':'Địa chỉ mới'}</h2><label className="block text-sm">Nhãn<input required maxLength={80} disabled={busy} className="mt-1 block w-full rounded-lg border p-2" value={draft.label} onChange={e=>setDraft({...draft,label:e.target.value})}/></label><label className="block text-sm">Địa chỉ<input required maxLength={255} disabled={busy} className="mt-1 block w-full rounded-lg border p-2" value={draft.address} onChange={e=>{setDraft({...draft,address:e.target.value});setSelected(null);setCandidates([]);}}/></label><button type="button" disabled={busy||!draft.address.trim()} onClick={()=>void verify()} className="rounded-lg border px-3 py-2 text-sm">Xác minh vị trí</button>{candidates.map((c,i)=><label key={i} className="flex items-start gap-2 rounded-lg border p-2 text-sm"><input type="radio" name="address-candidate" checked={selected===c} disabled={busy} onChange={()=>setSelected(c)}/>{c.address}</label>)}<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.isDefault} disabled={busy} onChange={e=>setDraft({...draft,isDefault:e.target.checked})}/>Đặt làm mặc định</label><div className="flex gap-2"><button type="submit" disabled={busy||!selected} className="rounded-lg bg-emerald-700 px-3 py-2 text-white disabled:opacity-50">{busy?'Đang xử lý...':'Lưu'}</button><button type="button" disabled={busy} onClick={()=>setEditing(false)} className="rounded-lg border px-3 py-2">Hủy</button></div></form>:null}</main><NavigationBar/></div>;
+import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
+import styles from "./AddressBook.module.css";
+
+export default function AddressBook() {
+  const [items, setItems] = useState<SavedAddress[]>([]);
+  const [editing, setEditing] = useState(false);
+  const [editingItem, setEditingItem] = useState<SavedAddress | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const r = await fetch("/api/account/addresses", {
+        cache: "no-store",
+        signal,
+      });
+      const d = (await r.json()) as { items?: SavedAddress[]; error?: string };
+      if (!r.ok) throw new Error(d.error || "Không tải được sổ địa chỉ.");
+      if (!signal?.aborted) setItems(d.items ?? []);
+    } catch (e) {
+      if (!signal?.aborted) {
+        setError(e instanceof Error ? e.message : "Không tải được sổ địa chỉ.");
+      }
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/account/addresses", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (r) => {
+        const d = (await r.json()) as { items?: SavedAddress[]; error?: string };
+        if (!r.ok) throw new Error(d.error || "Không tải được sổ địa chỉ.");
+        return d.items ?? [];
+      })
+      .then((list) => {
+        if (!controller.signal.aborted) setItems(list);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) {
+          setError(
+            e instanceof Error ? e.message : "Không tải được sổ địa chỉ.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  function openForm(item?: SavedAddress) {
+    setEditing(true);
+    setEditingItem(item ?? null);
+    setNotice("");
+    setError("");
+  }
+
+  async function setAsDefault(item: SavedAddress) {
+    if (busyId || item.is_default) return;
+    setBusyId(item.id);
+    setError("");
+    setNotice("");
+    try {
+      const r = await fetch("/api/account/addresses", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id }),
+      });
+      const d = (await r.json()) as { error?: string };
+      if (!r.ok) throw new Error(d.error || "Không đặt được địa chỉ mặc định.");
+      setNotice(`Đã đặt "${item.label}" làm địa chỉ mặc định.`);
+      await load();
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Không đặt được địa chỉ mặc định.",
+      );
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function remove(item: SavedAddress) {
+    if (busyId || !window.confirm(`Xóa địa chỉ "${item.label}"?`)) return;
+    setBusyId(item.id);
+    setError("");
+    setNotice("");
+    try {
+      const r = await fetch("/api/account/addresses", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id }),
+      });
+      const d = (await r.json()) as { error?: string };
+      if (!r.ok) throw new Error(d.error || "Không xóa được địa chỉ.");
+      if (editingItem?.id === item.id) {
+        setEditing(false);
+        setEditingItem(null);
+      }
+      setNotice("Đã xóa địa chỉ khỏi sổ.");
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Không xóa được địa chỉ.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.shell}>
+        <StorefrontPageHeader
+          title="Sổ địa chỉ giao hàng"
+          description="Lưu tối đa 20 địa chỉ theo danh mục 2 cấp mới 2025, kèm ghim bản đồ chính xác cho shipper."
+          backHref="/profile"
+          backLabel="Quay lại Hồ sơ"
+          action={
+            !loading && items.length > 0 && !(editing && !editingItem) ? (
+              <button
+                type="button"
+                className={styles.addBtn}
+                disabled={Boolean(busyId) || items.length >= 20}
+                onClick={() => openForm()}
+              >
+                <Plus size={16} aria-hidden="true" />
+                <span>Thêm địa chỉ</span>
+              </button>
+            ) : undefined
+          }
+        />
+
+        <main className={styles.main}>
+          {error ? (
+            <div role="alert" className={`${styles.alert} ${styles.alertError}`}>
+              <AlertCircle size={17} aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          ) : null}
+
+          {notice ? (
+            <div
+              role="status"
+              className={`${styles.alert} ${styles.alertSuccess}`}
+            >
+              <CheckCircle2 size={17} aria-hidden="true" />
+              <span>{notice}</span>
+            </div>
+          ) : null}
+
+          <div
+            className={`${styles.splitLayout} ${
+              editing ? styles.splitLayoutEditing : ""
+            }`}
+          >
+            <div>
+              {loading ? (
+                <div className={styles.emptyCard} role="status">
+                  <p className={styles.emptyDesc}>Đang tải sổ địa chỉ...</p>
+                </div>
+              ) : items.length > 0 ? (
+                <div className={styles.addressGrid}>
+                  {items.map((item) => {
+                    const isBusy = busyId === item.id;
+                    return (
+                      <article
+                        key={item.id}
+                        className={`${styles.card} ${
+                          item.is_default ? styles.cardDefault : ""
+                        }`}
+                      >
+                        <div className={styles.cardTop}>
+                          <div className={styles.labelGroup}>
+                            <span
+                              className={styles.pinIcon}
+                              aria-hidden="true"
+                            >
+                              <MapPin size={17} />
+                            </span>
+                            <h2 className={styles.addressLabel}>
+                              {item.label}
+                            </h2>
+                          </div>
+                          {item.is_default ? (
+                            <span className={styles.defaultBadge}>
+                              Mặc định
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <p className={styles.addressText}>{item.address}</p>
+
+                        <div className={styles.cardActions}>
+                          {!item.is_default ? (
+                            <button
+                              type="button"
+                              className={styles.actionBtn}
+                              disabled={Boolean(busyId)}
+                              onClick={() => void setAsDefault(item)}
+                            >
+                              <Star size={14} aria-hidden="true" />
+                              <span>
+                                {isBusy ? "Đang cập nhật..." : "Đặt mặc định"}
+                              </span>
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            className={styles.actionBtn}
+                            disabled={Boolean(busyId)}
+                            onClick={() => openForm(item)}
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                            <span>Chỉnh sửa</span>
+                          </button>
+                          <button
+                            type="button"
+                            className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
+                            disabled={Boolean(busyId)}
+                            onClick={() => void remove(item)}
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                            <span>Xóa</span>
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className={styles.emptyCard}>
+                  <span className={styles.pinIcon} aria-hidden="true">
+                    <MapPin size={22} />
+                  </span>
+                  <h2 className={styles.emptyTitle}>
+                    Chưa có địa chỉ giao hàng nào
+                  </h2>
+                  <p className={styles.emptyDesc}>
+                    Thêm địa chỉ nhà riêng, công ty hoặc ký túc xá để đặt hàng
+                    nhanh hơn và tính phí giao hàng chuẩn xác.
+                  </p>
+                  <button
+                    type="button"
+                    className={styles.addBtn}
+                    onClick={() => openForm()}
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                    <span>Thêm địa chỉ giao hàng</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {editing ? (
+              <section
+                className={styles.formCard}
+                aria-label={
+                  editingItem ? "Chỉnh sửa địa chỉ" : "Thêm địa chỉ mới"
+                }
+              >
+                <h2 className={styles.formTitle}>
+                  {editingItem ? "Chỉnh sửa địa chỉ" : "Thêm địa chỉ mới"}
+                </h2>
+
+                <AddressFormPanel
+                  key={editingItem?.id ?? "new-address-book"}
+                  initialAddress={editingItem}
+                  defaultToPrimary={items.length === 0}
+                  submitLabel={
+                    editingItem ? "Lưu thay đổi" : "Lưu vào sổ địa chỉ"
+                  }
+                  cancelLabel="Hủy"
+                  onCancel={() => {
+                    setEditing(false);
+                    setEditingItem(null);
+                  }}
+                  onSaved={async () => {
+                    setEditing(false);
+                    setEditingItem(null);
+                    setNotice(
+                      editingItem
+                        ? "Đã cập nhật địa chỉ giao hàng."
+                        : "Đã thêm địa chỉ mới vào sổ.",
+                    );
+                    await load();
+                  }}
+                />
+              </section>
+            ) : null}
+          </div>
+        </main>
+
+        <NavigationBar />
+      </div>
+    </div>
+  );
 }
