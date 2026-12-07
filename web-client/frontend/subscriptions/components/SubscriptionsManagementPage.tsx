@@ -1,21 +1,33 @@
 "use client";
 
-import { storeFetch } from "@/lib/stores/store-fetch";
-import { useSelectedStoreId } from "@/lib/stores/use-selected-store";
-import CommerceStorePicker from "../../stores/CommerceStorePicker";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { CSSProperties } from "react";
-import NavigationBar from "../../dashboard/components/NavigationBar";
-import { useAuthStore } from "@/lib/stores/authStore";
 import {
-  SCREEN_BACKGROUND_GRADIENT,
-  SCREEN_CONTENT_PADDING_X,
-  SCREEN_HEADER_PADDING_X,
-  SCREEN_MAX_WIDTH_PX,
-  SCREEN_SIDE_PADDING_PX,
-} from "../../shared/screen.styles";
+  BellRing,
+  CalendarClock,
+  Check,
+  ChevronRight,
+  History,
+  PauseCircle,
+  Pencil,
+  PlayCircle,
+  Plus,
+  ShoppingCart,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useAuthStore } from "@/lib/stores/authStore";
+import { useCartUiStore } from "@/lib/stores/cartUiStore";
+import { storeFetch } from "@/lib/stores/store-fetch";
+import { useSelectedStoreId } from "@/lib/stores/use-selected-store";
+import SearchableSelect from "../../addresses/SearchableSelect";
+import NavigationBar from "../../dashboard/components/NavigationBar";
+import { acquireBodyScrollLock } from "../../shared/body-scroll-lock";
+import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
+import { StorefrontArt } from "../../shared/components/StorefrontProductCard";
+import CommerceStorePicker from "../../stores/CommerceStorePicker";
+import styles from "./SubscriptionsManagementPage.module.css";
 
 type SubscriptionItem = {
   subscriptionId: string;
@@ -34,9 +46,24 @@ type SubscriptionListResponse = {
 type ProductOption = {
   productId: string;
   name: string;
+  unit?: string | null;
   imageUrl: string | null;
   price: number | null;
   isAvailable: boolean;
+  canPurchase?: boolean;
+};
+
+type OrderListMini = {
+  items?: Array<{
+    order_id: string;
+    status: string;
+  }>;
+};
+
+type OrderDetailMini = {
+  items?: Array<{
+    product_id: string;
+  }>;
 };
 
 type ProductsResponse = {
@@ -50,434 +77,117 @@ const SCHEDULE_OPTIONS: Array<{
   value: ScheduleValue;
   label: string;
   description: string;
+  daysAhead: number;
 }> = [
-  { value: "weekly", label: "Hàng tuần", description: "Giao mỗi 7 ngày" },
+  {
+    value: "weekly",
+    label: "Hàng tuần",
+    description: "Giao đều đặn mỗi 7 ngày",
+    daysAhead: 7,
+  },
   {
     value: "biweekly",
     label: "Hai tuần một lần",
     description: "Giao mỗi 14 ngày",
+    daysAhead: 14,
   },
-  { value: "monthly", label: "Hàng tháng", description: "Giao mỗi 30 ngày" },
+  {
+    value: "monthly",
+    label: "Hàng tháng",
+    description: "Giao mỗi 30 ngày",
+    daysAhead: 30,
+  },
 ];
 
-const STATUS_OPTIONS: Array<{ value: SubscriptionStatus; label: string }> = [
-  { value: "active", label: "Đang hoạt động" },
-  { value: "paused", label: "Tạm dừng" },
-  { value: "cancelled", label: "Đã hủy" },
-];
+function normalizeSchedule(value: string): ScheduleValue {
+  if (value === "biweekly") return "biweekly";
+  if (value === "monthly") return "monthly";
+  return "weekly";
+}
 
-const styles: Record<string, CSSProperties> = {
-  page: {
-    minHeight: "100vh",
-    background: SCREEN_BACKGROUND_GRADIENT,
-    padding: `0 ${SCREEN_SIDE_PADDING_PX}`,
-  },
-  container: {
-    width: "100%",
-    maxWidth: SCREEN_MAX_WIDTH_PX,
-    minHeight: "100vh",
-    margin: "0 auto",
-    background: "#FFFFFF",
-    boxSizing: "border-box",
-    display: "flex",
-    flexDirection: "column",
-    fontFamily: "'Inter', sans-serif",
-    boxShadow: "0px 4px 12px rgba(0,0,0,0.1)",
-  },
-  topNav: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: `12px ${SCREEN_HEADER_PADDING_X}`,
-    minHeight: "56px",
-    flexShrink: 0,
-    borderBottom: "1px solid #F3F4F6",
-  },
-  backLink: {
-    width: "24px",
-    height: "24px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#1E1E1E",
-    textDecoration: "none",
-  },
-  title: {
-    margin: 0,
-    fontSize: "20px",
-    lineHeight: "24px",
-    fontWeight: 700,
-    color: "#1E1E1E",
-    textTransform: "capitalize",
-  },
-  mainContent: {
-    flex: 1,
-    padding: `16px ${SCREEN_CONTENT_PADDING_X} 132px`,
-    display: "flex",
-    flexDirection: "column",
-    gap: "16px",
-  },
-  banner: {
-    borderRadius: "16px",
-    background: "linear-gradient(135deg, #ECFDF5 0%, #F0FDF4 100%)",
-    border: "1px solid #BBF7D0",
-    padding: "14px 16px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "12px",
-    flexWrap: "wrap",
-  },
-  bannerTitle: {
-    margin: 0,
-    fontSize: "16px",
-    lineHeight: "22px",
-    fontWeight: 700,
-    color: "#1A4331",
-  },
-  bannerText: {
-    margin: 0,
-    fontSize: "13px",
-    lineHeight: "18px",
-    color: "#166534",
-  },
-  bannerButton: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: "12px",
-    padding: "10px 14px",
-    background: "#51B788",
-    color: "#FFFFFF",
-    textDecoration: "none",
-    fontSize: "14px",
-    fontWeight: 700,
-    border: "none",
-  },
-  card: {
-    borderRadius: "16px",
-    border: "1px solid #E5E7EB",
-    background: "#FFFFFF",
-    padding: "16px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "12px",
-  },
-  sectionTitle: {
-    margin: 0,
-    fontSize: "16px",
-    lineHeight: "22px",
-    fontWeight: 700,
-    color: "#1A4331",
-  },
-  hint: {
-    margin: 0,
-    fontSize: "13px",
-    lineHeight: "18px",
-    color: "#6B7280",
-  },
-  formGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-    gap: "12px",
-  },
-  formGroup: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "6px",
-  },
-  label: {
-    margin: 0,
-    fontSize: "13px",
-    fontWeight: 600,
-    color: "#374151",
-  },
-  input: {
-    borderRadius: "12px",
-    border: "1px solid #D1D5DB",
-    padding: "10px 12px",
-    fontSize: "14px",
-    color: "#111827",
-    outline: "none",
-    fontFamily: "inherit",
-    background: "#FFFFFF",
-  },
-  select: {
-    borderRadius: "12px",
-    border: "1px solid #D1D5DB",
-    padding: "10px 12px",
-    fontSize: "14px",
-    color: "#111827",
-    outline: "none",
-    fontFamily: "inherit",
-    background: "#FFFFFF",
-  },
-  buttonRow: {
-    display: "flex",
-    gap: "8px",
-    flexWrap: "wrap",
-  },
-  primaryButton: {
-    borderRadius: "12px",
-    padding: "10px 14px",
-    background: "#51B788",
-    color: "#FFFFFF",
-    border: "none",
-    fontSize: "14px",
-    fontWeight: 700,
-    cursor: "pointer",
-  },
-  secondaryButton: {
-    borderRadius: "12px",
-    padding: "10px 14px",
-    background: "#FFFFFF",
-    color: "#1F2937",
-    border: "1px solid #D1D5DB",
-    fontSize: "14px",
-    fontWeight: 700,
-    cursor: "pointer",
-  },
-  destructiveButton: {
-    borderRadius: "12px",
-    padding: "10px 14px",
-    background: "#FEF2F2",
-    color: "#B91C1C",
-    border: "1px solid #FECACA",
-    fontSize: "14px",
-    fontWeight: 700,
-    cursor: "pointer",
-  },
-  infoText: {
-    margin: 0,
-    fontSize: "14px",
-    lineHeight: "20px",
-    color: "#6B7280",
-    textAlign: "center" as const,
-    padding: "10px 0",
-  },
-  errorText: {
-    margin: 0,
-    fontSize: "14px",
-    lineHeight: "20px",
-    color: "#B91C1C",
-    textAlign: "center" as const,
-    padding: "10px 0",
-  },
-  messageText: {
-    margin: 0,
-    fontSize: "14px",
-    lineHeight: "20px",
-    color: "#166534",
-    textAlign: "center" as const,
-    padding: "10px 0",
-  },
-  filterRow: {
-    display: "flex",
-    gap: "8px",
-    flexWrap: "wrap",
-  },
-  filterButton: {
-    borderRadius: "9999px",
-    border: "1px solid #D1D5DB",
-    background: "#FFFFFF",
-    padding: "8px 12px",
-    fontSize: "13px",
-    fontWeight: 600,
-    color: "#374151",
-    cursor: "pointer",
-  },
-  filterButtonActive: {
-    borderColor: "#51B788",
-    background: "#ECFDF5",
-    color: "#166534",
-  },
-  list: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "12px",
-  },
-  itemCard: {
-    borderRadius: "16px",
-    border: "1px solid #E5E7EB",
-    background: "#FFFFFF",
-    padding: "14px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "12px",
-  },
-  itemTop: {
-    display: "flex",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: "12px",
-    flexWrap: "wrap",
-  },
-  productRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: "10px",
-    flex: 1,
-    minWidth: "220px",
-  },
-  thumbnail: {
-    width: "52px",
-    height: "52px",
-    borderRadius: "12px",
-    background: "#F3F4F6",
-    overflow: "hidden",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#6B7280",
-    fontSize: "12px",
-    fontWeight: 700,
-    objectFit: "cover",
-    flexShrink: 0,
-  },
-  productTitle: {
-    margin: 0,
-    fontSize: "15px",
-    lineHeight: "22px",
-    fontWeight: 700,
-    color: "#111827",
-  },
-  productMeta: {
-    margin: 0,
-    fontSize: "13px",
-    lineHeight: "18px",
-    color: "#6B7280",
-  },
-  statusBadge: {
-    borderRadius: "9999px",
-    padding: "4px 10px",
-    fontSize: "12px",
-    fontWeight: 700,
-    border: "1px solid transparent",
-    whiteSpace: "nowrap",
-  },
-  detailGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-    gap: "10px",
-  },
-  detailRow: {
-    margin: 0,
-    fontSize: "13px",
-    lineHeight: "18px",
-    color: "#4B5563",
-  },
-  detailLabel: {
-    fontWeight: 700,
-    color: "#111827",
-  },
-  editBox: {
-    borderTop: "1px solid #F3F4F6",
-    paddingTop: "12px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "10px",
-  },
-  editGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-    gap: "12px",
-  },
-  scheduleOption: {
-    padding: "12px",
-    borderRadius: "12px",
-    border: "1px solid #E5E7EB",
-    background: "#FAFAFA",
-    display: "flex",
-    flexDirection: "column",
-    gap: "2px",
-  },
-  scheduleOptionActive: {
-    borderColor: "#51B788",
-    background: "#ECFDF5",
-  },
-  scheduleLabel: {
-    margin: 0,
-    fontSize: "14px",
-    fontWeight: 700,
-    color: "#111827",
-  },
-  scheduleDescription: {
-    margin: 0,
-    fontSize: "12px",
-    color: "#6B7280",
-  },
-  footerRow: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "12px",
-    flexWrap: "wrap",
-  },
-  smallNote: {
-    margin: 0,
-    fontSize: "12px",
-    lineHeight: "16px",
-    color: "#6B7280",
-  },
-};
+function formatScheduleLabel(value: string): string {
+  if (value === "weekly") return "Hàng tuần";
+  if (value === "biweekly") return "Hai tuần một lần";
+  if (value === "monthly") return "Hàng tháng";
+  return value;
+}
 
-function formatDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "-";
-  }
+function formatStatusLabel(status: string): string {
+  if (status === "active") return "Đang hoạt động";
+  if (status === "paused") return "Tạm dừng";
+  if (status === "cancelled") return "Đã hủy";
+  return status;
+}
 
+function formatVnd(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return "Đang cập nhật";
+  return `${new Intl.NumberFormat("vi-VN").format(Math.round(value))}đ`;
+}
+
+function formatDateVi(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+  if (!match) return isoDate;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+function getWeekdayLabel(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+  if (!match) return "";
+  const date = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+  );
+  const labels = [
+    "Chủ nhật",
+    "Thứ hai",
+    "Thứ ba",
+    "Thứ tư",
+    "Thứ năm",
+    "Thứ sáu",
+    "Thứ bảy",
+  ];
+  return labels[date.getUTCDay()] ?? "";
+}
+
+function getVietnamTodayKey(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === "year")?.value ?? "2026";
+  const m = parts.find((p) => p.type === "month")?.value ?? "01";
+  const d = parts.find((p) => p.type === "day")?.value ?? "01";
+  return `${y}-${m}-${d}`;
+}
+
+function diffDaysFromToday(isoDate: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate.trim());
+  if (!match) return null;
+  const todayMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(getVietnamTodayKey());
+  if (!todayMatch) return null;
+  const targetUtc = Date.UTC(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+  );
+  const todayUtc = Date.UTC(
+    Number(todayMatch[1]),
+    Number(todayMatch[2]) - 1,
+    Number(todayMatch[3]),
+  );
+  return Math.round((targetUtc - todayUtc) / (24 * 60 * 60 * 1000));
+}
+
+function formatEstimatedFirstDelivery(daysAhead: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + daysAhead);
   return new Intl.DateTimeFormat("vi-VN", {
+    weekday: "long",
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
   }).format(date);
-}
-
-function formatSchedule(value: string): string {
-  if (value === "monthly") {
-    return "Hàng tháng";
-  }
-
-  return "Hàng tuần";
-}
-
-function getWeekdayLabelFromDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "-";
-  }
-
-  const day = date.getDay();
-  if (day === 0) {
-    return "Chủ nhật";
-  }
-
-  return `Thứ ${day + 1}`;
-}
-
-function formatStatus(value: string): string {
-  if (value === "active") {
-    return "Đang hoạt động";
-  }
-
-  if (value === "paused") {
-    return "Tạm dừng";
-  }
-
-  return "Đã hủy";
-}
-
-function statusBadgeStyle(value: string): CSSProperties {
-  if (value === "active") {
-    return { background: "#ECFDF5", borderColor: "#A7F3D0", color: "#166534" };
-  }
-
-  if (value === "paused") {
-    return { background: "#EFF6FF", borderColor: "#BFDBFE", color: "#1D4ED8" };
-  }
-
-  return { background: "#F3F4F6", borderColor: "#D1D5DB", color: "#4B5563" };
 }
 
 export default function SubscriptionsManagementPage() {
@@ -486,300 +196,506 @@ export default function SubscriptionsManagementPage() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
   const storeId = useSelectedStoreId();
+  const applyCartSnapshot = useCartUiStore((state) => state.applyCartSnapshot);
+  const showToast = useCartUiStore((state) => state.showToast);
 
   const [products, setProducts] = useState<ProductOption[]>([]);
   const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>([]);
+  const [purchasedCountMap, setPurchasedCountMap] = useState<
+    Record<string, number>
+  >({});
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+
   const [productId, setProductId] = useState("");
   const [frequency, setFrequency] = useState<ScheduleValue>("weekly");
-  const [filterStatus, setFilterStatus] = useState<"all" | SubscriptionStatus>(
-    "all",
-  );
+  const [submitting, setSubmitting] = useState(false);
+  const [mobileCreateOpen, setMobileCreateOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileCreateOpen) return;
+    const release = acquireBodyScrollLock();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileCreateOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      release();
+    };
+  }, [mobileCreateOpen]);
+
+  const [filterStatus, setFilterStatus] = useState<
+    "all" | SubscriptionStatus
+  >("all");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editSchedule, setEditSchedule] = useState<ScheduleValue>("weekly");
-  const [editStatus, setEditStatus] = useState<SubscriptionStatus>("active");
   const [editStartDate, setEditStartDate] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const productMap = useMemo(
-    () => new Map(products.map((item) => [item.productId, item])),
-    [products],
-  );
-
-  const filteredSubscriptions = useMemo(() => {
-    if (filterStatus === "all") {
-      return subscriptions;
-    }
-
-    return subscriptions.filter((item) => item.status === filterStatus);
-  }, [filterStatus, subscriptions]);
-
-  const activeSubscriptionsCount = useMemo(
-    () => subscriptions.filter((item) => item.status !== "cancelled").length,
-    [subscriptions],
-  );
+  const userId = user?.user_id ?? "";
 
   const loadData = useCallback(
     async (signal?: AbortSignal) => {
-      if (!user?.user_id || !storeId) {
-        setProducts([]);
-        setSubscriptions([]);
-        setProductId("");
-        setLoading(false);
-        return;
-      }
-
-      setLoading(true);
-      setError(null);
-
+      if (!userId || !storeId) return;
       try {
-        const [productResponse, subscriptionResponse] = await Promise.all([
-          storeFetch("/api/products?limit=100", { signal, cache: "no-store" }),
+        const [productsRes, subsRes] = await Promise.all([
+          storeFetch("/api/products?limit=50", {
+            signal,
+            cache: "no-store",
+          }),
           storeFetch(
-            `/api/subscriptions?userId=${encodeURIComponent(user.user_id)}`,
-            {
-              signal,
-              cache: "no-store",
-            },
+            `/api/subscriptions?userId=${encodeURIComponent(userId)}`,
+            { signal, cache: "no-store" },
           ),
         ]);
 
-        const productData = (await productResponse.json()) as
-          ProductsResponse | { error?: string };
-        const subscriptionData = (await subscriptionResponse.json()) as
-          SubscriptionListResponse | { error?: string };
+        const productsData = (await productsRes.json()) as
+          | ProductsResponse
+          | { error?: string };
+        const subsData = (await subsRes.json()) as
+          | SubscriptionListResponse
+          | { error?: string };
 
-        if (!productResponse.ok) {
+        if (!productsRes.ok) {
           throw new Error(
-            "error" in productData
-              ? (productData.error ?? "Không thể tải danh sách sản phẩm.")
+            "error" in productsData
+              ? (productsData.error ?? "Không thể tải danh sách sản phẩm.")
               : "Không thể tải danh sách sản phẩm.",
           );
         }
-
-        if (!subscriptionResponse.ok) {
+        if (!subsRes.ok) {
           throw new Error(
-            "error" in subscriptionData
-              ? (subscriptionData.error ??
-                  "Không thể tải danh sách đơn định kỳ.")
+            "error" in subsData
+              ? (subsData.error ?? "Không thể tải danh sách đơn định kỳ.")
               : "Không thể tải danh sách đơn định kỳ.",
           );
         }
 
-        const nextProducts = (
-          (productData as ProductsResponse).items ?? []
-        ).filter((item) => item.isAvailable);
-        setProducts(nextProducts);
+        if (signal?.aborted) return;
 
-        if (nextProducts.length > 0) {
-          setProductId((current) =>
-            nextProducts.some((item) => item.productId === current)
-              ? current
-              : nextProducts[0].productId,
+        const nextProducts = (productsData as ProductsResponse).items ?? [];
+        const nextSubs =
+          (subsData as SubscriptionListResponse).subscriptions ?? [];
+        setProducts(nextProducts);
+        setSubscriptions(nextSubs);
+        setError(null);
+
+        // Best-effort load customer's previously purchased products at this store
+        // so we can prioritize familiar items for recurring orders.
+        try {
+          const ordersRes = await storeFetch(
+            `/api/orders?userId=${encodeURIComponent(userId)}`,
+            { signal, cache: "no-store" },
+          );
+          if (ordersRes.ok && !signal?.aborted) {
+            const ordersJson = (await ordersRes.json()) as OrderListMini;
+            const recentOrderIds = (ordersJson.items ?? [])
+              .filter((o) => o.status !== "cancelled")
+              .slice(0, 6)
+              .map((o) => o.order_id);
+
+            if (recentOrderIds.length > 0) {
+              const details = await Promise.all(
+                recentOrderIds.map(async (oid) => {
+                  try {
+                    const r = await storeFetch(
+                      `/api/orders/${encodeURIComponent(oid)}?userId=${encodeURIComponent(userId)}`,
+                      { signal, cache: "no-store" },
+                    );
+                    if (!r.ok) return null;
+                    return (await r.json()) as OrderDetailMini;
+                  } catch {
+                    return null;
+                  }
+                }),
+              );
+              if (!signal?.aborted) {
+                const counts: Record<string, number> = {};
+                for (const d of details) {
+                  for (const it of d?.items ?? []) {
+                    if (it.product_id) {
+                      counts[it.product_id] = (counts[it.product_id] ?? 0) + 1;
+                    }
+                  }
+                }
+                setPurchasedCountMap(counts);
+              }
+            } else if (!signal?.aborted) {
+              setPurchasedCountMap({});
+            }
+          }
+        } catch {
+          // Non-fatal: full searchable store catalog remains available.
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (!signal?.aborted) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Không thể tải dữ liệu đơn định kỳ.",
           );
         }
-
-        setSubscriptions(
-          (subscriptionData as SubscriptionListResponse).subscriptions ?? [],
-        );
-      } catch (requestError) {
-        if (
-          requestError instanceof DOMException &&
-          requestError.name === "AbortError"
-        ) {
-          return;
-        }
-
-        setProducts([]);
-        setSubscriptions([]);
-        setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Không thể tải dữ liệu.",
-        );
       } finally {
-        setLoading(false);
+        if (!signal?.aborted) setLoading(false);
       }
     },
-    [user?.user_id, storeId],
+    [userId, storeId],
   );
 
   useEffect(() => {
-    if (!initialized) {
-      return;
-    }
-
-    if (!isAuthenticated || !user) {
+    if (!initialized) return;
+    if (!isAuthenticated || !userId) {
       router.replace("/login");
       return;
     }
+    if (!storeId) return;
 
     const controller = new AbortController();
-    void loadData(controller.signal);
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) {
+        return loadData(controller.signal);
+      }
+      return undefined;
+    });
 
-    return () => {
-      controller.abort();
-    };
-  }, [initialized, isAuthenticated, loadData, router, user]);
+    return () => controller.abort();
+  }, [initialized, isAuthenticated, userId, storeId, router, loadData]);
+
+  const productMap = useMemo(() => {
+    const map = new Map<string, ProductOption>();
+    products.forEach((p) => map.set(p.productId, p));
+    return map;
+  }, [products]);
+
+  const activeSubProductIds = useMemo(
+    () =>
+      new Set(
+        subscriptions
+          .filter((s) => s.status === "active")
+          .map((s) => s.productId),
+      ),
+    [subscriptions],
+  );
+
+  // Exclude out-of-stock products and products that already have an active subscription
+  const eligibleProducts = useMemo(() => {
+    return products
+      .filter(
+        (p) =>
+          p.isAvailable &&
+          p.canPurchase !== false &&
+          !activeSubProductIds.has(p.productId),
+      )
+      .sort((a, b) => {
+        const aBought = purchasedCountMap[a.productId] ?? 0;
+        const bBought = purchasedCountMap[b.productId] ?? 0;
+        if (aBought !== bBought) return bBought - aBought;
+        return a.name.localeCompare(b.name, "vi");
+      });
+  }, [products, activeSubProductIds, purchasedCountMap]);
+
+  const purchasedQuickPicks = useMemo(
+    () =>
+      eligibleProducts
+        .filter((p) => (purchasedCountMap[p.productId] ?? 0) > 0)
+        .slice(0, 6),
+    [eligibleProducts, purchasedCountMap],
+  );
+
+  const searchableProductOptions = useMemo(
+    () =>
+      eligibleProducts.map((p) => {
+        const boughtTimes = purchasedCountMap[p.productId] ?? 0;
+        const priceSuffix =
+          p.price !== null ? ` · ${formatVnd(p.price)}` : "";
+        return {
+          value: p.productId,
+          label:
+            boughtTimes > 0
+              ? `${p.name} (Đã mua)${priceSuffix}`
+              : `${p.name}${priceSuffix}`,
+        };
+      }),
+    [eligibleProducts, purchasedCountMap],
+  );
+
+  const effectiveProductId = useMemo(() => {
+    if (
+      productId &&
+      eligibleProducts.some((p) => p.productId === productId)
+    ) {
+      return productId;
+    }
+    return purchasedQuickPicks[0]?.productId ?? "";
+  }, [productId, eligibleProducts, purchasedQuickPicks]);
+
+  const selectedProduct = useMemo(
+    () => productMap.get(effectiveProductId) ?? null,
+    [productMap, effectiveProductId],
+  );
+
+  const selectedScheduleMeta = useMemo(
+    () =>
+      SCHEDULE_OPTIONS.find((opt) => opt.value === frequency) ??
+      SCHEDULE_OPTIONS[0],
+    [frequency],
+  );
+
+  const counts = useMemo(() => {
+    let active = 0;
+    let paused = 0;
+    let cancelled = 0;
+    for (const s of subscriptions) {
+      if (s.status === "active") active += 1;
+      else if (s.status === "paused") paused += 1;
+      else if (s.status === "cancelled") cancelled += 1;
+    }
+    return { all: subscriptions.length, active, paused, cancelled };
+  }, [subscriptions]);
+
+  const filteredSubscriptions = useMemo(() => {
+    const list =
+      filterStatus === "all"
+        ? subscriptions
+        : subscriptions.filter((s) => s.status === filterStatus);
+
+    return [...list].sort((a, b) => {
+      const order: Record<string, number> = {
+        active: 0,
+        paused: 1,
+        cancelled: 2,
+      };
+      const statusDiff = (order[a.status] ?? 9) - (order[b.status] ?? 9);
+      if (statusDiff !== 0) return statusDiff;
+      return a.nextDeliveryPreview.localeCompare(b.nextDeliveryPreview);
+    });
+  }, [subscriptions, filterStatus]);
 
   const handleCreate = async () => {
-    if (!user?.user_id || !productId) {
-      setError("Vui lòng chọn sản phẩm để tạo đơn định kỳ.");
-      return;
-    }
-
+    if (!user?.user_id || !effectiveProductId || submitting) return;
     setSubmitting(true);
     setError(null);
-    setMessage(null);
-
     try {
-      const response = await storeFetch("/api/subscriptions", {
+      const res = await storeFetch("/api/subscriptions", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userId: user.user_id,
-          productId,
+          productId: effectiveProductId,
           frequency,
         }),
       });
-
-      const data = (await response.json()) as
-        SubscriptionItem | { error?: string };
-
-      if (!response.ok) {
-        throw new Error(
-          "error" in data
-            ? (data.error ?? "Không thể tạo đơn định kỳ.")
-            : "Không thể tạo đơn định kỳ.",
-        );
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        const rawErr = data.error ?? "";
+        const friendlyErr = /duplicate active subscription/i.test(rawErr)
+          ? "Sản phẩm này đã có lịch đặt định kỳ đang hoạt động."
+          : rawErr || "Không thể tạo đơn định kỳ.";
+        throw new Error(friendlyErr);
       }
-
-      setMessage("Đã tạo đơn đặt định kỳ mới.");
+      showToast({
+        tone: "success",
+        title: "Đã tạo lịch định kỳ mới",
+        description: `${selectedProduct?.name ?? "Sản phẩm"} · ${formatScheduleLabel(frequency)}`,
+        imageUrl: selectedProduct?.imageUrl ?? null,
+      });
+      setProductId("");
       setFilterStatus("active");
+      setMobileCreateOpen(false);
       await loadData();
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Không thể tạo đơn định kỳ.",
-      );
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Không thể tạo đơn định kỳ.";
+      setError(msg);
+      showToast({ tone: "error", title: "Chưa tạo được lịch", description: msg });
     } finally {
       setSubmitting(false);
     }
   };
 
+  const handleTogglePause = async (item: SubscriptionItem) => {
+    if (!user?.user_id || busyId) return;
+    const nextStatus: SubscriptionStatus =
+      item.status === "paused" ? "active" : "paused";
+    setBusyId(item.subscriptionId);
+    try {
+      const res = await storeFetch("/api/subscriptions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: user.user_id,
+          subscriptionId: item.subscriptionId,
+          schedule: normalizeSchedule(item.schedule),
+          status: nextStatus,
+          startDate: item.startDate,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Không thể cập nhật trạng thái.");
+      }
+      showToast({
+        tone: "success",
+        title:
+          nextStatus === "paused"
+            ? "Đã tạm dừng lịch định kỳ"
+            : "Đã kích hoạt lại lịch định kỳ",
+        description: productMap.get(item.productId)?.name,
+      });
+      await loadData();
+    } catch (err) {
+      showToast({
+        tone: "error",
+        title: "Không cập nhật được",
+        description:
+          err instanceof Error ? err.message : "Vui lòng thử lại sau.",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleStartEdit = (item: SubscriptionItem) => {
     setEditingId(item.subscriptionId);
-    setEditSchedule(item.schedule === "monthly" ? "monthly" : "weekly");
-    setEditStatus(
-      item.status === "paused"
-        ? "paused"
-        : item.status === "cancelled"
-          ? "cancelled"
-          : "active",
-    );
+    setEditSchedule(normalizeSchedule(item.schedule));
     setEditStartDate(item.startDate);
   };
 
   const handleSaveEdit = async (item: SubscriptionItem) => {
-    if (!user?.user_id) {
-      return;
-    }
-
-    setUpdatingId(item.subscriptionId);
-    setError(null);
-    setMessage(null);
-
+    if (!user?.user_id || busyId) return;
+    setBusyId(item.subscriptionId);
     try {
-      const response = await storeFetch("/api/subscriptions", {
+      const res = await storeFetch("/api/subscriptions", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userId: user.user_id,
           subscriptionId: item.subscriptionId,
           schedule: editSchedule,
-          status: editStatus,
+          status:
+            item.status === "paused"
+              ? "paused"
+              : item.status === "cancelled"
+                ? "cancelled"
+                : "active",
           startDate: editStartDate,
         }),
       });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "Không thể lưu thay đổi.");
+      }
+      setEditingId(null);
+      showToast({
+        tone: "success",
+        title: "Đã cập nhật lịch định kỳ",
+        description: `${formatScheduleLabel(editSchedule)} · Bắt đầu ${formatDateVi(editStartDate)}`,
+      });
+      await loadData();
+    } catch (err) {
+      showToast({
+        tone: "error",
+        title: "Chưa lưu được thay đổi",
+        description:
+          err instanceof Error ? err.message : "Vui lòng thử lại sau.",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
 
-      const data = (await response.json()) as
-        SubscriptionItem | { error?: string };
-      if (!response.ok) {
+  const handleOrderNowToCart = async (item: SubscriptionItem) => {
+    if (!user?.user_id || busyId) return;
+    setBusyId(item.subscriptionId);
+    try {
+      const res = await storeFetch("/api/cart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: user.user_id,
+          productId: item.productId,
+          quantity: 1,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        items?: Array<{ quantity?: number }>;
+      };
+      if (!res.ok) {
         throw new Error(
-          "error" in data
-            ? (data.error ?? "Không thể cập nhật đơn định kỳ.")
-            : "Không thể cập nhật đơn định kỳ.",
+          data.error || "Sản phẩm này hiện tạm hết hàng tại cửa hàng.",
         );
       }
-
-      setMessage("Đã cập nhật đơn đặt định kỳ.");
-      setEditingId(null);
-      await loadData();
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Không thể cập nhật đơn định kỳ.",
-      );
+      applyCartSnapshot(data, true);
+      showToast({
+        tone: "success",
+        title: "Đã thêm vào giỏ hàng",
+        description:
+          productMap.get(item.productId)?.name ?? "Sản phẩm định kỳ",
+        actionLabel: "Xem giỏ hàng",
+        actionHref: "/cart",
+      });
+      router.push("/cart");
+    } catch (err) {
+      showToast({
+        tone: "error",
+        title: "Không thêm được vào giỏ",
+        description:
+          err instanceof Error ? err.message : "Vui lòng thử lại sau.",
+      });
     } finally {
-      setUpdatingId(null);
+      setBusyId(null);
     }
   };
 
   const handleDelete = async (item: SubscriptionItem) => {
-    if (!user?.user_id) {
-      return;
-    }
+    if (!user?.user_id || busyId) return;
+    const name = productMap.get(item.productId)?.name ?? "sản phẩm này";
+    if (!window.confirm(`Hủy lịch giao định kỳ cho "${name}"?`)) return;
 
-    setDeletingId(item.subscriptionId);
-    setError(null);
-    setMessage(null);
-
+    setBusyId(item.subscriptionId);
     try {
-      const response = await storeFetch("/api/subscriptions", {
+      const res = await storeFetch("/api/subscriptions", {
         method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userId: user.user_id,
           subscriptionId: item.subscriptionId,
         }),
       });
-
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) {
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
         throw new Error(data.error ?? "Không thể hủy đơn định kỳ.");
       }
-
-      setMessage("Đã hủy đơn đặt định kỳ.");
+      if (editingId === item.subscriptionId) setEditingId(null);
+      showToast({
+        tone: "info",
+        title: "Đã hủy lịch định kỳ",
+        description: name,
+      });
       await loadData();
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Không thể hủy đơn định kỳ.",
-      );
+    } catch (err) {
+      showToast({
+        tone: "error",
+        title: "Không thể hủy lịch",
+        description:
+          err instanceof Error ? err.message : "Vui lòng thử lại sau.",
+      });
     } finally {
-      setDeletingId(null);
+      setBusyId(null);
     }
   };
 
   if (!initialized) {
     return (
-      <div style={styles.page}>
-        <div style={styles.container}>
-          <main style={styles.mainContent}>
-            <p style={styles.infoText}>Đang kiểm tra phiên đăng nhập...</p>
+      <div className={styles.page}>
+        <div className={styles.container}>
+          <main className={styles.main}>
+            <div className={styles.emptyCard} role="status">
+              <p className={styles.emptyDesc}>Đang kiểm tra phiên đăng nhập...</p>
+            </div>
           </main>
         </div>
       </div>
@@ -791,367 +707,560 @@ export default function SubscriptionsManagementPage() {
   }
 
   return (
-    <div style={styles.page}>
-      <div style={styles.container}>
-        <header style={styles.topNav}>
-          <Link
-            href="/orders"
-            style={styles.backLink}
-            aria-label="Quay lại đơn hàng"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M15 18L9 12L15 6"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </Link>
-          <h1 style={styles.title}>Quản lý đơn đặt định kỳ</h1>
-          <div style={{ width: "24px" }} />
-        </header>
+    <div className={styles.page}>
+      <div className={styles.container}>
+        <StorefrontPageHeader
+          title="Đơn đặt định kỳ"
+          description="Nhắc lịch giao nông sản đều đặn theo tuần hoặc tháng — tạm dừng hay đổi lịch chỉ bằng 1 chạm."
+          backHref="/orders"
+          backLabel="Quay lại Đơn hàng"
+          action={
+            <button
+              type="button"
+              className={styles.mobileCreateTrigger}
+              onClick={() => setMobileCreateOpen(true)}
+            >
+              <Plus size={15} aria-hidden="true" />
+              <span>Tạo lịch mới</span>
+            </button>
+          }
+        />
 
         <CommerceStorePicker />
 
-        <main style={styles.mainContent}>
-          <section style={styles.banner}>
-            <div>
-              <p style={styles.bannerTitle}>Đơn đặt định kỳ của bạn</p>
-              <p style={styles.bannerText}>
-                Theo dõi, chỉnh lịch giao, tạm dừng hoặc hủy bất kỳ đơn định kỳ
-                nào trong một màn hình.
-              </p>
-            </div>
-            <Link href="/orders" style={styles.bannerButton}>
-              Về đơn hàng
-            </Link>
-          </section>
+        <main className={styles.main}>
+          {error ? (
+            <p className={styles.errorBanner} role="alert">
+              {error}
+            </p>
+          ) : null}
 
-          <section style={styles.card}>
-            <div>
-              <h2 style={styles.sectionTitle}>Tạo đơn định kỳ mới</h2>
-              <p style={styles.hint}>
-                Chọn sản phẩm và tần suất giao hàng cho đơn đặt định kỳ.
-              </p>
-            </div>
+          <div className={styles.layout}>
+            {mobileCreateOpen ? (
+              <div
+                className={styles.mobileCreateBackdrop}
+                aria-hidden="true"
+                onClick={() => setMobileCreateOpen(false)}
+              />
+            ) : null}
 
-            <div style={styles.formGrid}>
-              <div style={styles.formGroup}>
-                <label htmlFor="subscription-product" style={styles.label}>
-                  Sản phẩm
-                </label>
-                <select
-                  id="subscription-product"
-                  value={productId}
-                  onChange={(event) => setProductId(event.target.value)}
-                  style={styles.select}
-                  disabled={submitting || products.length === 0}
+            {/* Cột trái trên Desktop / Bottom Sheet tạo mới trên Mobile */}
+            <section
+              className={`${styles.panelCard} ${styles.createSticky}${mobileCreateOpen ? ` ${styles.createStickyOpen}` : ""}`}
+              aria-label="Tạo đơn định kỳ mới"
+            >
+              <div className={styles.mobileSheetHandleWrap} aria-hidden="true">
+                <span className={styles.mobileSheetHandle} />
+              </div>
+              <div className={styles.panelHeading}>
+                <div>
+                  <h2 className={styles.panelTitle}>
+                    <Plus size={17} aria-hidden="true" />
+                    <span>Tạo lịch định kỳ mới</span>
+                  </h2>
+                  <p className={styles.panelSub}>
+                    Chọn món dùng thường xuyên để hệ thống tự động nhắc lịch giao.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className={styles.mobileCreateClose}
+                  aria-label="Đóng biểu mẫu tạo lịch"
+                  onClick={() => setMobileCreateOpen(false)}
                 >
-                  <option value="">-- Chọn sản phẩm --</option>
-                  {products.map((item) => (
-                    <option key={item.productId} value={item.productId}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
+                  <X size={18} aria-hidden="true" />
+                </button>
               </div>
 
-              <div style={styles.formGroup}>
-                <label htmlFor="subscription-frequency" style={styles.label}>
-                  Tần suất
-                </label>
-                <select
-                  id="subscription-frequency"
-                  value={frequency}
-                  onChange={(event) =>
-                    setFrequency(event.target.value as ScheduleValue)
+              {purchasedQuickPicks.length > 0 ? (
+                <div className={styles.field}>
+                  <span className={styles.quickPickHeading}>
+                    <History size={14} aria-hidden="true" />
+                    <span>Món bạn từng mua tại cửa hàng này</span>
+                  </span>
+                  <div className={styles.quickPickRow}>
+                    {purchasedQuickPicks.map((item) => {
+                      const active = effectiveProductId === item.productId;
+                      return (
+                        <button
+                          key={item.productId}
+                          type="button"
+                          className={`${styles.quickPickChip} ${
+                            active ? styles.quickPickChipActive : ""
+                          }`}
+                          onClick={() => setProductId(item.productId)}
+                        >
+                          <span className={styles.quickPickName}>
+                            {item.name}
+                          </span>
+                          {active ? (
+                            <Check size={13} strokeWidth={2.6} aria-hidden="true" />
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              {eligibleProducts.length > 0 ? (
+                <SearchableSelect
+                  label={
+                    purchasedQuickPicks.length > 0
+                      ? "Hoặc tìm sản phẩm khác tại cửa hàng"
+                      : "Tìm & chọn sản phẩm tại cửa hàng"
                   }
-                  style={styles.select}
-                  disabled={submitting}
-                >
-                  {SCHEDULE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+                  placeholder="Gõ tên sản phẩm (có dấu hoặc không dấu)..."
+                  options={searchableProductOptions}
+                  value={effectiveProductId}
+                  disabled={submitting || loading}
+                  emptyText="Không tìm thấy sản phẩm phù hợp (các món đã có lịch hoạt động hoặc hết hàng đã được ẩn)."
+                  onChange={(nextId) => setProductId(nextId)}
+                />
+              ) : !loading ? (
+                <p className={styles.allSubscribedNote}>
+                  Tất cả sản phẩm đang mở bán tại cửa hàng này đều đã có lịch
+                  đặt định kỳ hoạt động.
+                </p>
+              ) : null}
 
-            <div style={styles.buttonRow}>
+              {selectedProduct ? (
+                <div className={styles.productPreview}>
+                  <div className={styles.previewThumb}>
+                    {selectedProduct.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={selectedProduct.imageUrl}
+                        alt={selectedProduct.name}
+                      />
+                    ) : (
+                      <StorefrontArt name={selectedProduct.name} />
+                    )}
+                  </div>
+                  <div className={styles.previewCopy}>
+                    <p className={styles.previewName}>{selectedProduct.name}</p>
+                    <p className={styles.previewPrice}>
+                      {formatVnd(selectedProduct.price)}
+                      {selectedProduct.unit ? (
+                        <span className={styles.previewUnit}>
+                          {" "}
+                          / {selectedProduct.unit}
+                        </span>
+                      ) : null}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className={styles.field}>
+                <span className={styles.label}>Tần suất giao hàng</span>
+                <div
+                  className={styles.scheduleGrid}
+                  role="radiogroup"
+                  aria-label="Chọn tần suất"
+                >
+                  {SCHEDULE_OPTIONS.map((opt) => {
+                    const active = frequency === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`${styles.scheduleCard} ${
+                          active ? styles.scheduleCardActive : ""
+                        }`}
+                        onClick={() => setFrequency(opt.value)}
+                      >
+                        <span
+                          className={`${styles.scheduleRadio} ${
+                            active ? styles.scheduleRadioActive : ""
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {active ? <Check size={11} strokeWidth={2.8} /> : null}
+                        </span>
+                        <span className={styles.scheduleCopy}>
+                          <span className={styles.scheduleTitle}>
+                            {opt.label}
+                          </span>
+                          <span className={styles.scheduleDesc}>
+                            {opt.description}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className={styles.nextEstimateBox}>
+                <CalendarClock size={16} aria-hidden="true" />
+                <span>
+                  Đợt giao đầu tiên dự kiến:{" "}
+                  <strong>
+                    {formatEstimatedFirstDelivery(selectedScheduleMeta.daysAhead)}
+                  </strong>
+                </span>
+              </div>
+
               <button
                 type="button"
-                style={{
-                  ...styles.primaryButton,
-                  opacity: submitting || !productId ? 0.6 : 1,
-                }}
+                className={styles.primaryBtn}
+                disabled={submitting || !effectiveProductId}
                 onClick={() => void handleCreate()}
-                disabled={submitting || !productId}
               >
-                {submitting ? "Đang tạo..." : "Tạo đơn định kỳ"}
+                <Plus size={16} aria-hidden="true" />
+                <span>{submitting ? "Đang tạo lịch..." : "Tạo lịch định kỳ"}</span>
               </button>
-            </div>
-          </section>
+            </section>
 
-          <section style={styles.card}>
-            <div style={styles.footerRow}>
-              <div>
-                <h2 style={styles.sectionTitle}>Danh sách đơn định kỳ</h2>
-                <p style={styles.hint}>
-                  {activeSubscriptionsCount} đơn đang hoạt động hoặc tạm dừng.
-                </p>
+            {/* Cột phải: Danh sách lịch định kỳ của khách */}
+            <section
+              className={styles.panelCard}
+              aria-label="Danh sách lịch định kỳ"
+            >
+              <div
+                className={`${styles.panelHeading} ${styles.listPanelHeading}`}
+              >
+                <div>
+                  <h2 className={styles.panelTitle}>
+                    <CalendarClock size={17} aria-hidden="true" />
+                    <span>Lịch định kỳ của bạn ({counts.all})</span>
+                  </h2>
+                  <p className={styles.panelSub}>
+                    {counts.active > 0
+                      ? `Đang có ${counts.active} lịch hoạt động — hệ thống sẽ nhắc bạn sớm trên trang Đơn hàng.`
+                      : "Tạo lịch định kỳ bên cạnh hoặc bật lịch giao định kỳ trực tiếp trên trang Chi tiết sản phẩm."}
+                  </p>
+                </div>
               </div>
-              <div style={styles.buttonRow}>
-                <button
-                  type="button"
-                  style={styles.secondaryButton}
-                  onClick={() => void loadData()}
-                  disabled={loading}
-                >
-                  {loading ? "Đang tải..." : "Làm mới"}
-                </button>
-              </div>
-            </div>
 
-            <div style={styles.filterRow}>
-              {[
-                { value: "all", label: "Tất cả" },
-                { value: "active", label: "Đang hoạt động" },
-                { value: "paused", label: "Tạm dừng" },
-                { value: "cancelled", label: "Đã hủy" },
-              ].map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  style={{
-                    ...styles.filterButton,
-                    ...(filterStatus === item.value
-                      ? styles.filterButtonActive
-                      : {}),
-                  }}
-                  onClick={() =>
-                    setFilterStatus(item.value as typeof filterStatus)
-                  }
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-
-            {message ? <p style={styles.messageText}>{message}</p> : null}
-
-            {loading ? (
-              <p style={styles.infoText}>Đang tải danh sách đơn định kỳ...</p>
-            ) : error ? (
-              <p style={styles.errorText}>{error}</p>
-            ) : filteredSubscriptions.length === 0 ? (
-              <p style={styles.infoText}>Chưa có đơn đặt định kỳ nào.</p>
-            ) : (
-              <div style={styles.list}>
-                {filteredSubscriptions.map((item) => {
-                  const product = productMap.get(item.productId);
-                  const isEditing = editingId === item.subscriptionId;
-                  const isBusy =
-                    updatingId === item.subscriptionId ||
-                    deletingId === item.subscriptionId;
-
-                  return (
-                    <article key={item.subscriptionId} style={styles.itemCard}>
-                      <div style={styles.itemTop}>
-                        <div style={styles.productRow}>
-                          {product?.imageUrl ? (
-                            <img
-                              src={product.imageUrl}
-                              alt={product.name}
-                              style={styles.thumbnail}
-                            />
-                          ) : (
-                            <div style={styles.thumbnail}>GP</div>
-                          )}
-                          <div style={{ flex: 1 }}>
-                            <p style={styles.productTitle}>
-                              {product?.name ??
-                                "Sản phẩm không còn trong danh mục"}
-                            </p>
-                            <p style={styles.productMeta}>
-                              #{item.subscriptionId.slice(0, 8).toUpperCase()}
-                            </p>
-                            <p style={styles.productMeta}>
-                              <Link
-                                href={`/product-detail/${item.productId}`}
-                                style={{
-                                  color: "#2563EB",
-                                  textDecoration: "none",
-                                }}
-                              >
-                                Xem sản phẩm
-                              </Link>
-                            </p>
-                          </div>
-                        </div>
-
-                        <span
-                          style={{
-                            ...styles.statusBadge,
-                            ...statusBadgeStyle(item.status),
-                          }}
-                        >
-                          {formatStatus(item.status)}
+              <div className={styles.filterRow} role="tablist">
+                {(
+                  [
+                    {
+                      value: "all",
+                      label: "Tất cả",
+                      mobileLabel: "Tất cả",
+                      count: counts.all,
+                    },
+                    {
+                      value: "active",
+                      label: "Đang hoạt động",
+                      mobileLabel: "Hoạt động",
+                      count: counts.active,
+                    },
+                    {
+                      value: "paused",
+                      label: "Tạm dừng",
+                      mobileLabel: "Tạm dừng",
+                      count: counts.paused,
+                    },
+                    {
+                      value: "cancelled",
+                      label: "Đã hủy",
+                      mobileLabel: "Đã hủy",
+                      count: counts.cancelled,
+                    },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={filterStatus === tab.value}
+                    className={`${styles.filterPill} ${
+                      filterStatus === tab.value ? styles.filterPillActive : ""
+                    }`}
+                    onClick={() => setFilterStatus(tab.value)}
+                  >
+                    <span className={styles.filterTabDesktop}>
+                      {tab.label} ({tab.count})
+                    </span>
+                    <span className={styles.filterTabMobile}>
+                      <span>{tab.mobileLabel}</span>
+                      {tab.count > 0 ? (
+                        <span className={styles.filterTabCount}>
+                          {tab.count}
                         </span>
-                      </div>
-
-                      <div style={styles.detailGrid}>
-                        <p style={styles.detailRow}>
-                          <span style={styles.detailLabel}>Tần suất:</span>{" "}
-                          {formatSchedule(item.schedule)}
-                        </p>
-                        <p style={styles.detailRow}>
-                          <span style={styles.detailLabel}>Bắt đầu:</span>{" "}
-                          {formatDate(item.startDate)}
-                        </p>
-                        <p style={styles.detailRow}>
-                          <span style={styles.detailLabel}>
-                            Lần giao tiếp theo:
-                          </span>{" "}
-                          {item.nextDeliveryPreview}
-                        </p>
-                        {item.schedule === "weekly" ? (
-                          <p style={styles.detailRow}>
-                            <span style={styles.detailLabel}>
-                              Ngày giao hàng tuần:
-                            </span>{" "}
-                            {getWeekdayLabelFromDate(item.startDate)}
-                          </p>
-                        ) : null}
-                        <p style={styles.detailRow}>
-                          <span style={styles.detailLabel}>Sản phẩm:</span>{" "}
-                          {item.productId.slice(0, 8).toUpperCase()}
-                        </p>
-                      </div>
-
-                      {isEditing ? (
-                        <div style={styles.editBox}>
-                          <div style={styles.editGrid}>
-                            <div style={styles.formGroup}>
-                              <label style={styles.label}>Tần suất</label>
-                              <select
-                                value={editSchedule}
-                                onChange={(event) =>
-                                  setEditSchedule(
-                                    event.target.value as ScheduleValue,
-                                  )
-                                }
-                                style={styles.select}
-                                disabled={isBusy}
-                              >
-                                {SCHEDULE_OPTIONS.map((option) => (
-                                  <option
-                                    key={option.value}
-                                    value={option.value}
-                                  >
-                                    {option.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-
-                            <div style={styles.formGroup}>
-                              <label style={styles.label}>Ngày bắt đầu</label>
-                              <input
-                                type="date"
-                                value={editStartDate}
-                                onChange={(event) =>
-                                  setEditStartDate(event.target.value)
-                                }
-                                style={styles.input}
-                                disabled={isBusy}
-                              />
-                              {editSchedule === "weekly" ? (
-                                <p style={styles.smallNote}>
-                                  Lịch tuần hiện tại:{" "}
-                                  {getWeekdayLabelFromDate(editStartDate)}
-                                </p>
-                              ) : null}
-                            </div>
-
-                            <div style={styles.formGroup}>
-                              <label style={styles.label}>Trạng thái</label>
-                              <select
-                                value={editStatus}
-                                onChange={(event) =>
-                                  setEditStatus(
-                                    event.target.value as SubscriptionStatus,
-                                  )
-                                }
-                                style={styles.select}
-                                disabled={isBusy}
-                              >
-                                {STATUS_OPTIONS.map((option) => (
-                                  <option
-                                    key={option.value}
-                                    value={option.value}
-                                  >
-                                    {option.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          </div>
-
-                          <div style={styles.buttonRow}>
-                            <button
-                              type="button"
-                              style={{
-                                ...styles.primaryButton,
-                                opacity: isBusy ? 0.6 : 1,
-                              }}
-                              onClick={() => void handleSaveEdit(item)}
-                              disabled={isBusy}
-                            >
-                              {updatingId === item.subscriptionId
-                                ? "Đang lưu..."
-                                : "Lưu thay đổi"}
-                            </button>
-                            <button
-                              type="button"
-                              style={styles.secondaryButton}
-                              onClick={() => setEditingId(null)}
-                              disabled={isBusy}
-                            >
-                              Hủy chỉnh sửa
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div style={styles.buttonRow}>
-                          <button
-                            type="button"
-                            style={styles.secondaryButton}
-                            onClick={() => handleStartEdit(item)}
-                            disabled={isBusy}
-                          >
-                            Chỉnh sửa
-                          </button>
-                          <button
-                            type="button"
-                            style={styles.destructiveButton}
-                            onClick={() => void handleDelete(item)}
-                            disabled={isBusy}
-                          >
-                            {deletingId === item.subscriptionId
-                              ? "Đang hủy..."
-                              : "Hủy đơn"}
-                          </button>
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
+                      ) : null}
+                    </span>
+                  </button>
+                ))}
               </div>
-            )}
-          </section>
+
+              {loading ? (
+                <div className={styles.emptyCard} role="status">
+                  <p className={styles.emptyDesc}>
+                    Đang tải danh sách đơn định kỳ...
+                  </p>
+                </div>
+              ) : filteredSubscriptions.length === 0 ? (
+                <div className={styles.emptyCard}>
+                  <span className={styles.emptyIcon} aria-hidden="true">
+                    <CalendarClock size={22} />
+                  </span>
+                  <p className={styles.emptyTitle}>
+                    {filterStatus === "all"
+                      ? "Chưa có lịch đặt định kỳ nào"
+                      : "Không có lịch định kỳ ở trạng thái này"}
+                  </p>
+                  <p className={styles.emptyDesc}>
+                    Đặt lịch giao hàng tuần cho các món hay dùng như rau sạch,
+                    trái cây hay trứng để tiết kiệm thời gian chọn lại mỗi lần.
+                  </p>
+                </div>
+              ) : (
+                <div className={styles.listGrid}>
+                  {filteredSubscriptions.map((item) => {
+                    const product = productMap.get(item.productId);
+                    const isEditing = editingId === item.subscriptionId;
+                    const isBusy = busyId === item.subscriptionId;
+                    const daysLeft =
+                      item.status === "active"
+                        ? diffDaysFromToday(item.nextDeliveryPreview)
+                        : null;
+                    const isDueToday = daysLeft !== null && daysLeft <= 0;
+                    const isSoon = daysLeft !== null && daysLeft > 0 && daysLeft <= 3;
+                    const productHref = `/product-detail/${item.productId}?backTo=${encodeURIComponent("/subscriptions")}`;
+
+                    return (
+                      <article
+                        key={item.subscriptionId}
+                        className={`${styles.subCard} ${
+                          isDueToday
+                            ? styles.subCardDue
+                            : item.status === "paused"
+                              ? styles.subCardPaused
+                              : item.status === "cancelled"
+                                ? styles.subCardCancelled
+                                : ""
+                        }`}
+                      >
+                        <div className={styles.subTop}>
+                          <div className={styles.subProduct}>
+                            <Link href={productHref} className={styles.subThumb}>
+                              {product?.imageUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={product.imageUrl}
+                                  alt={product.name}
+                                />
+                              ) : (
+                                <StorefrontArt
+                                  name={product?.name ?? "Sản phẩm"}
+                                />
+                              )}
+                            </Link>
+                            <div className={styles.subInfo}>
+                              <Link
+                                href={productHref}
+                                className={styles.subName}
+                              >
+                                {product?.name ??
+                                  "Sản phẩm hiện không còn trong danh mục"}
+                              </Link>
+                              <div className={styles.subMetaRow}>
+                                {product?.price !== null &&
+                                product?.price !== undefined ? (
+                                  <span className={styles.subPrice}>
+                                    {formatVnd(product.price)}
+                                    {product.unit ? ` / ${product.unit}` : ""}
+                                  </span>
+                                ) : null}
+                                <Link
+                                  href={productHref}
+                                  className={styles.viewProductLink}
+                                >
+                                  <span>Xem sản phẩm</span>
+                                  <ChevronRight size={13} aria-hidden="true" />
+                                </Link>
+                              </div>
+                            </div>
+                          </div>
+
+                          <span
+                            className={`${styles.statusBadge} ${
+                              item.status === "active"
+                                ? styles.statusActive
+                                : item.status === "paused"
+                                  ? styles.statusPaused
+                                  : styles.statusCancelled
+                            }`}
+                          >
+                            {formatStatusLabel(item.status)}
+                          </span>
+                        </div>
+
+                        {item.status === "active" ? (
+                          <div className={styles.countdownStrip}>
+                            <span className={styles.countdownLeft}>
+                              <BellRing size={15} aria-hidden="true" />
+                              <span>
+                                Đợt giao tới:{" "}
+                                {formatDateVi(item.nextDeliveryPreview)}
+                                {getWeekdayLabel(item.nextDeliveryPreview)
+                                  ? ` (${getWeekdayLabel(item.nextDeliveryPreview)})`
+                                  : ""}
+                              </span>
+                            </span>
+                            {daysLeft !== null ? (
+                              <span
+                                className={`${styles.countdownPill} ${
+                                  isDueToday
+                                    ? styles.countdownDue
+                                    : isSoon
+                                      ? styles.countdownSoon
+                                      : styles.countdownNormal
+                                }`}
+                              >
+                                {isDueToday
+                                  ? "Đến hạn hôm nay"
+                                  : `Còn ${daysLeft} ngày`}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
+
+                        <div className={styles.detailsRow}>
+                          <span>
+                            Tần suất:{" "}
+                            <strong>{formatScheduleLabel(item.schedule)}</strong>
+                          </span>
+                          <span>
+                            Bắt đầu:{" "}
+                            <strong>{formatDateVi(item.startDate)}</strong>
+                          </span>
+                        </div>
+
+                        {isEditing ? (
+                          <div className={styles.editBox}>
+                            <div className={styles.editGrid}>
+                              <div className={styles.field}>
+                                <label className={styles.label}>Tần suất</label>
+                                <select
+                                  className={styles.select}
+                                  value={editSchedule}
+                                  disabled={isBusy}
+                                  onChange={(e) =>
+                                    setEditSchedule(
+                                      e.target.value as ScheduleValue,
+                                    )
+                                  }
+                                >
+                                  {SCHEDULE_OPTIONS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+
+                              <div className={styles.field}>
+                                <label className={styles.label}>
+                                  Ngày bắt đầu mới
+                                </label>
+                                <input
+                                  type="date"
+                                  className={styles.dateInput}
+                                  value={editStartDate}
+                                  disabled={isBusy}
+                                  onChange={(e) =>
+                                    setEditStartDate(e.target.value)
+                                  }
+                                />
+                              </div>
+                            </div>
+
+                            <div className={styles.actionRow}>
+                              <button
+                                type="button"
+                                className={styles.actionBtnPrimary}
+                                disabled={isBusy}
+                                onClick={() => void handleSaveEdit(item)}
+                              >
+                                <Check size={14} aria-hidden="true" />
+                                <span>
+                                  {isBusy ? "Đang lưu..." : "Lưu lịch mới"}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                className={styles.actionBtn}
+                                disabled={isBusy}
+                                onClick={() => setEditingId(null)}
+                              >
+                                Hủy
+                              </button>
+                            </div>
+                          </div>
+                        ) : item.status !== "cancelled" ? (
+                          <div className={styles.actionRow}>
+                            {item.status === "active" &&
+                            (isDueToday || isSoon) ? (
+                              <button
+                                type="button"
+                                className={styles.actionBtnPrimary}
+                                disabled={isBusy}
+                                onClick={() => void handleOrderNowToCart(item)}
+                              >
+                                <ShoppingCart size={14} aria-hidden="true" />
+                                <span>
+                                  {isDueToday
+                                    ? "Đặt giao hôm nay"
+                                    : "Thêm vào giỏ ngay"}
+                                </span>
+                              </button>
+                            ) : null}
+
+                            <button
+                              type="button"
+                              className={styles.actionBtn}
+                              disabled={isBusy}
+                              onClick={() => void handleTogglePause(item)}
+                            >
+                              {item.status === "paused" ? (
+                                <>
+                                  <PlayCircle size={14} aria-hidden="true" />
+                                  <span>Tiếp tục lịch</span>
+                                </>
+                              ) : (
+                                <>
+                                  <PauseCircle size={14} aria-hidden="true" />
+                                  <span>Tạm dừng</span>
+                                </>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              className={styles.actionBtn}
+                              disabled={isBusy}
+                              onClick={() => handleStartEdit(item)}
+                            >
+                              <Pencil size={14} aria-hidden="true" />
+                              <span>Đổi lịch</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              className={styles.actionBtnDanger}
+                              disabled={isBusy}
+                              onClick={() => void handleDelete(item)}
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                              <span>Hủy lịch</span>
+                            </button>
+                          </div>
+                        ) : null}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
         </main>
 
         <NavigationBar />

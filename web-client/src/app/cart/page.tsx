@@ -1,5 +1,3 @@
-import { redirect } from "next/navigation";
+import CartPage from "../../../frontend/orders/components/CartPage";
 
-export default function CartPage() {
-  redirect("/orders");
-}
+export default CartPage;
