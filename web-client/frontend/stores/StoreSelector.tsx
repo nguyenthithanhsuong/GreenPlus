@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useQuery } from "@tanstack/react-query";
 import {
   ChevronDown,
   LocateFixed,
@@ -18,6 +19,10 @@ import {
   selectedStoreId,
 } from "@/lib/stores/store-selection";
 import { useAuthStore } from "@/lib/stores/authStore";
+import { useSelectedStoreId } from "@/lib/stores/use-selected-store";
+import CustomerReadFeedback from "../shared/components/CustomerReadFeedback";
+
+const EMPTY_STORES: ActiveStore[] = [];
 
 export default function StoreSelector() {
   const authUser = useAuthStore((state) =>
@@ -25,11 +30,28 @@ export default function StoreSelector() {
   );
   const triggerRef = useRef<HTMLDivElement | null>(null);
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
-  const [stores, setStores] = useState<ActiveStore[]>([]);
-  const [id, setId] = useState<string | null>(null);
+  const id = useSelectedStoreId();
+  const storeQuery = useQuery({
+    queryKey: ["customer-active-stores"],
+    queryFn: async ({ signal }): Promise<ActiveStore[]> => {
+      const response = await fetch("/api/stores", { cache: "no-store", signal });
+      if (!response.ok) throw new Error("Không tải được cửa hàng");
+      const data = (await response.json()) as { items?: ActiveStore[] };
+      if (!Array.isArray(data.items)) throw new Error("Không tải được cửa hàng");
+      return data.items;
+    },
+    // Preserve the displayed store across navigation, while still checking
+    // the current active list whenever a picker mounts.
+    staleTime: 0,
+    gcTime: 30 * 60_000,
+    refetchOnMount: "always",
+    retry: false,
+  });
+  const stores = storeQuery.data ?? EMPTY_STORES;
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const errorMessage = error;
   const [suggested, setSuggested] = useState<string | null>(null);
   const [addressDraft, setAddressDraft] = useState<{
     userId: string | null;
@@ -46,7 +68,6 @@ export default function StoreSelector() {
   const [resolvedAddress, setResolvedAddress] = useState("");
 
   const choose = useCallback((storeId: string) => {
-    setId(storeId);
     selectStore(storeId);
     setOpen(false);
     setError("");
@@ -82,7 +103,6 @@ export default function StoreSelector() {
               // Do not replace a saved, valid store choice with a GPS suggestion.
               const saved = selectedStoreId();
               if (!list.some((store) => store.store_id === saved)) {
-                setId(closest.store.store_id);
                 selectStore(closest.store.store_id);
               }
             }
@@ -120,43 +140,27 @@ export default function StoreSelector() {
   );
 
   useEffect(() => {
+    if (!storeQuery.isSuccess) return;
     let active = true;
-    void fetch("/api/stores", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Không tải được cửa hàng");
-        return response.json();
-      })
-      .then((data: { items?: ActiveStore[] }) => {
-        if (!active) return;
-        const list = Array.isArray(data.items) ? data.items : [];
-        setStores(list);
-        const saved = selectedStoreId();
-        const chosen =
-          list.find((store) => store.store_id === saved) ??
-          (list.length === 1 ? list[0] : null);
-        if (chosen) {
-          setId(chosen.store_id);
-          if (saved !== chosen.store_id) selectStore(chosen.store_id);
-        } else if (saved) {
-          // A deleted/disabled store must not remain the tenant for later requests.
-          setId(null);
-          clearSelectedStore();
-        }
-        // Started after async API resolution, not synchronously in an effect.
-        if (list.length > 1) recommend(list, false, () => active);
-      })
-      .catch((reason: unknown) => {
-        if (active)
-          setError(
-            reason instanceof Error
-              ? reason.message
-              : "Không tải được cửa hàng",
-          );
+    const saved = selectedStoreId();
+    const chosen =
+      stores.find((store) => store.store_id === saved) ??
+      (stores.length === 1 ? stores[0] : null);
+    if (chosen) {
+      if (saved !== chosen.store_id) selectStore(chosen.store_id);
+    } else if (saved) {
+      // A deleted/disabled store must not remain the tenant for later requests.
+      clearSelectedStore();
+    }
+    if (stores.length > 1) {
+      void Promise.resolve().then(() => {
+        if (active) recommend(stores, false, () => active);
       });
+    }
     return () => {
       active = false;
     };
-  }, [recommend]);
+  }, [recommend, stores, storeQuery.isSuccess, storeQuery.dataUpdatedAt]);
 
   const locateFromAddress = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -261,7 +265,7 @@ export default function StoreSelector() {
         }`}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-black text-[color:var(--gp-on-surface)]">
+          <h2 className="text-xl font-black text-[color:var(--gp-on-surface)]" style={{ fontSize: "var(--gp-customer-type-dialog-title-size)", fontWeight: "var(--gp-customer-type-heading-weight)" }}>
             Mua sắm tại cửa hàng
           </h2>
           <button
@@ -273,14 +277,14 @@ export default function StoreSelector() {
             <X size={20} />
           </button>
         </div>
-        <p className="mt-2 text-sm text-[color:var(--gp-muted-text)]">
+        <p className="mt-2 text-sm text-[color:var(--gp-muted-text)]" style={{ fontSize: "var(--gp-customer-type-size-14)" }}>
           Giá và tồn kho có thể khác nhau giữa các cửa hàng.
         </p>
         <button
           type="button"
           onClick={() => recommend(stores, true)}
           disabled={busy || stores.length === 0}
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--gp-accent-soft)] py-3 font-semibold text-[color:var(--gp-accent-text)] disabled:opacity-50"
+          className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--gp-accent-soft)] py-3 font-semibold text-[color:var(--gp-accent-text)] disabled:opacity-50" style={{ fontSize: "var(--gp-customer-type-size-14)", fontWeight: "var(--gp-customer-type-label-weight)" }}
         >
           <LocateFixed size={18} />
           {busy ? "Đang tìm cửa hàng..." : "Gợi ý cửa hàng gần tôi"}
@@ -307,33 +311,38 @@ export default function StoreSelector() {
             placeholder="Nhập địa chỉ của bạn..."
             autoComplete="street-address"
             maxLength={160}
-            className="min-w-0 flex-1 rounded-xl border border-[color:var(--gp-outline)] bg-[var(--gp-surface-muted)] px-3 py-3 text-sm text-[color:var(--gp-on-surface)] focus:border-[color:var(--gp-accent-ring)] focus:outline-none"
+            className="min-w-0 flex-1 rounded-xl border border-[color:var(--gp-outline)] bg-[var(--gp-surface-muted)] px-3 py-3 text-sm text-[color:var(--gp-on-surface)] focus:border-[color:var(--gp-accent-ring)] focus:outline-none" style={{ fontSize: "var(--gp-customer-type-size-14)" }}
           />
           <button
             type="submit"
             disabled={busy || !address.trim()}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--gp-primary)] px-4 py-3 text-sm font-bold text-[color:var(--gp-on-primary)] disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--gp-primary)] px-4 py-3 text-sm font-bold text-[color:var(--gp-on-primary)] disabled:opacity-50" style={{ fontSize: "var(--gp-customer-type-size-14)", fontWeight: "var(--gp-customer-type-button-weight)" }}
           >
             <Search size={17} />
             Tìm địa chỉ
           </button>
         </form>
-        <p className="mt-2 text-xs text-[color:var(--gp-muted-text)]">
+        <p className="mt-2 text-xs text-[color:var(--gp-muted-text)]" style={{ fontSize: "var(--gp-customer-type-size-12)" }}>
           {authUser?.address?.trim() && addressDraft?.userId !== authUserId
             ? "Đã điền địa chỉ từ hồ sơ. Bạn có thể sửa và bấm Tìm địa chỉ để nhận gợi ý cửa hàng gần nhất. "
             : "Nhập địa chỉ của bạn để nhận gợi ý cửa hàng gần nhất. "}
           Bạn vẫn tự chọn cửa hàng bên dưới.
         </p>
         {resolvedAddress && (
-          <p className="mt-2 text-sm text-[color:var(--gp-accent-text)]">
+          <p className="mt-2 text-sm text-[color:var(--gp-accent-text)]" style={{ fontSize: "var(--gp-customer-type-size-14)" }}>
             Địa chỉ tìm thấy: {resolvedAddress}
           </p>
         )}
-        {error && (
-          <p role="alert" className="mt-3 text-sm text-[color:var(--gp-danger)]">
-            {error}
+        {errorMessage && (
+          <p role="alert" className="mt-3 text-sm text-[color:var(--gp-danger)]" style={{ fontSize: "var(--gp-customer-type-size-14)" }}>
+            {errorMessage}
           </p>
         )}
+        {storeQuery.isPending ? (
+          <CustomerReadFeedback className="mt-4" message="Đang tải danh sách cửa hàng…" />
+        ) : storeQuery.isError ? (
+          <CustomerReadFeedback className="mt-4" error message={stores.length ? "Chưa cập nhật được danh sách cửa hàng. Danh sách đã tải vẫn được giữ lại." : "Không tải được danh sách cửa hàng."} pending={storeQuery.isFetching} onRetry={() => void storeQuery.refetch()} />
+        ) : null}
         <ul className="mt-4 space-y-3">
           {stores.map((store) => (
             <li key={store.store_id}>
@@ -347,15 +356,15 @@ export default function StoreSelector() {
                   className="mt-1 shrink-0 text-emerald-600"
                 />
                 <span>
-                  <span className="block font-bold text-[color:var(--gp-on-surface)]">
+                  <span className="block font-bold text-[color:var(--gp-on-surface)]" style={{ fontSize: "var(--gp-customer-type-store-name-size)", fontWeight: "var(--gp-customer-type-label-weight)" }}>
                     {store.name}
                     {suggested === store.store_id && (
-                      <span className="ml-2 rounded-full bg-lime-200 px-2 py-0.5 text-xs text-emerald-900">
+                      <span className="ml-2 rounded-full bg-lime-200 px-2 py-0.5 text-xs text-emerald-900" style={{ fontSize: "var(--gp-customer-type-size-12)" }}>
                         Gần bạn nhất
                       </span>
                     )}
                   </span>
-                  <span className="mt-1 block text-xs text-[color:var(--gp-muted-text)]">
+                  <span className="mt-1 block text-xs text-[color:var(--gp-muted-text)]" style={{ fontSize: "var(--gp-customer-type-size-12)" }}>
                     {formatStoreAddress(store)}
                   </span>
                 </span>
@@ -363,8 +372,8 @@ export default function StoreSelector() {
             </li>
           ))}
         </ul>
-        {stores.length === 0 && (
-          <p className="py-6 text-center text-[color:var(--gp-muted-text)]">
+        {storeQuery.isSuccess && stores.length === 0 && (
+          <p className="py-6 text-center text-[color:var(--gp-muted-text)]" style={{ fontSize: "var(--gp-customer-type-size-14)" }}>
             Không có cửa hàng đang hoạt động.
           </p>
         )}
@@ -382,7 +391,7 @@ export default function StoreSelector() {
           setOpen(true);
         }}
         className="flex w-full items-center justify-center gap-2 rounded-xl px-2 py-2 text-sm font-semibold text-[color:var(--gp-on-surface)] hover:bg-[var(--gp-accent-soft)]"
-        aria-label="Chọn cửa hàng mua sắm"
+        aria-label="Chọn cửa hàng mua sắm" style={{ fontSize: "var(--gp-customer-type-size-14)", fontWeight: "var(--gp-customer-type-label-weight)" }}
       >
         <MapPin size={18} className="shrink-0 text-emerald-600" />
         <span className="max-w-[230px] truncate">

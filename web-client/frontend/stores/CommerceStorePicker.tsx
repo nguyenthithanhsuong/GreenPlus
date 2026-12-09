@@ -16,7 +16,7 @@ export default function CommerceStorePicker() {
       {!storeId && (
         <p
           role="status"
-          className="px-2 pb-1 text-center text-xs text-amber-800"
+          className="px-2 pb-1 text-center text-xs text-amber-800" style={{ fontSize: "var(--gp-customer-type-size-12)" }}
         >
           Vui lòng chọn cửa hàng để xem giỏ hàng và đơn hàng của cửa hàng đó.
         </p>
