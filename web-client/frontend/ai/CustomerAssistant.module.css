@@ -26,7 +26,7 @@
 .launcher:hover { background: var(--gp-accent-hover, #065f46); transform: translateY(-2px) scale(1.03); box-shadow: 0 12px 28px rgba(6, 78, 59, 0.36); }
 .launcher:active { transform: scale(.95); }
 .launcher:focus-visible, .close:focus-visible { outline: 3px solid var(--gp-accent-ring, #34d399); outline-offset: 3px; }
-.launcherLabel { display: none; font-size: 14px; font-weight: 700; }
+.launcherLabel { display: none; font-size: var(--gp-customer-type-size-14); font-weight: var(--gp-customer-type-button-weight); }
 
 /* Other purchase/store dialogs take priority over a support shortcut. */
 :global(body:has([role="dialog"], dialog[open])) .launcher { visibility: hidden; }
@@ -54,8 +54,8 @@
 .header { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--gp-outline, #d5e9dc); }
 .identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .identity > svg { flex-shrink: 0; color: var(--gp-accent-text, #059669); }
-.identity h2 { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.4; }
-.identity p { margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: var(--gp-muted-text, #526b5b); }
+.identity h2 { margin: 0; font-size: var(--gp-customer-type-ai-assistant-title-size); font-weight: var(--gp-customer-type-heading-weight); line-height: 1.4; }
+.identity p { margin: 2px 0 0; font-size: var(--gp-customer-type-size-12); line-height: 1.4; color: var(--gp-muted-text, #526b5b); }
 .close { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: inherit; cursor: pointer; }
 .close:hover { background: #05966918; }
 .content { flex: 1; min-height: 0; overflow: hidden; }

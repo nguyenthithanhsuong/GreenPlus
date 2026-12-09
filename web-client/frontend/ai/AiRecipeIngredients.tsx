@@ -86,13 +86,13 @@ export default function AiRecipeIngredients({
 
   return (
     <div className="space-y-2.5 border-t border-[var(--gp-outline)] pt-3">
-      <p className="text-xs font-bold uppercase tracking-wide text-[var(--gp-muted-text)]">
+      <p className="text-xs font-bold uppercase tracking-wide text-[var(--gp-muted-text)]" style={{ fontSize: "var(--gp-customer-type-size-12)", fontWeight: "var(--gp-customer-type-label-weight)" }}>
         Mua nhanh nguyên liệu còn thiếu
       </p>
       {message ? (
         <p
           role="status"
-          className="rounded-xl border border-[var(--gp-accent-ring)] bg-[var(--gp-accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--gp-accent-text)]"
+          className="rounded-xl border border-[var(--gp-accent-ring)] bg-[var(--gp-accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--gp-accent-text)]" style={{ fontSize: "var(--gp-customer-type-size-12)", fontWeight: "var(--gp-customer-type-label-weight)" }}
         >
           {message}
         </p>
@@ -104,32 +104,32 @@ export default function AiRecipeIngredients({
             className="rounded-xl border border-[var(--gp-outline)] bg-[var(--gp-surface-muted)] p-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-[var(--gp-on-surface)]">
+              <span className="text-sm font-semibold text-[var(--gp-on-surface)]" style={{ fontSize: "var(--gp-customer-type-size-14)", fontWeight: "var(--gp-customer-type-label-weight)" }}>
                 {name}
               </span>
               <button
                 type="button"
                 disabled={Boolean(busy)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--gp-outline)] bg-[var(--gp-surface)] px-2.5 py-1.5 text-xs font-bold text-[var(--gp-accent-text)] transition hover:border-[var(--gp-accent-ring)] disabled:opacity-50"
-                onClick={() => void lookup(name)}
+                onClick={() => void lookup(name)} style={{ fontSize: "var(--gp-customer-type-size-12)", fontWeight: "var(--gp-customer-type-button-weight)" }}
               >
                 <Search size={13} aria-hidden="true" />
                 <span>{busy === name ? "Đang tìm..." : "Tìm sản phẩm"}</span>
               </button>
             </div>
             {results[name] && !results[name].length ? (
-              <p className="mt-2 text-xs text-[var(--gp-muted-text)]">
+              <p className="mt-2 text-xs text-[var(--gp-muted-text)]" style={{ fontSize: "var(--gp-customer-type-size-12)" }}>
                 Chưa tìm thấy mặt hàng đang bán cho nguyên liệu này.
               </p>
             ) : null}
             {results[name]?.map((product) => (
               <div
                 key={product.productId}
-                className="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--gp-outline)] pt-2.5 text-sm"
+                className="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--gp-outline)] pt-2.5 text-sm" style={{ fontSize: "var(--gp-customer-type-size-14)" }}
               >
                 <span className="min-w-0 text-[var(--gp-on-surface)]">
-                  <span className="font-medium">{product.name}</span>
-                  <span className="ml-1.5 font-bold text-[var(--gp-accent-text)]">
+                  <span className="font-medium" style={{ fontWeight: "var(--gp-customer-type-weight-500)" }}>{product.name}</span>
+                  <span className="ml-1.5 font-bold text-[var(--gp-accent-text)]" style={{ fontWeight: "var(--gp-customer-type-weight-700)" }}>
                     {formatPrice(product.price)}
                   </span>
                 </span>
@@ -137,7 +137,7 @@ export default function AiRecipeIngredients({
                   type="button"
                   disabled={Boolean(busy)}
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--gp-primary)] px-3 py-1.5 text-xs font-bold text-[var(--gp-on-primary)] transition hover:brightness-105 disabled:opacity-50"
-                  onClick={() => void add(product)}
+                  onClick={() => void add(product)} style={{ fontSize: "var(--gp-customer-type-size-12)", fontWeight: "var(--gp-customer-type-button-weight)" }}
                 >
                   <ShoppingCart size={13} aria-hidden="true" />
                   <span>Thêm</span>

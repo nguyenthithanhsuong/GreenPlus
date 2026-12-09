@@ -31,8 +31,8 @@
 
 .metaHeading {
   margin: 0;
-  font-size: 18px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-ai-section-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
 }
 
@@ -44,8 +44,8 @@
   border-radius: 999px;
   background: var(--gp-accent-soft);
   color: var(--gp-accent-text);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-12);
+  font-weight: var(--gp-customer-type-label-weight);
 }
 
 .grid {
@@ -92,8 +92,8 @@
   border-radius: 999px;
   background: var(--gp-primary);
   color: var(--gp-on-primary);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--gp-customer-type-size-12);
+  font-weight: var(--gp-customer-type-price-weight);
   box-shadow: 0 6px 16px rgba(8, 71, 53, 0.28);
 }
 
@@ -107,8 +107,8 @@
 
 .productName {
   margin: 0;
-  font-size: 16px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-ai-promotion-name-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   line-height: 1.35;
   color: var(--gp-on-surface);
 }
@@ -118,7 +118,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--gp-customer-type-size-12);
   color: var(--gp-muted-text);
 }
 
@@ -128,8 +128,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-button-weight);
   color: var(--gp-accent-text);
 }
 
@@ -141,7 +141,7 @@
   background: var(--gp-surface);
   color: var(--gp-muted-text);
   text-align: center;
-  font-size: 14px;
+  font-size: var(--gp-customer-type-size-14);
   line-height: 1.6;
 }
 
@@ -216,5 +216,17 @@
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
+  }
+}
+
+/* Only this AI page adopts these heading values. */
+.page > div > header h1 {
+  font-size: var(--gp-customer-type-ai-page-size);
+  font-weight: var(--gp-customer-type-heading-weight);
+}
+
+@media (max-width: 640px) {
+  .page > div > header h1 {
+    font-size: var(--gp-customer-type-ai-page-compact-size);
   }
 }

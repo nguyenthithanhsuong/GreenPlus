@@ -37,8 +37,8 @@
 
 .cardTitle {
   margin: 0;
-  font-size: 16px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-ai-section-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
 }
 
@@ -49,8 +49,8 @@
 }
 
 .label {
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-on-surface);
 }
 
@@ -62,7 +62,7 @@
   background: var(--gp-surface-muted);
   color: var(--gp-on-surface);
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--gp-customer-type-size-14);
   line-height: 1.55;
   padding: 12px 14px;
   min-height: 112px;
@@ -90,8 +90,8 @@
   border-radius: 12px;
   border: 1px solid var(--gp-outline);
   background: var(--gp-surface-muted);
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-on-surface);
   cursor: pointer;
 }
@@ -108,8 +108,8 @@
 }
 
 .servingsLabel {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-on-surface);
 }
 
@@ -121,8 +121,8 @@
   background: var(--gp-surface);
   color: var(--gp-on-surface);
   padding: 0 10px;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-14);
+  font-weight: var(--gp-customer-type-button-weight);
   text-align: center;
 }
 
@@ -137,8 +137,8 @@
   border: none;
   background: var(--gp-primary);
   color: var(--gp-on-primary);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-14);
+  font-weight: var(--gp-customer-type-button-weight);
   cursor: pointer;
   transition: filter 160ms ease, opacity 160ms ease;
 }
@@ -169,8 +169,8 @@
   border: 1px solid var(--gp-danger, #dc2626);
   background: var(--gp-danger-soft, rgba(220, 38, 38, 0.1));
   color: var(--gp-danger, #dc2626);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-label-weight);
 }
 
 .emptyState {
@@ -199,15 +199,15 @@
 
 .emptyTitle {
   margin: 4px 0 0;
-  font-size: 16px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-ai-section-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
 }
 
 .emptyDesc {
   margin: 0;
   max-width: 420px;
-  font-size: 13.5px;
+  font-size: var(--gp-customer-type-size-13-5);
   line-height: 1.55;
   color: var(--gp-muted-text);
 }
@@ -238,8 +238,8 @@
 
 .recipeName {
   margin: 0;
-  font-size: 18px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-ai-recipe-name-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
   line-height: 1.35;
 }
@@ -256,8 +256,8 @@
   border-radius: 999px;
   background: var(--gp-accent-soft);
   color: var(--gp-accent-text);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-12);
+  font-weight: var(--gp-customer-type-label-weight);
 }
 
 .servingsBadge {
@@ -266,22 +266,22 @@
   background: var(--gp-surface-muted);
   border: 1px solid var(--gp-outline);
   color: var(--gp-muted-text);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-12);
+  font-weight: var(--gp-customer-type-label-weight);
 }
 
 .infoBlock {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 14px;
+  font-size: var(--gp-customer-type-size-14);
   line-height: 1.55;
   color: var(--gp-on-surface);
 }
 
 .blockLabel {
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-12-5);
+  font-weight: var(--gp-customer-type-label-weight);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--gp-muted-text);
@@ -293,7 +293,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 14px;
+  font-size: var(--gp-customer-type-size-14);
   line-height: 1.6;
   color: var(--gp-on-surface);
 }
@@ -307,8 +307,8 @@
   border-radius: 10px;
   background: var(--gp-accent-soft);
   color: var(--gp-accent-text);
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-button-weight);
   text-decoration: none;
 }
 
@@ -329,5 +329,17 @@
   .sidebar {
     position: sticky;
     top: 112px;
+  }
+}
+
+/* Only this AI page adopts these heading values. */
+.page > div > header h1 {
+  font-size: var(--gp-customer-type-ai-page-size);
+  font-weight: var(--gp-customer-type-heading-weight);
+}
+
+@media (max-width: 640px) {
+  .page > div > header h1 {
+    font-size: var(--gp-customer-type-ai-page-compact-size);
   }
 }

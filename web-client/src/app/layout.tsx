@@ -45,8 +45,10 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <PwaRegister />
-        <AppProviders><CustomerShell>{children}</CustomerShell></AppProviders>
-        <CustomerAssistant />
+        <AppProviders>
+          <CustomerShell>{children}</CustomerShell>
+          <CustomerAssistant />
+        </AppProviders>
         <ThemePreferences control={false} />
       </body>
     </html>
