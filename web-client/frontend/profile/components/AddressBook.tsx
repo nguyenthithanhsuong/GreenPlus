@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useAuthStore } from "@/lib/stores/authStore";
 import {
   AlertCircle,
   CheckCircle2,
@@ -12,63 +13,33 @@ import {
 } from "lucide-react";
 import AddressFormPanel from "../../addresses/AddressFormPanel";
 import type { SavedAddress } from "../../addresses/address-types";
+import { useCustomerAddresses } from "../../addresses/useCustomerAddresses";
 import NavigationBar from "../../dashboard/components/NavigationBar";
 import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
+import CustomerReadFeedback from "../../shared/components/CustomerReadFeedback";
 import styles from "./AddressBook.module.css";
 
 export default function AddressBook() {
-  const [items, setItems] = useState<SavedAddress[]>([]);
+  const sessionId = useAuthStore((state) => state.session?.session_id ?? "");
+  return <AddressBookContent key={sessionId} />;
+}
+
+function AddressBookContent() {
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const {
+    addresses: items,
+    loading,
+    error: loadError,
+    fetching,
+    refetch,
+    publishSavedAddress,
+    publishDeletedAddress,
+  } = useCustomerAddresses();
   const [editing, setEditing] = useState(false);
   const [editingItem, setEditingItem] = useState<SavedAddress | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-
-  const load = useCallback(async (signal?: AbortSignal) => {
-    try {
-      const r = await fetch("/api/account/addresses", {
-        cache: "no-store",
-        signal,
-      });
-      const d = (await r.json()) as { items?: SavedAddress[]; error?: string };
-      if (!r.ok) throw new Error(d.error || "Không tải được sổ địa chỉ.");
-      if (!signal?.aborted) setItems(d.items ?? []);
-    } catch (e) {
-      if (!signal?.aborted) {
-        setError(e instanceof Error ? e.message : "Không tải được sổ địa chỉ.");
-      }
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/account/addresses", {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (r) => {
-        const d = (await r.json()) as { items?: SavedAddress[]; error?: string };
-        if (!r.ok) throw new Error(d.error || "Không tải được sổ địa chỉ.");
-        return d.items ?? [];
-      })
-      .then((list) => {
-        if (!controller.signal.aborted) setItems(list);
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) {
-          setError(
-            e instanceof Error ? e.message : "Không tải được sổ địa chỉ.",
-          );
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, []);
 
   function openForm(item?: SavedAddress) {
     setEditing(true);
@@ -88,10 +59,12 @@ export default function AddressBook() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: item.id }),
       });
-      const d = (await r.json()) as { error?: string };
-      if (!r.ok) throw new Error(d.error || "Không đặt được địa chỉ mặc định.");
+      const d = (await r.json()) as SavedAddress & { error?: string };
+      if (!r.ok || !d.id) {
+        throw new Error(d.error || "Không đặt được địa chỉ mặc định.");
+      }
+      await publishSavedAddress(d);
       setNotice(`Đã đặt "${item.label}" làm địa chỉ mặc định.`);
-      await load();
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "Không đặt được địa chỉ mặc định.",
@@ -114,12 +87,12 @@ export default function AddressBook() {
       });
       const d = (await r.json()) as { error?: string };
       if (!r.ok) throw new Error(d.error || "Không xóa được địa chỉ.");
+      await publishDeletedAddress(item.id);
       if (editingItem?.id === item.id) {
         setEditing(false);
         setEditingItem(null);
       }
       setNotice("Đã xóa địa chỉ khỏi sổ.");
-      await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Không xóa được địa chỉ.");
     } finally {
@@ -157,6 +130,8 @@ export default function AddressBook() {
               <span>{error}</span>
             </div>
           ) : null}
+
+          {loadError ? <CustomerReadFeedback error message={items.length ? "Chưa cập nhật được sổ địa chỉ. Các địa chỉ đã tải vẫn được giữ lại." : "Không tải được sổ địa chỉ."} pending={fetching} onRetry={() => void refetch()} /> : null}
 
           {notice ? (
             <div
@@ -247,6 +222,8 @@ export default function AddressBook() {
                     );
                   })}
                 </div>
+              ) : loadError ? null : !isAuthenticated ? (
+                <CustomerReadFeedback message="Vui lòng đăng nhập để xem sổ địa chỉ." />
               ) : (
                 <div className={styles.emptyCard}>
                   <span className={styles.pinIcon} aria-hidden="true">
@@ -294,7 +271,7 @@ export default function AddressBook() {
                     setEditing(false);
                     setEditingItem(null);
                   }}
-                  onSaved={async () => {
+                  onSaved={() => {
                     setEditing(false);
                     setEditingItem(null);
                     setNotice(
@@ -302,7 +279,6 @@ export default function AddressBook() {
                         ? "Đã cập nhật địa chỉ giao hàng."
                         : "Đã thêm địa chỉ mới vào sổ.",
                     );
-                    await load();
                   }}
                 />
               </section>

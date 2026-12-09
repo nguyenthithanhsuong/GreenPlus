@@ -26,7 +26,8 @@ import {
 import { storeFetch } from "@/lib/stores/store-fetch";
 import { useSelectedStoreId } from "@/lib/stores/use-selected-store";
 import AddressPickerModal from "../../addresses/AddressPickerModal";
-import type { SavedAddress } from "../../addresses/address-types";
+import CustomerReadFeedback from "../../shared/components/CustomerReadFeedback";
+import { useCustomerAddresses } from "../../addresses/useCustomerAddresses";
 import { acquireBodyScrollLock } from "../../shared/body-scroll-lock";
 import { StorefrontArt } from "../../shared/components/StorefrontProductCard";
 import styles from "./QuickCheckoutDrawer.module.css";
@@ -36,6 +37,7 @@ function formatPrice(value: number): string {
 }
 
 export default function QuickCheckoutDrawer() {
+  const sessionId = useAuthStore((state) => state.session?.session_id ?? "");
   const item = useQuickCheckoutStore((state) => state.item);
   const closeQuickCheckout = useQuickCheckoutStore(
     (state) => state.closeQuickCheckout,
@@ -45,7 +47,7 @@ export default function QuickCheckoutDrawer() {
 
   return (
     <QuickCheckoutDrawerContent
-      key={`${item.productId}-${item.initialQuantity ?? 1}`}
+      key={`${sessionId}-${item.productId}-${item.initialQuantity ?? 1}`}
       item={item}
       onClose={closeQuickCheckout}
     />
@@ -73,8 +75,12 @@ function QuickCheckoutDrawerContent({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
-  const [chosenAddressId, setChosenAddressId] = useState("");
+  const { addresses: savedAddresses, ready: addressesReady, error: addressLoadError, fetching: addressesFetching, refetch: refetchAddresses } = useCustomerAddresses();
+  const addressStatusLabel = addressLoadError ? "Chưa tải được địa chỉ" : "Đang tải địa chỉ...";
+  const [addressChoice, setAddressChoice] = useState<{
+    userId: string;
+    id: string;
+  }>({ userId: "", id: "" });
   const [addressModalOpen, setAddressModalOpen] = useState(false);
   const [addressModalMode, setAddressModalMode] = useState<"list" | "create">(
     "list",
@@ -82,6 +88,7 @@ function QuickCheckoutDrawerContent({
   const [quoteRetryTick, setQuoteRetryTick] = useState(0);
 
   const activeUser = user?.user_id ?? "";
+  const chosenAddressId = addressChoice.userId === activeUser ? addressChoice.id : "";
   const activeAddress =
     chosenAddressId === "profile"
       ? undefined
@@ -111,26 +118,6 @@ function QuickCheckoutDrawerContent({
     };
   }, [onClose, addressModalOpen]);
 
-  // Load saved addresses
-  useEffect(() => {
-    if (!activeUser || !isAuthenticated) return;
-    const controller = new AbortController();
-    fetch("/api/account/addresses", {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (r) => (r.ok ? await r.json() : { items: [] }))
-      .then((d: { items?: SavedAddress[] }) => {
-        if (!controller.signal.aborted && Array.isArray(d.items)) {
-          setSavedAddresses(d.items);
-        }
-      })
-      .catch(() => {
-        // Fallback to profile address
-      });
-    return () => controller.abort();
-  }, [activeUser, isAuthenticated]);
-
   const shippingQuoteKey = JSON.stringify([
     storeId,
     activeUser,
@@ -139,6 +126,7 @@ function QuickCheckoutDrawerContent({
     activeAddress?.latitude,
     activeAddress?.longitude,
     isAuthenticated,
+    addressesReady,
     quoteRetryTick,
   ]);
 
@@ -153,16 +141,16 @@ function QuickCheckoutDrawerContent({
   }>({ key: "", quote: null, error: null });
 
   const shippingQuote =
-    shippingState.key === shippingQuoteKey ? shippingState.quote : null;
+    addressesReady && shippingState.key === shippingQuoteKey ? shippingState.quote : null;
   const shippingQuoteError =
     shippingState.key === shippingQuoteKey ? shippingState.error : null;
   const shippingQuoteLoading =
-    Boolean(storeId && hasDeliveryAddress && isAuthenticated) &&
-    shippingState.key !== shippingQuoteKey;
+    Boolean(storeId && isAuthenticated) &&
+    (!addressesReady || (hasDeliveryAddress && shippingState.key !== shippingQuoteKey));
   const deliveryFee = shippingQuote?.fee ?? 0;
 
   useEffect(() => {
-    if (!storeId || !activeDeliveryAddress || !isAuthenticated) return;
+    if (!storeId || !activeDeliveryAddress || !isAuthenticated || !addressesReady) return;
     const controller = new AbortController();
     storeFetch("/api/shipping/quote", {
       method: "POST",
@@ -221,6 +209,7 @@ function QuickCheckoutDrawerContent({
     activeDeliveryAddress,
     activeAddress?.id,
     isAuthenticated,
+    addressesReady,
     shippingQuoteKey,
   ]);
 
@@ -248,6 +237,7 @@ function QuickCheckoutDrawerContent({
       setError("Vui lòng chọn cửa hàng trước khi đặt hàng.");
       return;
     }
+    if (!addressesReady) return;
     if (!hasDeliveryAddress) {
       setAddressModalMode("create");
       setAddressModalOpen(true);
@@ -347,13 +337,15 @@ function QuickCheckoutDrawerContent({
 
   const ctaLabel = saving
     ? "Đang tạo đơn hàng..."
-    : !hasDeliveryAddress
-      ? "Thêm địa chỉ để đặt hàng"
-      : shippingQuoteLoading
-        ? "Đang tính phí giao hàng..."
-        : !shippingQuote
-          ? "Chưa tính được phí giao hàng"
-          : `Đặt hàng ngay · ${formatPrice(pricing.subtotal + deliveryFee)}`;
+    : !addressesReady
+      ? addressStatusLabel
+      : !hasDeliveryAddress
+        ? "Thêm địa chỉ để đặt hàng"
+        : shippingQuoteLoading
+          ? "Đang tính phí giao hàng..."
+          : !shippingQuote
+            ? "Chưa tính được phí giao hàng"
+            : `Đặt hàng ngay · ${formatPrice(pricing.subtotal + deliveryFee)}`;
 
   return (
     <>
@@ -391,6 +383,7 @@ function QuickCheckoutDrawerContent({
           </header>
 
           <div className={styles.body}>
+            {addressLoadError ? <CustomerReadFeedback error message={savedAddresses.length ? "Chưa cập nhật được sổ địa chỉ. Các địa chỉ đã tải vẫn được giữ lại." : "Không tải được sổ địa chỉ."} pending={addressesFetching} onRetry={() => void refetchAddresses()} /> : null}
             {error ? (
               <p className={styles.errorBox} role="alert">
                 {error}
@@ -521,6 +514,7 @@ function QuickCheckoutDrawerContent({
                       className={styles.addressCard}
                       title="Nhấn để chọn hoặc đổi địa chỉ giao hàng"
                       aria-label="Chọn hoặc đổi địa chỉ giao hàng"
+                      disabled={!addressesReady}
                       onClick={() => {
                         setAddressModalMode(
                           savedAddresses.length > 0 ? "list" : "create",
@@ -557,11 +551,12 @@ function QuickCheckoutDrawerContent({
                     <div className={styles.warnBox}>
                       <p className={styles.warnTitle}>
                         <AlertTriangle size={14} aria-hidden="true" />
-                        <span>Chưa có địa chỉ giao hàng</span>
+                        <span>{addressesReady ? "Chưa có địa chỉ giao hàng" : addressStatusLabel}</span>
                       </p>
                       <button
                         type="button"
                         className={styles.warnCta}
+                        disabled={!addressesReady}
                         onClick={() => {
                           setAddressModalMode("create");
                           setAddressModalOpen(true);
@@ -633,7 +628,9 @@ function QuickCheckoutDrawerContent({
                   <div className={styles.summaryRow}>
                     <span>Phí giao hàng</span>
                     <span className={styles.summaryVal}>
-                      {!hasDeliveryAddress
+                      {!addressesReady
+                        ? addressStatusLabel
+                        : !hasDeliveryAddress
                         ? "Chưa có địa chỉ"
                         : shippingQuoteLoading
                           ? "Đang tính..."
@@ -694,18 +691,15 @@ function QuickCheckoutDrawerContent({
         initialMode={addressModalMode}
         onClose={() => setAddressModalOpen(false)}
         onSelect={(addr) => {
-          setChosenAddressId(addr.id);
-          setError(null);
-        }}
-        onAddressesChanged={(nextAddresses, chosen) => {
-          setSavedAddresses(nextAddresses);
-          setChosenAddressId(chosen.id);
+          setAddressChoice({ userId: activeUser, id: addr.id });
           setQuoteRetryTick((n) => n + 1);
           setError(null);
+        }}
+        onSaved={(addr) => {
           showToast({
             tone: "success",
             title: "Đã chọn địa chỉ giao hàng",
-            description: `${chosen.label}: ${chosen.address}`,
+            description: `${addr.label}: ${addr.address}`,
           });
         }}
       />

@@ -20,6 +20,7 @@ import {
 } from "./address-types";
 import type { MapPinPoint } from "./MiniAddressMap";
 import SearchableSelect from "./SearchableSelect";
+import { useCustomerAddresses } from "./useCustomerAddresses";
 import styles from "./AddressFormPanel.module.css";
 
 const MiniAddressMap = dynamic(() => import("./MiniAddressMap"), {
@@ -48,6 +49,7 @@ export default function AddressFormPanel({
   onCancel,
   onSaved,
 }: AddressFormPanelProps) {
+  const { publishSavedAddress } = useCustomerAddresses();
   const initialLabel = initialAddress?.label?.trim() || "Nhà riêng";
   const initialIsPreset = (LABEL_PRESETS as readonly string[]).includes(
     initialLabel,
@@ -294,6 +296,7 @@ export default function AddressFormPanel({
       if (!response.ok || !data.id) {
         throw new Error(data.error || "Không lưu được địa chỉ giao hàng.");
       }
+      await publishSavedAddress(data);
       await onSaved(data);
     } catch (err) {
       setError(

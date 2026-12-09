@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAuthStore } from "@/lib/stores/authStore";
 import {
   ArrowLeft,
   Check,
@@ -11,8 +12,10 @@ import {
 } from "lucide-react";
 import type { SavedAddress } from "./address-types";
 import AddressFormPanel from "./AddressFormPanel";
+import { useCustomerAddresses } from "./useCustomerAddresses";
 import { acquireBodyScrollLock } from "../shared/body-scroll-lock";
 import styles from "./AddressPickerModal.module.css";
+import CustomerReadFeedback from "../shared/components/CustomerReadFeedback";
 
 type AddressPickerModalProps = {
   open: boolean;
@@ -21,12 +24,13 @@ type AddressPickerModalProps = {
   initialMode?: "list" | "create";
   onClose: () => void;
   onSelect: (address: SavedAddress) => void;
-  onAddressesChanged: (nextAddresses: SavedAddress[], chosen: SavedAddress) => void;
+  onSaved?: (address: SavedAddress) => void;
 };
 
 export default function AddressPickerModal(props: AddressPickerModalProps) {
+  const sessionId = useAuthStore((state) => state.session?.session_id ?? "");
   if (!props.open) return null;
-  return <AddressPickerModalContent {...props} />;
+  return <AddressPickerModalContent key={sessionId} {...props} />;
 }
 
 function AddressPickerModalContent({
@@ -35,12 +39,15 @@ function AddressPickerModalContent({
   initialMode = "list",
   onClose,
   onSelect,
-  onAddressesChanged,
+  onSaved,
 }: AddressPickerModalProps) {
+  const { publishSavedAddress, error: loadError, fetching, refetch } = useCustomerAddresses();
   const [mode, setMode] = useState<"list" | "form">(
     initialMode === "create" || addresses.length === 0 ? "form" : "list",
   );
   const [editingItem, setEditingItem] = useState<SavedAddress | null>(null);
+  const [defaultSavingId, setDefaultSavingId] = useState<string | null>(null);
+  const [defaultError, setDefaultError] = useState("");
 
   useEffect(() => {
     return acquireBodyScrollLock();
@@ -56,28 +63,35 @@ function AddressPickerModalContent({
     };
   }, [onClose]);
 
-  async function handleSaved(saved: SavedAddress) {
-    let nextList = addresses;
-    try {
-      const res = await fetch("/api/account/addresses", { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as { items?: SavedAddress[] };
-        if (Array.isArray(data.items)) {
-          nextList = data.items;
-        }
-      }
-    } catch {
-      // Fallback to optimistic merge if refresh fails transiently
-      const without = addresses.filter((item) => item.id !== saved.id);
-      nextList = [
-        saved,
-        ...without.map((item) =>
-          saved.is_default ? { ...item, is_default: false } : item,
-        ),
-      ];
-    }
-    onAddressesChanged(nextList, saved);
+  function handleSaved(saved: SavedAddress) {
+    // AddressFormPanel has already published the server-confirmed row.
+    onSelect(saved);
+    onSaved?.(saved);
     onClose();
+  }
+
+  async function handleSetDefault(address: SavedAddress) {
+    if (defaultSavingId || address.is_default) return;
+    setDefaultSavingId(address.id);
+    setDefaultError("");
+    try {
+      const response = await fetch("/api/account/addresses", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: address.id }),
+      });
+      const saved = (await response.json()) as SavedAddress & { error?: string };
+      if (!response.ok || !saved.id) {
+        throw new Error(saved.error || "Không đặt được địa chỉ mặc định.");
+      }
+      await publishSavedAddress(saved);
+      // Use the confirmed default for this order through the normal selection flow.
+      handleSaved(saved);
+    } catch (error) {
+      setDefaultError(error instanceof Error ? error.message : "Không đặt được địa chỉ mặc định.");
+    } finally {
+      setDefaultSavingId(null);
+    }
   }
 
   return (
@@ -137,6 +151,7 @@ function AddressPickerModalContent({
         </div>
 
         <div className={styles.body}>
+          {loadError ? <CustomerReadFeedback error message="Chưa cập nhật được sổ địa chỉ." pending={fetching} onRetry={() => void refetch()} /> : null}
           {mode === "list" ? (
             <div className={styles.listWrap}>
               <div className={styles.addressList}>
@@ -149,43 +164,59 @@ function AddressPickerModalContent({
                         isSelected ? styles.addressCardSelected : ""
                       }`}
                     >
-                      <button
-                        type="button"
-                        className={styles.addressSelectArea}
-                        onClick={() => {
-                          onSelect(addr);
-                          onClose();
-                        }}
-                      >
-                        <span
-                          className={`${styles.radioDot} ${
-                            isSelected ? styles.radioDotActive : ""
-                          }`}
-                          aria-hidden="true"
+                      <div className={styles.addressMain}>
+                        <button
+                          type="button"
+                          className={styles.addressSelectArea}
+                          disabled={Boolean(defaultSavingId)}
+                          onClick={() => {
+                            onSelect(addr);
+                            onClose();
+                          }}
                         >
-                          {isSelected ? <Check size={12} /> : null}
-                        </span>
-                        <span className={styles.addressInfo}>
-                          <span className={styles.addressTopRow}>
-                            <strong className={styles.addressLabel}>
-                              {addr.label}
-                            </strong>
-                            {addr.is_default ? (
-                              <span className={styles.defaultPill}>
-                                Mặc định
-                              </span>
-                            ) : null}
+                          <span
+                            className={`${styles.radioDot} ${
+                              isSelected ? styles.radioDotActive : ""
+                            }`}
+                            aria-hidden="true"
+                          >
+                            {isSelected ? <Check size={12} /> : null}
                           </span>
-                          <span className={styles.addressText}>
-                            {addr.address}
+                          <span className={styles.addressInfo}>
+                            <span className={styles.addressTopRow}>
+                              <strong className={styles.addressLabel}>
+                                {addr.label}
+                              </strong>
+                              {addr.is_default ? (
+                                <span className={styles.defaultPill}>
+                                  Mặc định
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className={styles.addressText}>
+                              {addr.address}
+                            </span>
                           </span>
-                        </span>
-                      </button>
+                        </button>
+                        {!addr.is_default ? (
+                          <button
+                            type="button"
+                            className={styles.defaultAction}
+                            aria-label={`Đặt ${addr.label} làm địa chỉ mặc định`}
+                            aria-busy={defaultSavingId === addr.id}
+                            disabled={Boolean(defaultSavingId)}
+                            onClick={() => void handleSetDefault(addr)}
+                          >
+                            {defaultSavingId === addr.id ? "Đang lưu..." : "Đặt làm mặc định"}
+                          </button>
+                        ) : null}
+                      </div>
 
                       <button
                         type="button"
                         className={styles.editIconBtn}
                         aria-label={`Chỉnh sửa ${addr.label}`}
+                        disabled={Boolean(defaultSavingId)}
                         onClick={() => {
                           setEditingItem(addr);
                           setMode("form");
@@ -198,10 +229,17 @@ function AddressPickerModalContent({
                 })}
               </div>
 
+              {defaultError ? (
+                <p className={`${styles.defaultFeedback} ${styles.defaultError}`} role="alert">
+                  {defaultError}
+                </p>
+              ) : null}
+
               {addresses.length < 20 ? (
                 <button
                   type="button"
                   className={styles.addNewBtn}
+                  disabled={Boolean(defaultSavingId)}
                   onClick={() => {
                     setEditingItem(null);
                     setMode("form");

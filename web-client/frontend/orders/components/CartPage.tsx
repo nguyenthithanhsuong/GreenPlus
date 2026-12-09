@@ -29,11 +29,12 @@ import { useCartUiStore } from "@/lib/stores/cartUiStore";
 import { storeFetch } from "@/lib/stores/store-fetch";
 import { useSelectedStoreId } from "@/lib/stores/use-selected-store";
 import AddressPickerModal from "../../addresses/AddressPickerModal";
-import type { SavedAddress } from "../../addresses/address-types";
+import { useCustomerAddresses } from "../../addresses/useCustomerAddresses";
 import { acquireBodyScrollLock } from "../../shared/body-scroll-lock";
 import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
 import { StorefrontArt } from "../../shared/components/StorefrontProductCard";
 import CommerceStorePicker from "../../stores/CommerceStorePicker";
+import CustomerReadFeedback from "../../shared/components/CustomerReadFeedback";
 import styles from "./CartPage.module.css";
 
 type CartItemView = {
@@ -82,6 +83,11 @@ function formatPrice(value: number): string {
 }
 
 export default function CartPage() {
+  const sessionId = useAuthStore((state) => state.session?.session_id ?? "");
+  return <CartPageContent key={sessionId} />;
+}
+
+function CartPageContent() {
   const router = useRouter();
   const initialized = useAuthStore((state) => state.initialized);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -112,10 +118,8 @@ export default function CartPage() {
     null,
   );
 
-  const [addressList, setAddressList] = useState<{
-    userId: string;
-    items: SavedAddress[];
-  }>({ userId: "", items: [] });
+  const { addresses: savedAddresses, ready: addressesReady, error: addressLoadError, fetching: addressesFetching, refetch: refetchAddresses } = useCustomerAddresses();
+  const addressStatusLabel = addressLoadError ? "Chưa tải được địa chỉ" : "Đang tải địa chỉ...";
   const [addressChoice, setAddressChoice] = useState<{
     userId: string;
     id: string;
@@ -141,8 +145,6 @@ export default function CartPage() {
   }, [mobileSheetOpen]);
 
   const activeUser = user?.user_id ?? "";
-  const savedAddresses =
-    addressList.userId === activeUser ? addressList.items : [];
   const chosenAddressId =
     addressChoice.userId === activeUser ? addressChoice.id : "";
   const activeAddress =
@@ -157,28 +159,6 @@ export default function CartPage() {
     ""
   ).trim();
   const hasDeliveryAddress = activeDeliveryAddress.length > 0;
-
-  useEffect(() => {
-    if (!activeUser || !isAuthenticated) return;
-    const controller = new AbortController();
-    fetch("/api/account/addresses", {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (r) => (r.ok ? await r.json() : { items: [] }))
-      .then((d) => {
-        if (!controller.signal.aborted) {
-          setAddressList({
-            userId: activeUser,
-            items: Array.isArray(d.items) ? d.items : [],
-          });
-        }
-      })
-      .catch(() => {
-        // Profile address remains available if saved address book cannot load.
-      });
-    return () => controller.abort();
-  }, [activeUser, isAuthenticated]);
 
   // Load real in-stock suggestions from the active store for "Có thể bạn cần thêm"
   useEffect(() => {
@@ -208,6 +188,7 @@ export default function CartPage() {
     activeAddress?.latitude,
     activeAddress?.longitude,
     isAuthenticated,
+    addressesReady,
     quoteRetryTick,
   ]);
 
@@ -222,16 +203,16 @@ export default function CartPage() {
   }>({ key: "", quote: null, error: null });
 
   const shippingQuote =
-    shippingState.key === shippingQuoteKey ? shippingState.quote : null;
+    addressesReady && shippingState.key === shippingQuoteKey ? shippingState.quote : null;
   const shippingQuoteError =
     shippingState.key === shippingQuoteKey ? shippingState.error : null;
   const shippingQuoteLoading =
-    Boolean(storeId && hasDeliveryAddress && isAuthenticated) &&
-    shippingState.key !== shippingQuoteKey;
+    Boolean(storeId && isAuthenticated) &&
+    (!addressesReady || (hasDeliveryAddress && shippingState.key !== shippingQuoteKey));
   const deliveryFee = shippingQuote?.fee ?? 0;
 
   useEffect(() => {
-    if (!storeId || !activeDeliveryAddress || !isAuthenticated) return;
+    if (!storeId || !activeDeliveryAddress || !isAuthenticated || !addressesReady) return;
     const controller = new AbortController();
     storeFetch("/api/shipping/quote", {
       method: "POST",
@@ -290,6 +271,7 @@ export default function CartPage() {
     activeDeliveryAddress,
     activeAddress?.id,
     isAuthenticated,
+    addressesReady,
     shippingQuoteKey,
   ]);
 
@@ -653,6 +635,7 @@ export default function CartPage() {
       setError("Vui lòng tích chọn ít nhất 1 sản phẩm muốn đặt mua.");
       return;
     }
+    if (!addressesReady) return;
     if (!hasDeliveryAddress) {
       setAddressModalMode("create");
       setAddressModalOpen(true);
@@ -750,6 +733,7 @@ export default function CartPage() {
       }
 
       orderConfirmed = true;
+      setAddressChoice({ userId: "", id: "" });
       showToast({
         tone: "success",
         title: "Đặt hàng thành công!",
@@ -786,13 +770,15 @@ export default function CartPage() {
     ? "Đang tạo đơn hàng..."
     : selectedItems.length === 0
       ? "Chọn sản phẩm muốn đặt"
-      : !hasDeliveryAddress
-        ? "Thêm địa chỉ giao hàng"
-        : shippingQuoteLoading
-          ? "Đang tính phí giao hàng..."
-          : !shippingQuote
-            ? "Chưa tính được phí giao hàng"
-            : `Đặt ${selectedItems.length} món · ${formatPrice(selectedSummary.subtotal + deliveryFee)}`;
+      : !addressesReady
+        ? addressStatusLabel
+        : !hasDeliveryAddress
+          ? "Thêm địa chỉ giao hàng"
+          : shippingQuoteLoading
+            ? "Đang tính phí giao hàng..."
+            : !shippingQuote
+              ? "Chưa tính được phí giao hàng"
+              : `Đặt ${selectedItems.length} món · ${formatPrice(selectedSummary.subtotal + deliveryFee)}`;
 
   return (
     <div className={styles.page}>
@@ -814,6 +800,7 @@ export default function CartPage() {
         <CommerceStorePicker />
 
         <main className={styles.main}>
+          {addressLoadError ? <CustomerReadFeedback error message={savedAddresses.length ? "Chưa cập nhật được sổ địa chỉ. Các địa chỉ đã tải vẫn được giữ lại." : "Không tải được sổ địa chỉ."} pending={addressesFetching} onRetry={() => void refetchAddresses()} /> : null}
           {error ? (
             <p className={styles.errorBanner} role="alert">
               {error}
@@ -1110,6 +1097,7 @@ export default function CartPage() {
                       className={styles.addressPreviewCard}
                       title="Nhấn để chọn hoặc đổi địa chỉ giao hàng"
                       aria-label="Chọn hoặc đổi địa chỉ giao hàng"
+                      disabled={!addressesReady}
                       onClick={() => {
                         setAddressModalMode(
                           savedAddresses.length > 0 ? "list" : "create",
@@ -1148,7 +1136,7 @@ export default function CartPage() {
                     <div className={styles.addressWarningCard} role="status">
                       <p className={styles.addressWarningTitle}>
                         <AlertTriangle size={15} aria-hidden="true" />
-                        <span>Bạn chưa có địa chỉ giao hàng</span>
+                        <span>{addressesReady ? "Bạn chưa có địa chỉ giao hàng" : addressStatusLabel}</span>
                       </p>
                       <p className={styles.addressWarningDesc}>
                         Thêm địa chỉ giao ngay tại đây — tự động lưu vào Sổ địa
@@ -1266,7 +1254,9 @@ export default function CartPage() {
                     <span className={styles.summaryValue}>
                       {selectedItems.length === 0
                         ? "0đ"
-                        : !hasDeliveryAddress
+                        : !addressesReady
+                          ? addressStatusLabel
+                          : !hasDeliveryAddress
                           ? "Chưa có địa chỉ"
                           : shippingQuoteLoading
                             ? "Đang tính..."
@@ -1450,6 +1440,7 @@ export default function CartPage() {
                   <button
                     type="button"
                     className={styles.addressPreviewCard}
+                    disabled={!addressesReady}
                     onClick={() => {
                       setAddressModalMode(
                         savedAddresses.length > 0 ? "list" : "create",
@@ -1604,7 +1595,9 @@ export default function CartPage() {
                   <span className={styles.summaryValue}>
                     {selectedItems.length === 0
                       ? "0đ"
-                      : !hasDeliveryAddress
+                      : !addressesReady
+                        ? addressStatusLabel
+                        : !hasDeliveryAddress
                         ? "Chưa có địa chỉ"
                         : shippingQuoteLoading
                           ? "Đang tính..."
@@ -1714,6 +1707,7 @@ export default function CartPage() {
             className={styles.mobileStickyCta}
             disabled={
               saving ||
+              !addressesReady ||
               selectedItems.length === 0 ||
               (hasDeliveryAddress && shippingQuoteLoading)
             }
@@ -1735,13 +1729,15 @@ export default function CartPage() {
               ? "Đang đặt..."
               : selectedItems.length === 0
                 ? "Chọn món"
-                : !hasDeliveryAddress
-                  ? "Thêm địa chỉ"
-                  : shippingQuoteLoading
-                    ? "Đang tính..."
-                    : !shippingQuote
-                      ? "Xem phí ship"
-                      : `Đặt hàng (${selectedItems.length})`}
+                : !addressesReady
+                  ? addressStatusLabel
+                  : !hasDeliveryAddress
+                    ? "Thêm địa chỉ"
+                    : shippingQuoteLoading
+                      ? "Đang tính..."
+                      : !shippingQuote
+                        ? "Xem phí ship"
+                        : `Đặt hàng (${selectedItems.length})`}
           </button>
         </div>
       ) : null}
@@ -1754,17 +1750,14 @@ export default function CartPage() {
         onClose={() => setAddressModalOpen(false)}
         onSelect={(addr) => {
           setAddressChoice({ userId: activeUser, id: addr.id });
-          setError(null);
-        }}
-        onAddressesChanged={(nextAddresses, chosen) => {
-          setAddressList({ userId: activeUser, items: nextAddresses });
-          setAddressChoice({ userId: activeUser, id: chosen.id });
           setQuoteRetryTick((n) => n + 1);
           setError(null);
+        }}
+        onSaved={(addr) => {
           showToast({
             tone: "success",
             title: "Đã chọn địa chỉ giao hàng",
-            description: `${chosen.label}: ${chosen.address}`,
+            description: `${addr.label}: ${addr.address}`,
           });
         }}
       />

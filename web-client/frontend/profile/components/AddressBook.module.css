@@ -13,6 +13,17 @@
   flex-direction: column;
 }
 
+.page .shell > header h1 {
+  font-size: var(--gp-customer-type-profile-page-size);
+  font-weight: var(--gp-customer-type-heading-weight);
+}
+
+@media (max-width: 640px) {
+  .page .shell > header h1 {
+    font-size: var(--gp-customer-type-profile-page-compact-size);
+  }
+}
+
 .main {
   flex: 1;
   display: flex;
@@ -32,8 +43,8 @@
   border: none;
   background: var(--gp-primary);
   color: var(--gp-on-primary);
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-button-weight);
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 160ms ease, opacity 160ms ease;
@@ -55,8 +66,8 @@
   gap: 10px;
   padding: 12px 14px;
   border-radius: 12px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-weight-600);
 }
 
 .alertError {
@@ -127,8 +138,8 @@
 
 .addressLabel {
   margin: 0;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-address-book-name-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
 }
 
@@ -140,14 +151,14 @@
   border-radius: 999px;
   background: var(--gp-accent-soft);
   color: var(--gp-accent-text);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-11);
+  font-weight: var(--gp-customer-type-label-weight);
   white-space: nowrap;
 }
 
 .addressText {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--gp-customer-type-size-14);
   line-height: 1.55;
   color: var(--gp-muted-text);
   word-break: break-word;
@@ -172,8 +183,8 @@
   border: 1px solid var(--gp-outline);
   background: var(--gp-surface-muted);
   color: var(--gp-on-surface);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-weight-600);
   cursor: pointer;
 }
 
@@ -213,14 +224,14 @@
 
 .emptyTitle {
   margin: 0;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-16);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
 }
 
 .emptyDesc {
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--gp-customer-type-size-13-5);
   max-width: 380px;
   line-height: 1.5;
 }
@@ -237,8 +248,8 @@
 
 .formTitle {
   margin: 0;
-  font-size: 17px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-address-book-form-title-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
 }
 
@@ -249,8 +260,8 @@
 }
 
 .fieldLabel {
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-on-surface);
 }
 
@@ -263,7 +274,7 @@
   background: var(--gp-surface-muted);
   color: var(--gp-on-surface);
   padding: 10px 14px;
-  font-size: 14px;
+  font-size: var(--gp-customer-type-size-14);
   outline: none;
 }
 
@@ -291,8 +302,8 @@
   border: 1px solid var(--gp-outline);
   background: var(--gp-surface-muted);
   color: var(--gp-on-surface);
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-weight-600);
   cursor: pointer;
 }
 
@@ -308,7 +319,7 @@
 }
 
 .verifyHint {
-  font-size: 12px;
+  font-size: var(--gp-customer-type-size-12);
   color: var(--gp-muted-text);
 }
 
@@ -326,7 +337,7 @@
   border-radius: 12px;
   border: 1px solid var(--gp-outline);
   background: var(--gp-surface-muted);
-  font-size: 13.5px;
+  font-size: var(--gp-customer-type-size-13-5);
   line-height: 1.45;
   color: var(--gp-on-surface);
   cursor: pointer;
@@ -341,8 +352,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-weight-600);
   color: var(--gp-on-surface);
   cursor: pointer;
 }
@@ -393,7 +404,7 @@
     min-height: 34px;
     padding: 0 11px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: var(--gp-customer-type-size-12);
     gap: 4px;
   }
 
@@ -401,7 +412,7 @@
     min-height: 40px;
     padding: 0 16px;
     border-radius: 12px;
-    font-size: 13px;
+    font-size: var(--gp-customer-type-size-13);
   }
 }
 
@@ -417,6 +428,6 @@
 
   .actionBtn {
     padding: 6px 10px;
-    font-size: 12px;
+    font-size: var(--gp-customer-type-size-12);
   }
 }
