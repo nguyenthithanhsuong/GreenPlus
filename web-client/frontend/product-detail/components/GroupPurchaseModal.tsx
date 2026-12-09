@@ -73,8 +73,8 @@ const styles: Record<string, React.CSSProperties> = {
   },
   title: {
     margin: 0,
-    fontSize: "18px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-dialog-title-size)",
+    fontWeight: "var(--gp-customer-type-dialog-title-weight)",
     color: "var(--gp-on-surface, #1E1E1E)",
     flex: 1,
   },
@@ -89,18 +89,18 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    fontSize: "20px",
+    fontSize: "var(--gp-customer-type-size-20)",
   },
   loadingText: {
     margin: 0,
-    fontSize: "14px",
+    fontSize: "var(--gp-customer-type-size-14)",
     color: "var(--gp-muted-text, #6B7280)",
     textAlign: "center" as const,
     padding: "20px",
   },
   emptyText: {
     margin: 0,
-    fontSize: "14px",
+    fontSize: "var(--gp-customer-type-size-14)",
     color: "var(--gp-muted-text, #6B7280)",
     textAlign: "center" as const,
     padding: "20px",
@@ -133,8 +133,8 @@ const styles: Record<string, React.CSSProperties> = {
   },
   groupName: {
     margin: 0,
-    fontSize: "14px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-size-14)",
+    fontWeight: "var(--gp-customer-type-weight-700)",
     color: "#1A4331",
     flex: 1,
   },
@@ -143,8 +143,8 @@ const styles: Record<string, React.CSSProperties> = {
     color: "#B91C1C",
     padding: "4px 8px",
     borderRadius: "6px",
-    fontSize: "12px",
-    fontWeight: 600,
+    fontSize: "var(--gp-customer-type-size-12)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     whiteSpace: "nowrap",
   },
   progressContainer: {
@@ -166,7 +166,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   progressText: {
     margin: 0,
-    fontSize: "12px",
+    fontSize: "var(--gp-customer-type-size-12)",
     color: "#6B7280",
     whiteSpace: "nowrap",
   },
@@ -174,7 +174,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: "grid",
     gridTemplateColumns: "1fr 1fr",
     gap: "8px",
-    fontSize: "12px",
+    fontSize: "var(--gp-customer-type-size-12)",
   },
   detailRow: {
     margin: 0,
@@ -182,14 +182,14 @@ const styles: Record<string, React.CSSProperties> = {
     lineHeight: "16px",
   },
   detailLabel: {
-    fontWeight: 600,
+    fontWeight: "var(--gp-customer-type-weight-600)",
     color: "#1E1E1E",
   },
   deadline: {
     margin: 0,
-    fontSize: "12px",
+    fontSize: "var(--gp-customer-type-size-12)",
     color: "#B91C1C",
-    fontWeight: 500,
+    fontWeight: "var(--gp-customer-type-weight-500)",
   },
   quantitySelector: {
     display: "flex",
@@ -201,8 +201,8 @@ const styles: Record<string, React.CSSProperties> = {
   },
   quantityLabel: {
     margin: 0,
-    fontSize: "13px",
-    fontWeight: 600,
+    fontSize: "var(--gp-customer-type-size-13)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     color: "#1E1E1E",
   },
   quantityInput: {
@@ -210,7 +210,7 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "4px 8px",
     borderRadius: "6px",
     border: "1px solid #D1D5DB",
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     textAlign: "center",
   },
   selectedGroupCard: {
@@ -230,8 +230,8 @@ const styles: Record<string, React.CSSProperties> = {
     border: "1px solid #D1D5DB",
     background: "#FFFFFF",
     color: "#1F2937",
-    fontSize: "14px",
-    fontWeight: 600,
+    fontSize: "var(--gp-customer-type-size-14)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     cursor: "pointer",
   },
   submitButton: {
@@ -241,14 +241,14 @@ const styles: Record<string, React.CSSProperties> = {
     border: "none",
     background: "#51B788",
     color: "#FFFFFF",
-    fontSize: "14px",
-    fontWeight: 600,
+    fontSize: "var(--gp-customer-type-size-14)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     cursor: "pointer",
   },
   sectionLabel: {
     margin: 0,
-    fontSize: "13px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-size-13)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     color: "#1A4331",
     textTransform: "uppercase",
     letterSpacing: "0.5px",
@@ -390,8 +390,8 @@ export default function GroupPurchaseModal({
                 border: "2px dashed #51B788",
                 background: "#ECFDF5",
                 color: "#065F46",
-                fontSize: "14px",
-                fontWeight: 600,
+                fontSize: "var(--gp-customer-type-size-14)",
+                fontWeight: "var(--gp-customer-type-weight-600)",
                 cursor: "pointer",
                 transition: "background 0.2s",
               }}
@@ -507,7 +507,7 @@ export default function GroupPurchaseModal({
                   borderRadius: "12px",
                 }}
               >
-                <p style={{ margin: 0, fontSize: "13px", color: "#065F46" }}>
+                <p style={{ margin: 0, fontSize: "var(--gp-customer-type-size-13)", color: "#065F46" }}>
                   ✓ Bạn sẽ được giao khi nhóm đạt{" "}
                   {selectedGroup.target_quantity} sản phẩm hoặc đến hạn{" "}
                   {formatDeadline(selectedGroup.deadline)}

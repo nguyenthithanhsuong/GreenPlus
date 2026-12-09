@@ -56,8 +56,8 @@ const styles: Record<string, React.CSSProperties> = {
     minWidth: 0,
   },
   title: {
-    fontSize: "13.5px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-size-13-5)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     lineHeight: 1.25,
     color: "var(--gp-on-surface)",
   },
@@ -65,8 +65,8 @@ const styles: Record<string, React.CSSProperties> = {
     color: "var(--gp-accent-text)",
   },
   subtitle: {
-    fontSize: "12px",
-    fontWeight: 500,
+    fontSize: "var(--gp-customer-type-size-12)",
+    fontWeight: "var(--gp-customer-type-weight-500)",
     lineHeight: 1.35,
     color: "var(--gp-muted-text)",
   },

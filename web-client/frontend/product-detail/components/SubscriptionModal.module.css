@@ -56,14 +56,14 @@
 
 .title {
   margin: 0;
-  font-size: 17px;
-  font-weight: 800;
+  font-size: var(--gp-customer-type-dialog-title-size);
+  font-weight: var(--gp-customer-type-dialog-title-weight);
   color: var(--gp-on-surface);
 }
 
 .subtitle {
   margin: 2px 0 0;
-  font-size: 12.5px;
+  font-size: var(--gp-customer-type-size-12-5);
   color: var(--gp-muted-text);
   line-height: 1.4;
 }
@@ -132,23 +132,23 @@
 
 .productName {
   margin: 0;
-  font-size: 14.5px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-dialog-product-name-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
   line-height: 1.35;
 }
 
 .productMeta {
   margin: 0;
-  font-size: 14px;
-  font-weight: 800;
+  font-size: var(--gp-customer-type-size-14);
+  font-weight: var(--gp-customer-type-price-weight);
   color: var(--gp-accent-text);
   font-variant-numeric: tabular-nums;
 }
 
 .productMetaUnit {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-12);
+  font-weight: var(--gp-customer-type-weight-600);
   color: var(--gp-muted-text);
 }
 
@@ -159,8 +159,8 @@
 
 .sectionLabel {
   margin: 0;
-  font-size: 13px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-on-surface);
 }
 
@@ -227,8 +227,8 @@
 }
 
 .optionTitle {
-  font-size: 14px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-14);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
 }
 
@@ -238,8 +238,8 @@
   background: var(--gp-surface-muted);
   border: 1px solid var(--gp-outline);
   color: var(--gp-muted-text);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-11);
+  font-weight: var(--gp-customer-type-label-weight);
 }
 
 .optionCardActive .optionTag {
@@ -249,7 +249,7 @@
 }
 
 .optionDesc {
-  font-size: 12.5px;
+  font-size: var(--gp-customer-type-size-12-5);
   color: var(--gp-muted-text);
 }
 
@@ -262,7 +262,7 @@
   background: var(--gp-accent-soft);
   border: 1px solid color-mix(in srgb, var(--gp-primary) 35%, var(--gp-outline));
   color: var(--gp-accent-text);
-  font-size: 12.5px;
+  font-size: var(--gp-customer-type-size-12-5);
   line-height: 1.45;
 }
 
@@ -276,7 +276,7 @@
   align-items: flex-start;
   gap: 8px;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--gp-customer-type-size-12);
   line-height: 1.5;
   color: var(--gp-muted-text);
 }
@@ -304,8 +304,8 @@
   border: 1px solid var(--gp-outline);
   background: var(--gp-surface-muted);
   color: var(--gp-on-surface);
-  font-size: 14px;
-  font-weight: 650;
+  font-size: var(--gp-customer-type-size-14);
+  font-weight: var(--gp-customer-type-weight-650);
   cursor: pointer;
 }
 
@@ -316,8 +316,8 @@
   border: 0;
   background: var(--gp-primary);
   color: var(--gp-on-primary);
-  font-size: 14px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-14);
+  font-weight: var(--gp-customer-type-weight-700);
   cursor: pointer;
   box-shadow: 0 6px 16px rgba(8, 125, 73, 0.22);
 }
