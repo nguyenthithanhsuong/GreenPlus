@@ -41,14 +41,14 @@ const styles: Record<string, React.CSSProperties> = {
   title: {
     margin: 0,
     color: "var(--gp-on-surface, #111827)",
-    fontSize: "16px",
+    fontSize: "var(--gp-customer-type-size-16)",
     lineHeight: "24px",
-    fontWeight: 700,
+    fontWeight: "var(--gp-customer-type-weight-700)",
   },
   message: {
     margin: 0,
     color: "var(--gp-muted-text, #4B5563)",
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     lineHeight: "20px",
   },
   actions: {
@@ -63,9 +63,9 @@ const styles: Record<string, React.CSSProperties> = {
     border: "1px solid var(--gp-outline, #D1D5DB)",
     background: "var(--gp-surface-muted, #FFFFFF)",
     color: "var(--gp-on-surface, #374151)",
-    fontSize: "14px",
+    fontSize: "var(--gp-customer-type-size-14)",
     lineHeight: "20px",
-    fontWeight: 700,
+    fontWeight: "var(--gp-customer-type-weight-700)",
     cursor: "pointer",
   },
   confirmPrimary: {

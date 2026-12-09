@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "../../../packages/support-ui/theme.css";
+import "../../frontend/shared/customer-typography.css";
 import ThemePreferences from "../../../packages/support-ui/ThemePreferences";
 import ThemeBootstrap from "../../../packages/support-ui/ThemeBootstrap";
 import { AppProviders } from "./providers";

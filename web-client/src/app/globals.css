@@ -107,7 +107,7 @@ button:not(:disabled):active {
     min-height: 48px;
     gap: 4px !important;
     padding-inline: 1px;
-    font-size: clamp(9px, 2.7vw, 12px) !important;
+    font-size: var(--gp-customer-type-nav-mobile-size) !important;
   }
   .gp-client-nav a > span {
     max-width: 100%;
@@ -154,7 +154,7 @@ button:not(:disabled):active {
   .gp-client-nav:not([data-placement="header"]) a {
     flex-direction: row !important;
     gap: 12px !important;
-    font-size: 15px !important;
+    font-size: var(--gp-customer-type-nav-desktop-size) !important;
     padding: 10px 18px;
     border-radius: 13px;
   }

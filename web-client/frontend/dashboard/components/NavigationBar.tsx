@@ -60,9 +60,9 @@ const styles: {
     gap: "3px",
     minWidth: 0,
     color: "var(--gp-muted-text, #4B5563)",
-    fontSize: "9.5px",
+    fontSize: "var(--gp-customer-type-size-9-5)",
     letterSpacing: "-0.02em",
-    fontWeight: 500,
+    fontWeight: "var(--gp-customer-type-weight-500)",
     textDecoration: "none",
   },
   iconWrapper: {
@@ -141,7 +141,7 @@ const NavigationBar = ({ placement = "fixed", className = "" }: {
                 backgroundColor: isActive ? "var(--gp-accent-soft, transparent)" : "transparent",
                 borderRadius: "10px",
                 padding: "6px 3px",
-                fontWeight: isActive ? 700 : 500,
+                fontWeight: isActive ? "var(--gp-customer-type-weight-700)" : "var(--gp-customer-type-weight-500)",
               }}
             >
               <div
