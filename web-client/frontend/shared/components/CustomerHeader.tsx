@@ -49,7 +49,9 @@ export default function CustomerHeader({ search }: { search?: ReactNode }) {
   const hideMobileNavOnFlow =
     isCartPage ||
     pathname.startsWith("/orders/") ||
-    pathname.startsWith("/product-detail/");
+    pathname.startsWith("/product-detail/") ||
+    pathname.startsWith("/green-creators/") ||
+    pathname === "/green-upload";
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const userId = useAuthStore((state) => state.user?.user_id ?? null);
   const storeId = useSelectedStoreId();

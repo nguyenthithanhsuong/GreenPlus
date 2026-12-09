@@ -2,14 +2,19 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useVisualViewportBottom } from "../../shared/useVisualViewportBottom";
 import {
   ArrowRight,
   Bookmark,
-  Camera,
   ChevronLeft,
   ChevronRight,
-  Feather,
   Film,
   Heart,
   MessageCircle,
@@ -116,14 +121,9 @@ function getStatusBadge(status: CommunityPostItem["status"]): {
   tone: "approved" | "pending" | "rejected";
 } {
   if (status === "approved") return { label: "Đã duyệt", tone: "approved" };
-  if (status === "rejected") return { label: "Cần chỉnh sửa", tone: "rejected" };
+  if (status === "rejected")
+    return { label: "Cần chỉnh sửa", tone: "rejected" };
   return { label: "Chờ duyệt", tone: "pending" };
-}
-
-function getFormatLabel(type: CommunityPostItem["type"]): string {
-  if (type === "video") return "Video ngắn";
-  if (type === "blog") return "Công thức & Ảnh";
-  return "Chia sẻ xanh";
 }
 
 export default function GreenCreatorDetails({
@@ -157,6 +157,9 @@ export default function GreenCreatorDetails({
   const [editContent, setEditContent] = useState("");
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [postMutationBusy, setPostMutationBusy] = useState(false);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const mobileComposerRef = useRef<HTMLDivElement>(null);
+  useVisualViewportBottom(mobileComposerRef);
 
   useEffect(() => {
     if (!editModalOpen && !deleteModalOpen) return;
@@ -177,8 +180,12 @@ export default function GreenCreatorDetails({
   );
 
   const mediaItems = useMemo(() => (post ? getMediaItems(post) : []), [post]);
-  const hasMedia = Boolean(post && post.type !== "community" && mediaItems.length > 0);
-  const isOwnPost = Boolean(currentUserId && post && post.user_id === currentUserId);
+  const hasMedia = Boolean(
+    post && post.type !== "community" && mediaItems.length > 0,
+  );
+  const isOwnPost = Boolean(
+    currentUserId && post && post.user_id === currentUserId,
+  );
 
   const authorName = useMemo(() => {
     if (!post) return "Thành viên GreenPlus";
@@ -190,7 +197,8 @@ export default function GreenCreatorDetails({
   const authorAvatar = useMemo(() => {
     if (!post) return "";
     if (post.author_avatar?.trim()) return post.author_avatar.trim();
-    if (post.user_id === currentUserId && currentUserId) return currentUserAvatar;
+    if (post.user_id === currentUserId && currentUserId)
+      return currentUserAvatar;
     return "";
   }, [post, currentUserId, currentUserAvatar]);
 
@@ -219,9 +227,9 @@ export default function GreenCreatorDetails({
     () =>
       Boolean(
         currentUserId &&
-          interactions.some(
-            (item) => item.type === "like" && item.user_id === currentUserId,
-          ),
+        interactions.some(
+          (item) => item.type === "like" && item.user_id === currentUserId,
+        ),
       ),
     [currentUserId, interactions],
   );
@@ -229,10 +237,9 @@ export default function GreenCreatorDetails({
     () =>
       Boolean(
         currentUserId &&
-          interactions.some(
-            (item) =>
-              item.type === "bookmark" && item.user_id === currentUserId,
-          ),
+        interactions.some(
+          (item) => item.type === "bookmark" && item.user_id === currentUserId,
+        ),
       ),
     [currentUserId, interactions],
   );
@@ -274,8 +281,7 @@ export default function GreenCreatorDetails({
           cache: "no-store",
         });
         const data = (await response.json()) as
-          | CommunityPostItem[]
-          | { error?: string };
+          CommunityPostItem[] | { error?: string };
 
         if (!response.ok || !Array.isArray(data)) {
           throw new Error(
@@ -317,6 +323,25 @@ export default function GreenCreatorDetails({
     setEditingCommentId(null);
     setEditingCommentValue("");
   }, [postId]);
+
+  // Match the home hero's pace, restarting the delay after manual navigation.
+  useEffect(() => {
+    if (
+      !hasMedia ||
+      mediaItems.length < 2 ||
+      !post ||
+      isVideoUrl(mediaItems[activeMediaIndex] ?? "", post.media_type)
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      if (document.hidden || touchStartRef.current) return;
+      setActiveMediaIndex((index) => (index + 1) % mediaItems.length);
+    }, 5500);
+
+    return () => window.clearInterval(timer);
+  }, [activeMediaIndex, hasMedia, mediaItems, post]);
 
   const promptLogin = (action: string) => {
     showToast({
@@ -557,8 +582,7 @@ export default function GreenCreatorDetails({
         }),
       });
       const updated = (await response.json()) as
-        | CommunityPostItem
-        | { error?: string };
+        CommunityPostItem | { error?: string };
       if (!response.ok || !("post_id" in updated)) {
         throw new Error(
           "error" in updated && updated.error
@@ -639,7 +663,8 @@ export default function GreenCreatorDetails({
 
   const getCommenterAvatar = (item: CommunityPostInteractionItem) => {
     if (item.author_avatar?.trim()) return item.author_avatar.trim();
-    if (item.user_id === currentUserId && currentUserId) return currentUserAvatar;
+    if (item.user_id === currentUserId && currentUserId)
+      return currentUserAvatar;
     return "";
   };
 
@@ -661,8 +686,12 @@ export default function GreenCreatorDetails({
               <div className={styles.skeletonMedia} />
               <div className={styles.skeletonPanel}>
                 <div className={styles.skeletonLine} />
-                <div className={`${styles.skeletonLine} ${styles.skeletonMid}`} />
-                <div className={`${styles.skeletonLine} ${styles.skeletonShort}`} />
+                <div
+                  className={`${styles.skeletonLine} ${styles.skeletonMid}`}
+                />
+                <div
+                  className={`${styles.skeletonLine} ${styles.skeletonShort}`}
+                />
               </div>
             </div>
           ) : error ? (
@@ -688,7 +717,42 @@ export default function GreenCreatorDetails({
                 {/* Left Visual Media Column (when post has photos/video) */}
                 {hasMedia ? (
                   <div className={styles.mediaColumn}>
-                    <div className={styles.mediaStage}>
+                    <div
+                      className={styles.mediaStage}
+                      onTouchStart={(event) => {
+                        const touch = event.touches[0];
+                        touchStartRef.current =
+                          event.touches.length === 1 &&
+                          touch &&
+                          !(event.target instanceof HTMLVideoElement)
+                            ? { x: touch.clientX, y: touch.clientY }
+                            : null;
+                      }}
+                      onTouchCancel={() => {
+                        touchStartRef.current = null;
+                      }}
+                      onTouchEnd={(event) => {
+                        const start = touchStartRef.current;
+                        touchStartRef.current = null;
+                        const touch = event.changedTouches[0];
+                        if (!start || !touch || mediaItems.length <= 1) return;
+                        const deltaX = touch.clientX - start.x;
+                        if (
+                          Math.abs(deltaX) < 40 ||
+                          Math.abs(deltaX) <= Math.abs(touch.clientY - start.y)
+                        )
+                          return;
+                        setActiveMediaIndex((prev) =>
+                          deltaX < 0
+                            ? prev + 1 >= mediaItems.length
+                              ? 0
+                              : prev + 1
+                            : prev === 0
+                              ? mediaItems.length - 1
+                              : prev - 1,
+                        );
+                      }}
+                    >
                       <div className={styles.mediaViewport}>
                         <div
                           className={styles.mediaTrack}
@@ -754,6 +818,14 @@ export default function GreenCreatorDetails({
                           >
                             <ChevronRight size={18} aria-hidden="true" />
                           </button>
+                          <div className={styles.mediaDots} aria-hidden="true">
+                            {mediaItems.map((_, idx) => (
+                              <span
+                                key={`dot-${idx}`}
+                                className={`${styles.mediaDot}${idx === activeMediaIndex ? ` ${styles.mediaDotActive}` : ""}`}
+                              />
+                            ))}
+                          </div>
                         </>
                       ) : null}
                     </div>
@@ -805,8 +877,7 @@ export default function GreenCreatorDetails({
                       <div className={styles.authorMeta}>
                         <strong>{authorName}</strong>
                         <span>
-                          {formatDateTimeVi(post.created_at)} ·{" "}
-                          {getFormatLabel(post.type)}
+                          {formatDateTimeVi(post.created_at)}
                         </span>
                       </div>
                     </div>
@@ -858,17 +929,6 @@ export default function GreenCreatorDetails({
 
                   {/* Story Content (rendered cleanly ONCE — zero duplication!) */}
                   <div className={styles.storyBody}>
-                    <span className={styles.formatBadge}>
-                      {post.type === "video" ? (
-                        <Film size={12} aria-hidden="true" />
-                      ) : post.type === "blog" ? (
-                        <Camera size={12} aria-hidden="true" />
-                      ) : (
-                        <Feather size={12} aria-hidden="true" />
-                      )}
-                      <span>{getFormatLabel(post.type)}</span>
-                    </span>
-
                     <h1 className={styles.postTitle}>
                       {post.title?.trim() || "Bài viết cộng đồng"}
                     </h1>
@@ -930,6 +990,7 @@ export default function GreenCreatorDetails({
 
                   {/* Comments Thread */}
                   <section
+                    id="post-comments"
                     className={styles.commentsSection}
                     aria-label="Bình luận"
                   >
@@ -1103,7 +1164,9 @@ export default function GreenCreatorDetails({
                   <div className={styles.relatedGrid}>
                     {relatedPosts.map((rel) => {
                       const cover = getMediaItems(rel)[0] ?? "";
-                      const relBody = splitPhotoCredits(rel.content).body.trim();
+                      const relBody = splitPhotoCredits(
+                        rel.content,
+                      ).body.trim();
                       return (
                         <Link
                           key={rel.post_id}
@@ -1135,6 +1198,93 @@ export default function GreenCreatorDetails({
           )}
         </main>
       </div>
+
+      {/* Mobile Sticky Xiaohongshu Comment & Interaction Bar (hidden on Desktop >= 768px) */}
+      {!loading && post ? (
+        <div
+          ref={mobileComposerRef}
+          className={styles.mobileStickyBar}
+          role="region"
+          aria-label="Bình luận và tương tác bài viết"
+        >
+          <form
+            className={styles.mobileStickyCommentForm}
+            onSubmit={(event) => void handleAddComment(event)}
+          >
+            <input
+              type="text"
+              className={styles.mobileStickyInput}
+              value={newComment}
+              onChange={(event) => setNewComment(event.target.value)}
+              placeholder={
+                currentUserId ? "Viết bình luận…" : "Đăng nhập để bình luận…"
+              }
+              disabled={interactionBusy}
+              aria-label="Viết bình luận"
+            />
+            {newComment.trim() ? (
+              <button
+                type="submit"
+                className={styles.mobileStickySendBtn}
+                disabled={interactionBusy}
+                aria-label="Gửi bình luận"
+              >
+                <Send size={15} aria-hidden="true" />
+              </button>
+            ) : null}
+          </form>
+
+          <div className={styles.mobileStickyActions}>
+            <button
+              type="button"
+              className={`${styles.mobileStickyIconBtn}${liked ? ` ${styles.mobileStickyLiked}` : ""}`}
+              disabled={interactionBusy}
+              onClick={() => void handleToggleLike()}
+              aria-label="Thích bài viết"
+              aria-pressed={liked}
+            >
+              <Heart
+                size={18}
+                fill={liked ? "currentColor" : "none"}
+                aria-hidden="true"
+              />
+              {likeCount > 0 ? <span>{likeCount}</span> : null}
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.mobileStickyIconBtn}${bookmarked ? ` ${styles.mobileStickySaved}` : ""}`}
+              disabled={interactionBusy}
+              onClick={() => void handleToggleBookmark()}
+              aria-label="Lưu bài viết"
+              aria-pressed={bookmarked}
+            >
+              <Bookmark
+                size={18}
+                fill={bookmarked ? "currentColor" : "none"}
+                aria-hidden="true"
+              />
+              {bookmarkCount > 0 ? <span>{bookmarkCount}</span> : null}
+            </button>
+
+            <button
+              type="button"
+              className={styles.mobileStickyIconBtn}
+              onClick={() =>
+                document
+                  .getElementById("post-comments")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }
+              aria-label={`Xem ${visibleComments.length} bình luận`}
+            >
+              <MessageCircle size={18} aria-hidden="true" />
+              {visibleComments.length > 0 ? (
+                <span>{visibleComments.length}</span>
+              ) : null}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {/* Edit Post Modal */}
       {editModalOpen && post ? (

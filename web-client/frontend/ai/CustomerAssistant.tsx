@@ -25,6 +25,7 @@ export default function CustomerAssistant() {
     pathname.startsWith("/orders") ||
     pathname.startsWith("/subscriptions") ||
     pathname.startsWith("/profile/") ||
+    pathname.startsWith("/green-creators") ||
     pathname === "/green-upload" ||
     pathname.startsWith("/complaints") ||
     pathname.startsWith("/payment") ||

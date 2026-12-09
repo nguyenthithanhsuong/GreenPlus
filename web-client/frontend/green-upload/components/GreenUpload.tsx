@@ -20,6 +20,7 @@ import { useCartUiStore } from "@/lib/stores/cartUiStore";
 import NavigationBar from "../../dashboard/components/NavigationBar";
 import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
 import { splitPhotoCredits } from "../../shared/photo-credits";
+import { useVisualViewportBottom } from "../../shared/useVisualViewportBottom";
 import styles from "./GreenUpload.module.css";
 
 const BACKEND_TEST_USER_STORAGE_KEY = "backend-testing-user-id";
@@ -97,13 +98,16 @@ export default function GreenUpload() {
   const [error, setError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const mobileActionsRef = useRef<HTMLDivElement>(null);
+  useVisualViewportBottom(mobileActionsRef);
   const showToast = useCartUiStore((state) => state.showToast);
 
   const authUserId = useAuthStore((state) => state.user?.user_id ?? "");
   const activeUserId =
     authUserId ||
     (typeof window !== "undefined"
-      ? (window.localStorage.getItem(BACKEND_TEST_USER_STORAGE_KEY)?.trim() ?? "")
+      ? (window.localStorage.getItem(BACKEND_TEST_USER_STORAGE_KEY)?.trim() ??
+        "")
       : "");
 
   const loadMyPosts = useCallback(async () => {
@@ -304,8 +308,7 @@ export default function GreenUpload() {
       });
 
       const createData = (await createResponse.json()) as
-        | CreatedPostResult
-        | { error?: string };
+        CreatedPostResult | { error?: string };
       if (!createResponse.ok || !("post_id" in createData)) {
         const errorMessage =
           "error" in createData ? createData.error : undefined;
@@ -413,7 +416,9 @@ export default function GreenUpload() {
                         *
                       </span>
                     </label>
-                    <span className={styles.counter}>{content.length}/1000</span>
+                    <span className={styles.counter}>
+                      {content.length}/1000
+                    </span>
                   </div>
                   <textarea
                     id="post-content"
@@ -488,7 +493,8 @@ export default function GreenUpload() {
                         Thêm ảnh hoặc video
                       </p>
                       <p className={styles.dropzoneHint}>
-                        Nhấn để chọn hoặc kéo thả vào khung này. Hỗ trợ nhiều ảnh hoặc 1 video.
+                        Nhấn để chọn hoặc kéo thả vào khung này. Hỗ trợ nhiều
+                        ảnh hoặc 1 video.
                       </p>
                     </div>
                   ) : (
@@ -565,15 +571,29 @@ export default function GreenUpload() {
             </div>
 
             {error ? (
-              <div role="alert" className={`${styles.alert} ${styles.alertError}`}>
-                <AlertCircle size={18} className={styles.alertIcon} aria-hidden="true" />
+              <div
+                role="alert"
+                className={`${styles.alert} ${styles.alertError}`}
+              >
+                <AlertCircle
+                  size={18}
+                  className={styles.alertIcon}
+                  aria-hidden="true"
+                />
                 <span>{error}</span>
               </div>
             ) : null}
 
             {message ? (
-              <div role="status" className={`${styles.alert} ${styles.alertSuccess}`}>
-                <CheckCircle2 size={18} className={styles.alertIcon} aria-hidden="true" />
+              <div
+                role="status"
+                className={`${styles.alert} ${styles.alertSuccess}`}
+              >
+                <CheckCircle2
+                  size={18}
+                  className={styles.alertIcon}
+                  aria-hidden="true"
+                />
                 <span>{message}</span>
               </div>
             ) : null}
@@ -581,10 +601,12 @@ export default function GreenUpload() {
             <div className={styles.footerBar}>
               <p className={styles.reviewNote}>
                 <Clock size={15} aria-hidden="true" />
-                <span>Bài viết sẽ hiển thị trên Green Creator sau khi được duyệt</span>
+                <span>
+                  Bài viết sẽ hiển thị trên Green Creator sau khi được duyệt
+                </span>
               </p>
 
-              <div className={styles.actions}>
+              <div ref={mobileActionsRef} className={styles.actions}>
                 <Link href="/green-creators" className={styles.cancelLink}>
                   Hủy
                 </Link>
@@ -595,7 +617,11 @@ export default function GreenUpload() {
                 >
                   {submitting ? (
                     <>
-                      <Loader2 size={16} className={styles.spin} aria-hidden="true" />
+                      <Loader2
+                        size={16}
+                        className={styles.spin}
+                        aria-hidden="true"
+                      />
                       <span>Đang đăng...</span>
                     </>
                   ) : (
@@ -609,7 +635,10 @@ export default function GreenUpload() {
             </div>
           </form>
 
-          <section className={styles.postsSection} aria-label="Bài viết đã gửi của bạn">
+          <section
+            className={styles.postsSection}
+            aria-label="Bài viết đã gửi của bạn"
+          >
             <div className={styles.sectionHeader}>
               <div className={styles.sectionTitleGroup}>
                 <h2 className={styles.sectionTitle}>Bài viết của bạn</h2>
@@ -624,15 +653,22 @@ export default function GreenUpload() {
                 {[0, 1, 2].map((idx) => (
                   <div key={idx} className={styles.skeletonCard}>
                     <div className={styles.skeletonLine} />
-                    <div className={`${styles.skeletonLine} ${styles.skeletonShort}`} />
+                    <div
+                      className={`${styles.skeletonLine} ${styles.skeletonShort}`}
+                    />
                   </div>
                 ))}
               </div>
             ) : posts.length === 0 ? (
               <div className={styles.emptyBanner}>
-                <FileText size={20} className={styles.emptyBannerIcon} aria-hidden="true" />
+                <FileText
+                  size={20}
+                  className={styles.emptyBannerIcon}
+                  aria-hidden="true"
+                />
                 <span>
-                  Bạn chưa gửi bài viết nào. Các bài viết sau khi gửi sẽ hiển thị tại đây để bạn theo dõi trạng thái duyệt.
+                  Bạn chưa gửi bài viết nào. Các bài viết sau khi gửi sẽ hiển
+                  thị tại đây để bạn theo dõi trạng thái duyệt.
                 </span>
               </div>
             ) : (
@@ -660,12 +696,22 @@ export default function GreenUpload() {
                             className={styles.postThumbImg}
                           />
                         </Link>
-                      ) : null}
+                      ) : (
+                        <Link
+                          href={`/green-creators/${encodeURIComponent(post.post_id)}`}
+                          className={`${styles.postThumbLink} ${styles.postThumbFallback}`}
+                          aria-label={`Xem ${post.title?.trim() || "bài viết"}`}
+                        >
+                          <FileText size={24} aria-hidden="true" />
+                        </Link>
+                      )}
                       <div className={styles.postItemTop}>
                         <h3 className={styles.postTitle}>
                           {post.title?.trim() || "Bài viết cộng đồng"}
                         </h3>
-                        <span className={`${styles.statusBadge} ${badge.className}`}>
+                        <span
+                          className={`${styles.statusBadge} ${badge.className}`}
+                        >
                           {badge.label}
                         </span>
                       </div>

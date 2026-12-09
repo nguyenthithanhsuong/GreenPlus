@@ -6,17 +6,15 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   Bookmark,
-  Camera,
   ChevronLeft,
   ChevronRight,
   Compass,
-  Feather,
-  Film,
   Heart,
   Image as ImageIcon,
   MessageCircle,
   MoreHorizontal,
   Pencil,
+  Play,
   Plus,
   Search,
   Send,
@@ -126,21 +124,13 @@ function getInitials(name: string): string {
     .join("");
 }
 
-function getFormatBadge(type: UiPost["type"]): {
-  label: string;
-  tone: "photo" | "video" | "story";
-} {
-  if (type === "video") return { label: "Video ngắn", tone: "video" };
-  if (type === "blog") return { label: "Công thức & Ảnh", tone: "photo" };
-  return { label: "Chia sẻ xanh", tone: "story" };
-}
-
 function getStatusBadge(status: UiPost["status"]): {
   label: string;
   tone: "approved" | "pending" | "rejected";
 } {
   if (status === "approved") return { label: "Đã duyệt", tone: "approved" };
-  if (status === "rejected") return { label: "Cần chỉnh sửa", tone: "rejected" };
+  if (status === "rejected")
+    return { label: "Cần chỉnh sửa", tone: "rejected" };
   return { label: "Chờ duyệt", tone: "pending" };
 }
 
@@ -172,6 +162,7 @@ const GreenCreator = () => {
   const [formatFilter, setFormatFilter] = useState<FormatFilter>("all");
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [searchQuery, setSearchQuery] = useState("");
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [selectedCreatorId, setSelectedCreatorId] = useState<string | null>(
     null,
   );
@@ -237,8 +228,7 @@ const GreenCreator = () => {
           : "/api/community/posts?scope=all";
         const response = await fetch(url, { signal, cache: "no-store" });
         const data = (await response.json()) as
-          | CommunityPostItem[]
-          | { error?: string };
+          CommunityPostItem[] | { error?: string };
 
         if (!response.ok || !Array.isArray(data)) {
           throw new Error(
@@ -497,8 +487,7 @@ const GreenCreator = () => {
         }),
       });
       const updated = (await response.json()) as
-        | CommunityPostItem
-        | { error?: string };
+        CommunityPostItem | { error?: string };
       if (!response.ok || !("post_id" in updated)) {
         throw new Error(
           "error" in updated && updated.error
@@ -626,7 +615,12 @@ const GreenCreator = () => {
       const comments = list.filter(
         (i) => i.type === "comment" && i.status !== "deleted",
       );
-      return { likes, bookmarks, comments, total: likes + comments.length + bookmarks };
+      return {
+        likes,
+        bookmarks,
+        comments,
+        total: likes + comments.length + bookmarks,
+      };
     },
     [interactionsByPostId],
   );
@@ -786,11 +780,14 @@ const GreenCreator = () => {
     if (post.type === "community" && post.images.length === 0) {
       return (
         <div className={gc.textQuoteStage}>
-          <span className={gc.quoteTag}>
-            <Feather size={12} aria-hidden="true" />
-            Chia sẻ sống xanh
-          </span>
-          <h3 className={gc.quoteTitle}>{post.title}</h3>
+          <h3 className={gc.quoteTitle}>
+            <Link
+              href={`/green-creators/${post.postId}`}
+              onClick={(event) => event.stopPropagation()}
+            >
+              {post.title}
+            </Link>
+          </h3>
           {post.cleanBody ? (
             <p className={gc.quoteExcerpt}>{post.cleanBody}</p>
           ) : null}
@@ -811,7 +808,9 @@ const GreenCreator = () => {
       activeMediaIndexByPostId[post.postId] ?? 0,
       post.images.length - 1,
     );
-    const formatBadge = getFormatBadge(post.type);
+    const hasVideoMedia = post.images.some((url) =>
+      isVideoMedia(url, post.mediaType),
+    );
     const statusBadge = getStatusBadge(post.status);
 
     return (
@@ -857,37 +856,29 @@ const GreenCreator = () => {
           </div>
         </div>
 
-        {/* Top-left format / status pill */}
-        <div className={gc.mediaBadgesTop}>
-          <span
-            className={`${gc.formatChip} ${
-              formatBadge.tone === "video"
-                ? gc.formatChipVideo
-                : gc.formatChipPhoto
-            }`}
-          >
-            {formatBadge.tone === "video" ? (
-              <Film size={11} aria-hidden="true" />
-            ) : (
-              <Camera size={11} aria-hidden="true" />
-            )}
-            <span>{formatBadge.label}</span>
-          </span>
-
-          {activeTab === "own" ? (
-            <span
-              className={`${gc.statusPill} ${
-                statusBadge.tone === "approved"
-                  ? gc.statusApproved
-                  : statusBadge.tone === "rejected"
-                    ? gc.statusRejected
-                    : gc.statusPending
-              }`}
-            >
-              {statusBadge.label}
-            </span>
-          ) : null}
-        </div>
+        {/* Video indicator and the author's moderation status only. */}
+        {hasVideoMedia || activeTab === "own" ? (
+          <div className={gc.mediaBadgesTop}>
+            {hasVideoMedia ? (
+              <span className={gc.videoIndicator} role="img" aria-label="Video">
+                <Play size={12} fill="currentColor" aria-hidden="true" />
+              </span>
+            ) : null}
+            {activeTab === "own" ? (
+              <span
+                className={`${gc.statusPill} ${
+                  statusBadge.tone === "approved"
+                    ? gc.statusApproved
+                    : statusBadge.tone === "rejected"
+                      ? gc.statusRejected
+                      : gc.statusPending
+                }`}
+              >
+                {statusBadge.label}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
 
         {/* Top-right Xiaohongshu-style photo counter */}
         {post.images.length > 1 ? (
@@ -907,7 +898,9 @@ const GreenCreator = () => {
                 setActiveMediaIndexByPostId((prev) => ({
                   ...prev,
                   [post.postId]:
-                    activeIndex === 0 ? post.images.length - 1 : activeIndex - 1,
+                    activeIndex === 0
+                      ? post.images.length - 1
+                      : activeIndex - 1,
                 }));
               }}
             >
@@ -978,55 +971,97 @@ const GreenCreator = () => {
               {/* 2-Tier Smart Filter & Search Toolbar */}
               <div className={gc.toolbarCard}>
                 <div className={gc.toolbarTop}>
-                  <div
-                    className={gc.tabs}
-                    role="tablist"
-                    aria-label="Bộ lọc bảng tin"
-                  >
-                    {(
-                      [
-                        {
-                          key: "all",
-                          label: "Khám phá",
-                          count: tabCounts.all,
-                        },
-                        {
-                          key: "interacted",
-                          label: "Đã tương tác",
-                          count: tabCounts.interacted,
-                        },
-                        {
-                          key: "saved",
-                          label: "Đã lưu",
-                          count: tabCounts.saved,
-                        },
-                        {
-                          key: "own",
-                          label: "Bài của tôi",
-                          count: tabCounts.own,
-                        },
-                      ] as const
-                    ).map((tab) => (
-                      <button
-                        key={tab.key}
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === tab.key}
-                        className={`${gc.tabBtn}${activeTab === tab.key ? ` ${gc.tabBtnActive}` : ""}`}
-                        onClick={() => {
-                          setActiveTab(tab.key);
-                          if (tab.key === "own") setSelectedCreatorId(null);
-                        }}
-                      >
-                        <span>{tab.label}</span>
-                        {!loadingPosts ? (
-                          <span className={gc.tabCount}>{tab.count}</span>
-                        ) : null}
-                      </button>
-                    ))}
+                  <div className={gc.mobileTabsRow}>
+                    <div
+                      className={gc.tabs}
+                      role="tablist"
+                      aria-label="Bộ lọc bảng tin"
+                    >
+                      {(
+                        [
+                          {
+                            key: "all",
+                            label: "Khám phá",
+                            mobileLabel: "Khám phá",
+                            count: tabCounts.all,
+                          },
+                          {
+                            key: "interacted",
+                            label: "Đã tương tác",
+                            mobileLabel: "Tương tác",
+                            count: tabCounts.interacted,
+                          },
+                          {
+                            key: "saved",
+                            label: "Đã lưu",
+                            mobileLabel: "Đã lưu",
+                            count: tabCounts.saved,
+                          },
+                          {
+                            key: "own",
+                            label: "Bài của tôi",
+                            mobileLabel: "Của tôi",
+                            count: tabCounts.own,
+                          },
+                        ] as const
+                      ).map((tab) => (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          role="tab"
+                          aria-selected={activeTab === tab.key}
+                          className={`${gc.tabBtn}${activeTab === tab.key ? ` ${gc.tabBtnActive}` : ""}`}
+                          onClick={() => {
+                            setActiveTab(tab.key);
+                            if (tab.key === "own") setSelectedCreatorId(null);
+                          }}
+                        >
+                          <span className={gc.tabLabelDesktop}>
+                            {tab.label}
+                          </span>
+                          <span className={gc.tabLabelMobile}>
+                            {tab.mobileLabel}
+                          </span>
+                          {!loadingPosts ? (
+                            <span
+                              className={`${gc.tabCount}${tab.count === 0 ? ` ${gc.tabCountZero}` : ""}`}
+                            >
+                              {tab.count}
+                            </span>
+                          ) : null}
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      className={`${gc.mobileSearchToggle}${mobileSearchOpen || searchQuery.trim() ? ` ${gc.mobileSearchToggleActive}` : ""}`}
+                      aria-label={
+                        mobileSearchOpen ? "Đóng tìm kiếm" : "Tìm bài viết"
+                      }
+                      aria-expanded={
+                        mobileSearchOpen || searchQuery.trim().length > 0
+                      }
+                      onClick={() => {
+                        if (mobileSearchOpen && searchQuery.trim()) {
+                          setSearchQuery("");
+                          setMobileSearchOpen(false);
+                        } else {
+                          setMobileSearchOpen((prev) => !prev);
+                        }
+                      }}
+                    >
+                      {mobileSearchOpen ? (
+                        <X size={16} aria-hidden="true" />
+                      ) : (
+                        <Search size={16} aria-hidden="true" />
+                      )}
+                    </button>
                   </div>
 
-                  <div className={gc.searchBox}>
+                  <div
+                    className={`${gc.searchBox}${mobileSearchOpen || searchQuery.trim() ? ` ${gc.searchBoxOpenMobile}` : ""}`}
+                  >
                     <Search size={17} aria-hidden="true" />
                     <input
                       type="search"
@@ -1047,10 +1082,22 @@ const GreenCreator = () => {
                   >
                     {(
                       [
-                        { key: "all", label: "Tất cả định dạng" },
-                        { key: "blog", label: "Ảnh & Công thức" },
-                        { key: "video", label: "Video" },
-                        { key: "community", label: "Chia sẻ nhanh" },
+                        {
+                          key: "all",
+                          label: "Tất cả",
+                          mobileLabel: "Tất cả",
+                        },
+                        {
+                          key: "blog",
+                          label: "Có ảnh",
+                          mobileLabel: "Có ảnh",
+                        },
+                        { key: "video", label: "Video", mobileLabel: "Video" },
+                        {
+                          key: "community",
+                          label: "Văn bản",
+                          mobileLabel: "Văn bản",
+                        },
                       ] as const
                     ).map((item) => (
                       <button
@@ -1060,12 +1107,19 @@ const GreenCreator = () => {
                         className={`${gc.formatPill}${formatFilter === item.key ? ` ${gc.formatPillActive}` : ""}`}
                         onClick={() => setFormatFilter(item.key)}
                       >
-                        {item.label}
+                        <span className={gc.tabLabelDesktop}>{item.label}</span>
+                        <span className={gc.tabLabelMobile}>
+                          {item.mobileLabel}
+                        </span>
                       </button>
                     ))}
                   </div>
 
-                  <div className={gc.sortGroup} role="group" aria-label="Sắp xếp">
+                  <div
+                    className={gc.sortGroup}
+                    role="group"
+                    aria-label="Sắp xếp"
+                  >
                     <button
                       type="button"
                       aria-pressed={sortMode === "newest"}
@@ -1104,6 +1158,59 @@ const GreenCreator = () => {
                 ) : null}
               </div>
 
+              {/* Mobile-only Horizontal Top Green Creators Avatar Strip (Instagram Stories / Xiaohongshu style) */}
+              {!loadingPosts && communitySummary.topCreators.length > 0 ? (
+                <section
+                  className={gc.mobileCreatorsStrip}
+                  aria-label="Top Green Creators"
+                >
+                  <button
+                    type="button"
+                    className={`${gc.mobileCreatorItem}${!selectedCreatorId ? ` ${gc.mobileCreatorItemActive}` : ""}`}
+                    aria-pressed={!selectedCreatorId}
+                    onClick={() => setSelectedCreatorId(null)}
+                  >
+                    <span className={gc.mobileCreatorRing}>
+                      <span className={gc.mobileCreatorAll}>
+                        <Sparkles size={16} aria-hidden="true" />
+                      </span>
+                    </span>
+                    <span className={gc.mobileCreatorName}>Tất cả</span>
+                  </button>
+                  {communitySummary.topCreators.map((creator) => {
+                    const active = selectedCreatorId === creator.userId;
+                    return (
+                      <button
+                        key={creator.userId}
+                        type="button"
+                        className={`${gc.mobileCreatorItem}${active ? ` ${gc.mobileCreatorItemActive}` : ""}`}
+                        aria-pressed={active}
+                        onClick={() => {
+                          setActiveTab("all");
+                          setSelectedCreatorId((prev) =>
+                            prev === creator.userId ? null : creator.userId,
+                          );
+                        }}
+                      >
+                        <span className={gc.mobileCreatorRing}>
+                          <span className={gc.mobileCreatorAvatar}>
+                            {creator.avatar ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={creator.avatar} alt={creator.name} />
+                            ) : (
+                              <span>{getInitials(creator.name)}</span>
+                            )}
+                          </span>
+                        </span>
+                        <span className={gc.mobileCreatorName}>
+                          {creator.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </section>
+              ) : null}
+
               {/* Feed Body: Loading Skeleton / Error / Empty / Editorial Grid */}
               {loadingPosts ? (
                 <div className={gc.feedGrid} aria-busy="true">
@@ -1132,7 +1239,11 @@ const GreenCreator = () => {
                 </div>
               ) : filteredPosts.length === 0 ? (
                 <div className={gc.emptyState}>
-                  <Compass size={32} className={gc.emptyIcon} aria-hidden="true" />
+                  <Compass
+                    size={32}
+                    className={gc.emptyIcon}
+                    aria-hidden="true"
+                  />
                   <h3>
                     {activeTab === "own" && !actorId
                       ? "Đăng nhập để xem bài viết của bạn"
@@ -1166,18 +1277,17 @@ const GreenCreator = () => {
                     const stats = getPostStats(post.postId);
                     const likedByMe = Boolean(
                       actorId &&
-                        postInteractions.some(
-                          (item) =>
-                            item.type === "like" && item.user_id === actorId,
-                        ),
+                      postInteractions.some(
+                        (item) =>
+                          item.type === "like" && item.user_id === actorId,
+                      ),
                     );
                     const savedByMe = Boolean(
                       actorId &&
-                        postInteractions.some(
-                          (item) =>
-                            item.type === "bookmark" &&
-                            item.user_id === actorId,
-                        ),
+                      postInteractions.some(
+                        (item) =>
+                          item.type === "bookmark" && item.user_id === actorId,
+                      ),
                     );
                     const latestComments: UiComment[] = stats.comments
                       .slice(-2)
@@ -1193,9 +1303,13 @@ const GreenCreator = () => {
                         text: item.comment ?? "",
                         createdAt: item.created_at,
                       }));
-                    const isOwnPost = Boolean(actorId && post.userId === actorId);
-                    const commentExpanded = expandedCommentPostId === post.postId;
-                    const commentDraft = commentDraftByPostId[post.postId] ?? "";
+                    const isOwnPost = Boolean(
+                      actorId && post.userId === actorId,
+                    );
+                    const commentExpanded =
+                      expandedCommentPostId === post.postId;
+                    const commentDraft =
+                      commentDraftByPostId[post.postId] ?? "";
                     const statusBadge = getStatusBadge(post.status);
 
                     return (
@@ -1338,7 +1452,14 @@ const GreenCreator = () => {
                             post.images.length === 0
                           ) ? (
                             <>
-                              <h3 className={gc.postTitle}>{post.title}</h3>
+                              <h3 className={gc.postTitle}>
+                                <Link
+                                  href={`/green-creators/${post.postId}`}
+                                  onClick={(event) => event.stopPropagation()}
+                                >
+                                  {post.title}
+                                </Link>
+                              </h3>
                               {post.cleanBody ? (
                                 <p className={gc.postExcerpt}>
                                   {post.cleanBody}
@@ -1346,6 +1467,47 @@ const GreenCreator = () => {
                               ) : null}
                             </>
                           ) : null}
+
+                          {/* Xiaohongshu-style Compact Mobile Card Footer (hidden on Desktop >= 768px) */}
+                          <div className={gc.mobileCardFooter}>
+                            <div className={gc.mobileCardAuthor}>
+                              <span className={gc.mobileCardAvatar}>
+                                {post.authorAvatar ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={post.authorAvatar}
+                                    alt={post.authorName}
+                                  />
+                                ) : (
+                                  <span>{getInitials(post.authorName)}</span>
+                                )}
+                              </span>
+                              <span className={gc.mobileCardAuthorName}>
+                                {post.authorName}
+                              </span>
+                            </div>
+
+                            <button
+                              type="button"
+                              className={`${gc.mobileCardLikeBtn}${likedByMe ? ` ${gc.actionLiked}` : ""}`}
+                              aria-label="Thích bài đăng"
+                              aria-pressed={likedByMe}
+                              disabled={
+                                workingInteractionPostId === post.postId
+                              }
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void handleToggleLike(post.postId);
+                              }}
+                            >
+                              <Heart
+                                size={13}
+                                fill={likedByMe ? "currentColor" : "none"}
+                                aria-hidden="true"
+                              />
+                              <span>{stats.likes}</span>
+                            </button>
+                          </div>
 
                           {/* Action Bar */}
                           <div className={gc.actionsBar}>
@@ -1586,10 +1748,7 @@ const GreenCreator = () => {
 
       {/* Edit Post Modal (keeps all multi-photo mediaUrls intact!) */}
       {editingPost ? (
-        <div
-          className={gc.modalBackdrop}
-          onClick={() => setEditingPost(null)}
-        >
+        <div className={gc.modalBackdrop} onClick={() => setEditingPost(null)}>
           <section
             role="dialog"
             aria-modal="true"
@@ -1600,7 +1759,9 @@ const GreenCreator = () => {
             <div className={gc.modalHeader}>
               <div>
                 <h3>Chỉnh sửa bài viết</h3>
-                <p>Cập nhật tiêu đề và nội dung — giữ nguyên toàn bộ ảnh/video.</p>
+                <p>
+                  Cập nhật tiêu đề và nội dung — giữ nguyên toàn bộ ảnh/video.
+                </p>
               </div>
               <button
                 type="button"
@@ -1674,10 +1835,7 @@ const GreenCreator = () => {
 
       {/* Confirm Delete Modal */}
       {deletingPost ? (
-        <div
-          className={gc.modalBackdrop}
-          onClick={() => setDeletingPost(null)}
-        >
+        <div className={gc.modalBackdrop} onClick={() => setDeletingPost(null)}>
           <section
             role="dialog"
             aria-modal="true"
