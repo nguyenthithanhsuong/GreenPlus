@@ -6,6 +6,7 @@ import {
   useResetOnStoreChange,
 } from "@/lib/stores/use-selected-store";
 import CommerceStorePicker from "../../stores/CommerceStorePicker";
+import typography from "../../profile/components/CustomerProfileUtilities.module.css";
 import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -103,23 +104,23 @@ const styles: Record<string, React.CSSProperties> = {
   },
   sectionTitle: {
     margin: 0,
-    fontSize: "16px",
+    fontSize: "var(--gp-customer-type-account-section-size)",
     lineHeight: "22px",
-    fontWeight: 750,
+    fontWeight: "var(--gp-customer-type-heading-weight)",
     color: "var(--gp-on-surface)",
   },
   helperText: {
     margin: 0,
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     lineHeight: "19px",
     color: "var(--gp-muted-text)",
   },
   label: {
     margin: "0 0 6px",
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     lineHeight: "18px",
     color: "var(--gp-on-surface)",
-    fontWeight: 600,
+    fontWeight: "var(--gp-customer-type-weight-600)",
   },
   select: {
     width: "100%",
@@ -127,7 +128,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "12px",
     border: "1px solid var(--gp-outline)",
     padding: "0 12px",
-    fontSize: "14px",
+    fontSize: "var(--gp-customer-type-size-14)",
     color: "var(--gp-on-surface)",
     background: "var(--gp-surface-muted)",
   },
@@ -137,7 +138,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "12px",
     border: "1px solid var(--gp-outline)",
     padding: "12px 14px",
-    fontSize: "14px",
+    fontSize: "var(--gp-customer-type-size-14)",
     color: "var(--gp-on-surface)",
     background: "var(--gp-surface-muted)",
     resize: "vertical" as const,
@@ -150,9 +151,9 @@ const styles: Record<string, React.CSSProperties> = {
     border: "none",
     background: "var(--gp-primary)",
     color: "var(--gp-on-primary)",
-    fontSize: "14px",
+    fontSize: "var(--gp-customer-type-size-14)",
     lineHeight: "20px",
-    fontWeight: 700,
+    fontWeight: "var(--gp-customer-type-button-weight)",
     cursor: "pointer",
     padding: "0 18px",
   },
@@ -162,28 +163,28 @@ const styles: Record<string, React.CSSProperties> = {
     border: "1px solid var(--gp-outline)",
     background: "var(--gp-surface)",
     color: "var(--gp-on-surface)",
-    fontSize: "12.5px",
-    fontWeight: 600,
+    fontSize: "var(--gp-customer-type-size-12-5)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     cursor: "pointer",
     padding: "0 12px",
   },
   errorText: {
     margin: 0,
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     lineHeight: "18px",
-    fontWeight: 600,
+    fontWeight: "var(--gp-customer-type-weight-600)",
     color: "var(--gp-danger, #dc2626)",
   },
   successText: {
     margin: 0,
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     lineHeight: "18px",
-    fontWeight: 600,
+    fontWeight: "var(--gp-customer-type-weight-600)",
     color: "var(--gp-accent-text, #059669)",
   },
   orderMeta: {
     margin: 0,
-    fontSize: "12.5px",
+    fontSize: "var(--gp-customer-type-size-12-5)",
     lineHeight: "18px",
     color: "var(--gp-muted-text)",
   },
@@ -203,7 +204,7 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "28px 16px",
     textAlign: "center",
     color: "var(--gp-muted-text)",
-    fontSize: "13.5px",
+    fontSize: "var(--gp-customer-type-size-13-5)",
   },
 };
 
@@ -460,7 +461,7 @@ export default function Complaints() {
   };
 
   return (
-    <div style={styles.page}>
+    <div className={typography.page} style={styles.page}>
       <div style={styles.container}>
         <StorefrontPageHeader
           title="Phản hồi & Khiếu nại"
@@ -609,10 +610,10 @@ export default function Complaints() {
                       }}
                     >
                       <div>
-                        <strong style={{ fontSize: "14px", color: "var(--gp-on-surface)" }}>
+                        <strong style={{ fontSize: "var(--gp-customer-type-size-14)", color: "var(--gp-on-surface)" }}>
                           #{c.complaintId.slice(0, 8).toUpperCase()}
                         </strong>
-                        <div style={{ fontSize: "12px", color: "var(--gp-muted-text)", marginTop: "2px" }}>
+                        <div style={{ fontSize: "var(--gp-customer-type-size-12)", color: "var(--gp-muted-text)", marginTop: "2px" }}>
                           Đơn:{" "}
                           {c.orderId
                             ? `#${c.orderId.slice(0, 8).toUpperCase()}`
@@ -633,8 +634,8 @@ export default function Complaints() {
                           style={{
                             borderRadius: "999px",
                             padding: "4px 10px",
-                            fontSize: "11px",
-                            fontWeight: 700,
+                            fontSize: "var(--gp-customer-type-size-11)",
+                            fontWeight: "var(--gp-customer-type-label-weight)",
                             background:
                               c.status === "pending"
                                 ? "rgba(245, 158, 11, 0.16)"
@@ -674,11 +675,11 @@ export default function Complaints() {
                         style={{
                           paddingTop: "10px",
                           borderTop: "1px solid var(--gp-outline)",
-                          fontSize: "13.5px",
+                          fontSize: "var(--gp-customer-type-size-13-5)",
                           lineHeight: "1.55",
                         }}
                       >
-                        <p style={{ margin: 0, fontWeight: 600, color: "var(--gp-on-surface)" }}>
+                        <p style={{ margin: 0, fontWeight: "var(--gp-customer-type-weight-600)", color: "var(--gp-on-surface)" }}>
                           Loại:{" "}
                           {COMPLAINT_OPTIONS.find(
                             (option) => option.value === c.type,
@@ -688,12 +689,12 @@ export default function Complaints() {
                           {c.description}
                         </p>
                         {c.status === "rejected" && c.rejectReason ? (
-                          <p style={{ margin: "8px 0 0", color: "var(--gp-danger, #dc2626)", fontWeight: 600 }}>
+                          <p style={{ margin: "8px 0 0", color: "var(--gp-danger, #dc2626)", fontWeight: "var(--gp-customer-type-weight-600)" }}>
                             Lý do từ chối: {c.rejectReason}
                           </p>
                         ) : null}
                         {c.resolvedAt ? (
-                          <p style={{ margin: "8px 0 0", color: "var(--gp-accent-text, #059669)", fontWeight: 600 }}>
+                          <p style={{ margin: "8px 0 0", color: "var(--gp-accent-text, #059669)", fontWeight: "var(--gp-customer-type-weight-600)" }}>
                             Đã xử lý ngày{" "}
                             {new Date(c.resolvedAt).toLocaleDateString("vi-VN")}
                           </p>

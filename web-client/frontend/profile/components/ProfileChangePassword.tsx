@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAuthStore } from "../../../src/lib/stores/authStore";
+import typography from "./CustomerProfileUtilities.module.css";
 import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
 import {
   SCREEN_BACKGROUND_GRADIENT,
@@ -46,7 +47,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   subtitle: {
     margin: 0,
-    fontSize: "14px",
+    fontSize: "var(--gp-customer-type-size-14)",
     lineHeight: "20px",
     color: "var(--gp-muted-text)",
   },
@@ -59,7 +60,7 @@ const styles: Record<string, React.CSSProperties> = {
     background: "var(--gp-surface-muted)",
     color: "var(--gp-on-surface)",
     padding: "10px 14px",
-    fontSize: "14px",
+    fontSize: "var(--gp-customer-type-size-14)",
   },
   submitButton: {
     minHeight: "46px",
@@ -68,8 +69,8 @@ const styles: Record<string, React.CSSProperties> = {
     border: "none",
     background: "var(--gp-primary)",
     color: "var(--gp-on-primary)",
-    fontSize: "14px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-size-14)",
+    fontWeight: "var(--gp-customer-type-button-weight)",
     cursor: "pointer",
   },
 };
@@ -140,7 +141,7 @@ export default function ProfileChangePassword() {
   };
 
   return (
-    <div style={styles.page}>
+    <div className={typography.page} style={styles.page}>
       <div style={styles.container}>
         <StorefrontPageHeader
           title="Đổi mật khẩu"
@@ -182,12 +183,12 @@ export default function ProfileChangePassword() {
             />
 
             {error && (
-              <p role="alert" style={{ margin: 0, fontSize: "13px", fontWeight: 600, color: "var(--gp-danger)" }}>
+              <p role="alert" style={{ margin: 0, fontSize: "var(--gp-customer-type-size-13)", fontWeight: "var(--gp-customer-type-weight-600)", color: "var(--gp-danger)" }}>
                 {error}
               </p>
             )}
             {result?.updated && (
-              <p role="status" style={{ margin: 0, fontSize: "13px", fontWeight: 600, color: "var(--gp-success)" }}>
+              <p role="status" style={{ margin: 0, fontSize: "var(--gp-customer-type-size-13)", fontWeight: "var(--gp-customer-type-weight-600)", color: "var(--gp-success)" }}>
                 Mật khẩu đã được thay đổi thành công!
               </p>
             )}

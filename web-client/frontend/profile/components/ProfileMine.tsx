@@ -1,6 +1,7 @@
 "use client";
 
 import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
+import typography from "./ProfileMine.module.css";
 import { Camera } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -102,8 +103,8 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "999px",
     border: "1px solid rgba(255,255,255,0.48)",
     padding: "8px 16px",
-    fontSize: "13px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-size-13)",
+    fontWeight: "var(--gp-customer-type-button-weight)",
     cursor: "pointer",
     color: "#FFFFFF",
     background: "rgba(15, 23, 42, 0.24)",
@@ -115,8 +116,8 @@ const styles: Record<string, React.CSSProperties> = {
     background: "rgba(16, 185, 129, 0.24)",
     border: "1px solid rgba(255,255,255,0.35)",
     color: "#ECFDF5",
-    fontSize: "12.5px",
-    fontWeight: 600,
+    fontSize: "var(--gp-customer-type-size-12-5)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     textAlign: "center",
   },
   avatarFeedbackError: {
@@ -126,8 +127,8 @@ const styles: Record<string, React.CSSProperties> = {
     background: "rgba(220, 38, 38, 0.28)",
     border: "1px solid rgba(254, 202, 202, 0.5)",
     color: "#FEF2F2",
-    fontSize: "12.5px",
-    fontWeight: 600,
+    fontSize: "var(--gp-customer-type-size-12-5)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     textAlign: "center",
   },
   hiddenFileInput: {
@@ -152,15 +153,15 @@ const styles: Record<string, React.CSSProperties> = {
   },
   infoLabel: {
     margin: 0,
-    fontSize: "12px",
+    fontSize: "var(--gp-customer-type-size-12)",
     letterSpacing: "0.08em",
     textTransform: "uppercase",
     color: "var(--gp-muted-text)",
   },
   infoValue: {
     margin: 0,
-    fontSize: "14px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-size-14)",
+    fontWeight: "var(--gp-customer-type-label-weight)",
     color: "var(--gp-on-surface)",
   },
   statGrid: {
@@ -180,27 +181,27 @@ const styles: Record<string, React.CSSProperties> = {
   },
   statTitle: {
     margin: 0,
-    fontSize: "12px",
+    fontSize: "var(--gp-customer-type-size-12)",
     color: "var(--gp-muted-text)",
     textTransform: "uppercase",
     letterSpacing: "0.08em",
   },
   statValue: {
     margin: 0,
-    fontSize: "15px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-profile-value-size)",
+    fontWeight: "var(--gp-customer-type-label-weight)",
     color: "var(--gp-on-surface)",
     wordBreak: "break-word",
   },
   infoText: {
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     color: "var(--gp-muted-text)",
     textAlign: "center",
     margin: 0,
     padding: "10px 0",
   },
   errorText: {
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     color: "var(--gp-danger)",
     textAlign: "center",
     margin: 0,
@@ -218,8 +219,8 @@ const styles: Record<string, React.CSSProperties> = {
   },
   inputLabel: {
     margin: 0,
-    fontSize: "12px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-size-12)",
+    fontWeight: "var(--gp-customer-type-label-weight)",
     color: "var(--gp-on-surface)",
   },
   textInput: {
@@ -228,7 +229,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "var(--gp-radius-control)",
     border: "1px solid var(--gp-outline)",
     padding: "10px 12px",
-    fontSize: "14px",
+    fontSize: "var(--gp-customer-type-size-14)",
     color: "var(--gp-on-surface)",
     outline: "none",
     background: "var(--gp-surface-muted)",
@@ -239,7 +240,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "var(--gp-radius-control)",
     border: "1px solid var(--gp-outline)",
     padding: "10px 12px",
-    fontSize: "14px",
+    fontSize: "var(--gp-customer-type-size-14)",
     color: "var(--gp-on-surface)",
     outline: "none",
     background: "var(--gp-surface-muted)",
@@ -259,8 +260,8 @@ const styles: Record<string, React.CSSProperties> = {
     border: "none",
     borderRadius: "12px",
     padding: "12px 16px",
-    fontSize: "14px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-size-14)",
+    fontWeight: "var(--gp-customer-type-button-weight)",
     cursor: "pointer",
     background: "var(--gp-primary)",
     color: "var(--gp-on-primary)",
@@ -269,8 +270,8 @@ const styles: Record<string, React.CSSProperties> = {
     border: "none",
     borderRadius: "12px",
     padding: "12px 16px",
-    fontSize: "14px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-size-14)",
+    fontWeight: "var(--gp-customer-type-button-weight)",
     cursor: "pointer",
   },
   actionPrimary: {
@@ -722,7 +723,7 @@ export default function ProfileMine() {
   };
 
   return (
-    <div style={styles.page}>
+    <div className={typography.page} style={styles.page}>
       <div style={styles.container}>
         <StorefrontPageHeader
           title="Hồ sơ của tôi"
@@ -811,9 +812,9 @@ export default function ProfileMine() {
                   <h2
                     style={{
                       margin: 0,
-                      fontSize: "24px",
+                      fontSize: "var(--gp-customer-type-profile-hero-name-size)",
                       lineHeight: "30px",
-                      fontWeight: 800,
+                      fontWeight: "var(--gp-customer-type-heading-weight)",
                     }}
                   >
                     {displayName}
@@ -821,7 +822,7 @@ export default function ProfileMine() {
                   <p
                     style={{
                       margin: 0,
-                      fontSize: "14px",
+                      fontSize: "var(--gp-customer-type-size-14)",
                       color: "rgba(236, 253, 245, 0.9)",
                     }}
                   >
@@ -898,12 +899,12 @@ export default function ProfileMine() {
                       background: "#f0fdf4",
                     }}
                   >
-                    <strong style={{ color: "#064e3b", fontSize: 15 }}>
+                    <strong style={{ color: "#064e3b", fontSize: "var(--gp-customer-type-profile-field-section-size)" }}>
                       Xác minh vị trí giao hàng
                     </strong>
                     <span
                       style={{
-                        fontSize: 12,
+                        fontSize: "var(--gp-customer-type-size-12)",
                         color: "#475569",
                         lineHeight: 1.6,
                       }}
@@ -920,7 +921,7 @@ export default function ProfileMine() {
                         borderRadius: 12,
                         background: "#047857",
                         color: "white",
-                        fontWeight: 700,
+                        fontWeight: "var(--gp-customer-type-weight-700)",
                         opacity: checkingAddress ? 0.6 : 1,
                         border: "none",
                         cursor: "pointer",
@@ -939,7 +940,7 @@ export default function ProfileMine() {
                           color: "#9f1239",
                           padding: 12,
                           borderRadius: 12,
-                          fontSize: 12,
+                          fontSize: "var(--gp-customer-type-size-12)",
                           lineHeight: 1.6,
                         }}
                       >
@@ -959,8 +960,8 @@ export default function ProfileMine() {
                       >
                         <legend
                           style={{
-                            fontSize: 13,
-                            fontWeight: 700,
+                            fontSize: "var(--gp-customer-type-size-13)",
+                            fontWeight: "var(--gp-customer-type-weight-700)",
                             color: "#064e3b",
                             marginBottom: 8,
                           }}
@@ -997,7 +998,7 @@ export default function ProfileMine() {
                               />
                               <span
                                 style={{
-                                  fontSize: 12,
+                                  fontSize: "var(--gp-customer-type-size-12)",
                                   color: "#334155",
                                   lineHeight: 1.6,
                                   wordBreak: "break-word",
@@ -1024,8 +1025,8 @@ export default function ProfileMine() {
                           style={{
                             padding: "12px 12px 0",
                             color: "#065f46",
-                            fontWeight: 700,
-                            fontSize: 13,
+                            fontWeight: "var(--gp-customer-type-weight-700)",
+                            fontSize: "var(--gp-customer-type-size-13)",
                           }}
                         >
                           Vị trí đã chọn — xem kỹ ghim trên bản đồ
@@ -1033,7 +1034,7 @@ export default function ProfileMine() {
                         <p
                           style={{
                             padding: "4px 12px 10px",
-                            fontSize: 12,
+                            fontSize: "var(--gp-customer-type-size-12)",
                             color: "#475569",
                           }}
                         >
@@ -1054,8 +1055,8 @@ export default function ProfileMine() {
                             display: "block",
                             padding: "10px 12px",
                             color: "#047857",
-                            fontSize: 12,
-                            fontWeight: 700,
+                            fontSize: "var(--gp-customer-type-size-12)",
+                            fontWeight: "var(--gp-customer-type-weight-700)",
                             textDecoration: "underline",
                           }}
                         >
@@ -1065,7 +1066,7 @@ export default function ProfileMine() {
                     )}
                     <small
                       style={{
-                        fontSize: 11,
+                        fontSize: "var(--gp-customer-type-size-11)",
                         color: "#64748b",
                         lineHeight: 1.6,
                       }}

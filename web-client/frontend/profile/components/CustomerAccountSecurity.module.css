@@ -13,6 +13,17 @@
   flex-direction: column;
 }
 
+.page .shell > header h1 {
+  font-size: var(--gp-customer-type-account-page-size);
+  font-weight: var(--gp-customer-type-heading-weight);
+}
+
+@media (max-width: 640px) {
+  .page .shell > header h1 {
+    font-size: var(--gp-customer-type-account-page-compact-size);
+  }
+}
+
 .main {
   flex: 1;
   display: flex;
@@ -30,8 +41,8 @@
   background: var(--gp-accent-soft);
   border: 1px solid var(--gp-accent-ring, var(--gp-primary));
   color: var(--gp-accent-text);
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-weight-600);
 }
 
 .noticeError {
@@ -85,14 +96,14 @@
 
 .cardTitle {
   margin: 0;
-  font-size: 16px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-account-section-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
 }
 
 .desc {
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--gp-customer-type-size-13-5);
   line-height: 1.55;
   color: var(--gp-muted-text);
 }
@@ -109,8 +120,8 @@
   gap: 6px;
   padding: 5px 11px;
   border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-12);
+  font-weight: var(--gp-customer-type-label-weight);
   background: var(--gp-surface-muted);
   border: 1px solid var(--gp-outline);
   color: var(--gp-muted-text);
@@ -149,14 +160,14 @@
 
 .sessionDevice {
   margin: 0;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-14);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-on-surface);
 }
 
 .sessionMeta {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--gp-customer-type-size-12);
   color: var(--gp-muted-text);
 }
 
@@ -167,8 +178,8 @@
 }
 
 .label {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-weight-600);
   color: var(--gp-on-surface);
 }
 
@@ -181,7 +192,7 @@
   background: var(--gp-surface-muted);
   color: var(--gp-on-surface);
   padding: 10px 14px;
-  font-size: 14px;
+  font-size: var(--gp-customer-type-size-14);
   outline: none;
 }
 
@@ -209,8 +220,8 @@
   border: none;
   background: var(--gp-primary);
   color: var(--gp-on-primary);
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-button-weight);
   cursor: pointer;
 }
 
@@ -230,8 +241,8 @@
   border: 1px solid var(--gp-outline);
   background: var(--gp-surface-muted);
   color: var(--gp-on-surface);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-weight-600);
   cursor: pointer;
   text-decoration: none;
 }
@@ -253,8 +264,8 @@
   border: 1px solid var(--gp-danger, #dc2626);
   background: var(--gp-danger-soft, rgba(220, 38, 38, 0.1));
   color: var(--gp-danger, #dc2626);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-button-weight);
   cursor: pointer;
 }
 
@@ -277,8 +288,8 @@
 
 .secretCode {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-weight-700);
   color: var(--gp-on-surface);
   word-break: break-all;
   padding: 8px 10px;
@@ -317,4 +328,22 @@
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* Equivalent values for shared auth controls inside Customer security only. */
+.page a[href="/api/account-security/google-start"],
+.page label[for="gp-otp"] {
+  font-size: var(--gp-customer-type-size-14);
+}
+.page a[href="/api/account-security/google-start"] {
+  font-weight: var(--gp-customer-type-label-weight);
+}
+.page label[for="gp-otp"] {
+  font-weight: var(--gp-customer-type-weight-500);
+}
+.page label[for="gp-otp"] + p {
+  font-size: var(--gp-customer-type-size-12);
+}
+.page :global(#gp-otp) {
+  font-size: var(--gp-customer-type-size-18);
 }

@@ -7,6 +7,7 @@ import { useAuthStore } from "@/lib/stores/authStore";
 import { signOutCustomerSession } from "@/lib/sign-out-customer";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import ConfirmActionDialog from "../../../../frontend/shared/ConfirmActionDialog";
+import typography from "../../../../frontend/profile/components/CustomerProfileUtilities.module.css";
 import StorefrontPageHeader from "../../../../frontend/shared/components/StorefrontPageHeader";
 import {
   SCREEN_BACKGROUND_GRADIENT,
@@ -58,20 +59,20 @@ const styles: Record<string, React.CSSProperties> = {
     background: "rgba(245, 158, 11, 0.16)",
     color: "#d97706",
     padding: "5px 12px",
-    fontSize: "12px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-size-12)",
+    fontWeight: "var(--gp-customer-type-label-weight)",
   },
   headline: {
     margin: 0,
-    fontSize: "20px",
+    fontSize: "var(--gp-customer-type-lock-headline-size)",
     lineHeight: "28px",
-    fontWeight: 750,
+    fontWeight: "var(--gp-customer-type-heading-weight)",
     color: "var(--gp-on-surface)",
   },
   description: {
     margin: 0,
     color: "var(--gp-muted-text)",
-    fontSize: "14px",
+    fontSize: "var(--gp-customer-type-size-14)",
     lineHeight: "22px",
   },
   userBox: {
@@ -85,16 +86,16 @@ const styles: Record<string, React.CSSProperties> = {
   },
   userLabel: {
     margin: 0,
-    fontSize: "11.5px",
+    fontSize: "var(--gp-customer-type-size-11-5)",
     letterSpacing: "0.08em",
     textTransform: "uppercase",
     color: "var(--gp-accent-text, var(--gp-primary))",
-    fontWeight: 700,
+    fontWeight: "var(--gp-customer-type-label-weight)",
   },
   userValue: {
     margin: 0,
-    fontSize: "16px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-lock-user-name-size)",
+    fontWeight: "var(--gp-customer-type-label-weight)",
     color: "var(--gp-on-surface)",
   },
   buttonRow: {
@@ -108,8 +109,8 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "12px",
     minHeight: "44px",
     padding: "0 18px",
-    fontSize: "14px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-size-14)",
+    fontWeight: "var(--gp-customer-type-button-weight)",
     cursor: "pointer",
     background: "var(--gp-danger, #dc2626)",
     color: "#FFFFFF",
@@ -119,21 +120,21 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "12px",
     minHeight: "44px",
     padding: "0 18px",
-    fontSize: "14px",
-    fontWeight: 600,
+    fontSize: "var(--gp-customer-type-size-14)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     cursor: "pointer",
     background: "var(--gp-surface-muted)",
     color: "var(--gp-on-surface)",
   },
   infoText: {
     margin: 0,
-    fontSize: "13.5px",
+    fontSize: "var(--gp-customer-type-size-13-5)",
     color: "var(--gp-muted-text)",
   },
   errorText: {
     margin: 0,
-    fontSize: "13.5px",
-    fontWeight: 600,
+    fontSize: "var(--gp-customer-type-size-13-5)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     color: "var(--gp-danger, #dc2626)",
   },
 };
@@ -227,7 +228,7 @@ export default function LockAccountPage() {
   };
 
   return (
-    <div style={styles.page}>
+    <div className={typography.page} style={styles.page}>
       <div style={styles.container}>
         <StorefrontPageHeader
           title="Khóa tài khoản"

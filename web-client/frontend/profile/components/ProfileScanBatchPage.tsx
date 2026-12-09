@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import jsQR from "jsqr";
 import NavigationBar from "../../dashboard/components/NavigationBar";
+import typography from "./CustomerProfileUtilities.module.css";
 import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
 import {
   SCREEN_BACKGROUND_GRADIENT,
@@ -74,13 +75,13 @@ const styles: Record<string, React.CSSProperties> = {
   },
   sectionTitle: {
     margin: 0,
-    fontSize: "16px",
-    fontWeight: 750,
+    fontSize: "var(--gp-customer-type-account-section-size)",
+    fontWeight: "var(--gp-customer-type-heading-weight)",
     color: "var(--gp-on-surface)",
   },
   sectionHint: {
     margin: 0,
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     color: "var(--gp-muted-text)",
     lineHeight: "20px",
   },
@@ -94,8 +95,8 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "12px",
     background: "var(--gp-primary)",
     color: "var(--gp-on-primary)",
-    fontWeight: 700,
-    fontSize: "13.5px",
+    fontWeight: "var(--gp-customer-type-button-weight)",
+    fontSize: "var(--gp-customer-type-size-13-5)",
     minHeight: "44px",
     padding: "0 18px",
     cursor: "pointer",
@@ -108,8 +109,8 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "12px",
     background: "var(--gp-surface-muted)",
     color: "var(--gp-on-surface)",
-    fontWeight: 600,
-    fontSize: "13.5px",
+    fontWeight: "var(--gp-customer-type-weight-600)",
+    fontSize: "var(--gp-customer-type-size-13-5)",
     minHeight: "44px",
     padding: "0 16px",
     cursor: "pointer",
@@ -143,19 +144,19 @@ const styles: Record<string, React.CSSProperties> = {
     border: "1px solid var(--gp-outline)",
     background: "var(--gp-surface-muted)",
     padding: "10px 14px",
-    fontSize: "14px",
+    fontSize: "var(--gp-customer-type-size-14)",
     color: "var(--gp-on-surface)",
     outline: "none",
   },
   scanStatusText: {
     margin: 0,
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     color: "var(--gp-muted-text)",
   },
   scanErrorText: {
     margin: 0,
-    fontSize: "13px",
-    fontWeight: 600,
+    fontSize: "var(--gp-customer-type-size-13)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     color: "var(--gp-danger, #dc2626)",
   },
   emptyResultCard: {
@@ -193,12 +194,12 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "center",
     color: "var(--gp-muted-text)",
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
   },
   resultProductName: {
     margin: 0,
-    fontSize: "18px",
-    fontWeight: 750,
+    fontSize: "var(--gp-customer-type-trace-product-name-size)",
+    fontWeight: "var(--gp-customer-type-heading-weight)",
     color: "var(--gp-on-surface)",
   },
   resultInfoGrid: {
@@ -217,16 +218,16 @@ const styles: Record<string, React.CSSProperties> = {
   },
   resultInfoLabel: {
     margin: 0,
-    fontSize: "11px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-size-11)",
+    fontWeight: "var(--gp-customer-type-label-weight)",
     color: "var(--gp-muted-text)",
     textTransform: "uppercase",
     letterSpacing: "0.4px",
   },
   resultInfoValue: {
     margin: 0,
-    fontSize: "13.5px",
-    fontWeight: 600,
+    fontSize: "var(--gp-customer-type-size-13-5)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     color: "var(--gp-on-surface)",
     lineHeight: "1.45",
   },
@@ -244,8 +245,8 @@ const styles: Record<string, React.CSSProperties> = {
     border: "none",
     background: "var(--gp-primary)",
     color: "var(--gp-on-primary)",
-    fontWeight: 700,
-    fontSize: "14px",
+    fontWeight: "var(--gp-customer-type-button-weight)",
+    fontSize: "var(--gp-customer-type-size-14)",
     padding: "0 16px",
     cursor: "pointer",
     textDecoration: "none",
@@ -566,7 +567,7 @@ export default function ProfileScanBatchPage() {
   };
 
   return (
-    <div style={styles.page}>
+    <div className={typography.page} style={styles.page}>
       <div style={styles.container}>
         <StorefrontPageHeader
           title="Truy xuất nguồn gốc"

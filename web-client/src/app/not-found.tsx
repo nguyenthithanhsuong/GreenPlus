@@ -1,7 +1,8 @@
+import typography from "../../frontend/shared/CustomerFallbackTypography.module.css";
 import Link from "next/link";
 export default function NotFound() {
   return (
-    <main className="gp-canvas flex min-h-dvh items-center justify-center px-5">
+    <main className={`${typography.page} gp-canvas flex min-h-dvh items-center justify-center px-5`}>
       <section className="gp-card w-full max-w-md p-8 text-center">
         <h1 className="text-2xl font-bold">Không tìm thấy trang</h1>
         <p className="my-4">

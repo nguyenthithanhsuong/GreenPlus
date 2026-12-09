@@ -1,10 +1,11 @@
+import typography from "../../../frontend/shared/CustomerAccessTypography.module.css";
 import Link from "next/link";
 
 export const metadata = { title: "Cài ứng dụng GreenPlus Khách hàng" };
 
 export default function InstallPage() {
   return (
-    <main className="mx-auto min-h-screen max-w-lg bg-emerald-50 p-5 text-slate-900">
+    <main className={`${typography.install} mx-auto min-h-screen max-w-lg bg-emerald-50 p-5 text-slate-900`}>
       <div className="space-y-5 rounded-2xl bg-white p-5 shadow-sm">
         <h1 className="text-2xl font-bold text-emerald-900">Cài GreenPlus Khách hàng</h1>
         <p className="text-sm leading-6">Sử dụng ứng dụng từ màn hình chính, không cần tải Flutter. Đây là bản PWA của website GreenPlus.</p>

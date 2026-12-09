@@ -1,5 +1,6 @@
 "use client";
 
+import typography from "../../../frontend/shared/CustomerAccessTypography.module.css";
 import { AuthOptions, OtpField } from "../../../../packages/support-ui/AuthOptions";
 import { needsOtp, loginFeedback } from "../../../../packages/support-ui/auth-feedback.mjs";
 
@@ -342,7 +343,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   }
 
   return (
-    <main className="relative min-h-dvh overflow-hidden bg-[var(--gp-canvas)] text-[var(--gp-on-surface)]">
+    <main className={`${typography.auth} relative min-h-dvh overflow-hidden bg-[var(--gp-canvas)] text-[var(--gp-on-surface)]`}>
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(19,135,94,0.14),_transparent_42%),radial-gradient(circle_at_bottom_right,_rgba(16,185,129,0.10),_transparent_40%)]"

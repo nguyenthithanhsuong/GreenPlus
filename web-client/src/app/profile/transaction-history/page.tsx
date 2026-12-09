@@ -7,6 +7,7 @@ import {
 } from "@/lib/stores/use-selected-store";
 import CommerceStorePicker from "../../../../frontend/stores/CommerceStorePicker";
 
+import typography from "../../../../frontend/profile/components/CustomerProfileUtilities.module.css";
 import StorefrontPageHeader from "../../../../frontend/shared/components/StorefrontPageHeader";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -86,16 +87,16 @@ const styles: Record<string, React.CSSProperties> = {
   },
   summaryLabel: {
     margin: 0,
-    fontSize: "12.5px",
+    fontSize: "var(--gp-customer-type-size-12-5)",
     lineHeight: "18px",
-    fontWeight: 600,
+    fontWeight: "var(--gp-customer-type-weight-600)",
     color: "var(--gp-muted-text)",
   },
   summaryValue: {
     margin: 0,
-    fontSize: "24px",
+    fontSize: "var(--gp-customer-type-transactions-count-size)",
     lineHeight: "30px",
-    fontWeight: 750,
+    fontWeight: "var(--gp-customer-type-transactions-count-weight)",
     color: "var(--gp-on-surface)",
     fontVariantNumeric: "tabular-nums",
   },
@@ -117,14 +118,14 @@ const styles: Record<string, React.CSSProperties> = {
   },
   sectionTitle: {
     margin: 0,
-    fontSize: "16px",
+    fontSize: "var(--gp-customer-type-account-section-size)",
     lineHeight: "22px",
-    fontWeight: 750,
+    fontWeight: "var(--gp-customer-type-heading-weight)",
     color: "var(--gp-on-surface)",
   },
   helperText: {
     margin: 0,
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     lineHeight: "18px",
     color: "var(--gp-muted-text)",
   },
@@ -135,7 +136,7 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "28px 18px",
     textAlign: "center",
     color: "var(--gp-muted-text)",
-    fontSize: "13.5px",
+    fontSize: "var(--gp-customer-type-size-13-5)",
     lineHeight: "20px",
   },
   tabRow: {
@@ -153,15 +154,15 @@ const styles: Record<string, React.CSSProperties> = {
     borderColor: "var(--gp-outline)",
     background: "var(--gp-surface-muted)",
     color: "var(--gp-muted-text)",
-    fontSize: "13px",
-    fontWeight: 600,
+    fontSize: "var(--gp-customer-type-size-13)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     cursor: "pointer",
   },
   tabButtonActive: {
     borderColor: "var(--gp-accent-ring, var(--gp-primary))",
     background: "var(--gp-accent-soft)",
     color: "var(--gp-accent-text)",
-    fontWeight: 700,
+    fontWeight: "var(--gp-customer-type-weight-700)",
   },
   list: {
     display: "grid",
@@ -186,31 +187,31 @@ const styles: Record<string, React.CSSProperties> = {
   },
   orderText: {
     margin: 0,
-    fontSize: "15px",
+    fontSize: "var(--gp-customer-type-transactions-order-size)",
     lineHeight: "20px",
-    fontWeight: 700,
+    fontWeight: "var(--gp-customer-type-weight-700)",
     color: "var(--gp-on-surface)",
   },
   itemMeta: {
     margin: "2px 0 0",
-    fontSize: "12px",
+    fontSize: "var(--gp-customer-type-size-12)",
     lineHeight: "16px",
     color: "var(--gp-muted-text)",
   },
   amount: {
     margin: "0 0 4px",
-    fontSize: "15px",
+    fontSize: "var(--gp-customer-type-transactions-amount-size)",
     lineHeight: "20px",
-    fontWeight: 750,
+    fontWeight: "var(--gp-customer-type-price-weight)",
     color: "var(--gp-accent-text, var(--gp-primary))",
     textAlign: "right",
   },
   badge: {
     borderRadius: "999px",
     padding: "4px 10px",
-    fontSize: "11px",
+    fontSize: "var(--gp-customer-type-size-11)",
     lineHeight: "16px",
-    fontWeight: 700,
+    fontWeight: "var(--gp-customer-type-label-weight)",
     display: "inline-flex",
     alignItems: "center",
     gap: "4px",
@@ -230,16 +231,16 @@ const styles: Record<string, React.CSSProperties> = {
   },
   detailLabel: {
     margin: 0,
-    fontSize: "11px",
+    fontSize: "var(--gp-customer-type-size-11)",
     lineHeight: "16px",
     color: "var(--gp-muted-text)",
   },
   detailValue: {
     margin: 0,
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     lineHeight: "18px",
     color: "var(--gp-on-surface)",
-    fontWeight: 600,
+    fontWeight: "var(--gp-customer-type-weight-600)",
     wordBreak: "break-word",
   },
   linkBtn: {
@@ -249,20 +250,20 @@ const styles: Record<string, React.CSSProperties> = {
     border: "none",
     background: "var(--gp-primary)",
     color: "var(--gp-on-primary)",
-    fontSize: "13px",
-    fontWeight: 700,
+    fontSize: "var(--gp-customer-type-size-13)",
+    fontWeight: "var(--gp-customer-type-button-weight)",
     cursor: "pointer",
   },
   errorText: {
     margin: 0,
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     lineHeight: "18px",
     color: "var(--gp-danger, #dc2626)",
     textAlign: "center",
   },
   loadingText: {
     margin: 0,
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     lineHeight: "18px",
     color: "var(--gp-muted-text)",
     textAlign: "center",
@@ -435,7 +436,7 @@ export default function TransactionHistoryPage() {
   const firstPaymentDate = items[0]?.payment_date ?? null;
 
   return (
-    <div style={styles.page}>
+    <div className={typography.page} style={styles.page}>
       <div style={styles.container}>
         <StorefrontPageHeader
           title="Lịch sử giao dịch"
