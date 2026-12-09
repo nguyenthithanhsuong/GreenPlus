@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import {
   Camera,
   ChevronRight,
+  CircleHelp,
+  Headphones,
   History,
   KeyRound,
   Lock,
@@ -30,6 +32,7 @@ import {
   subscribePreference,
 } from "../../../../packages/support-ui/theme-preference";
 import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
+import { customerSupportHref } from "../../shared/support-navigation";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { signOutCustomerSession } from "@/lib/sign-out-customer";
 import styles from "./ProfileMenuPage.module.css";
@@ -69,6 +72,8 @@ const menuGroups: MenuGroup[] = [
   {
     heading: "Hỗ trợ",
     items: [
+      { title: "Trung tâm trợ giúp", href: "/help", icon: CircleHelp },
+      { title: "Liên hệ cửa hàng", href: "/support/live", icon: Headphones },
       { title: "Phản hồi & Khiếu nại", href: "/profile/complaints", icon: MessageSquareWarning },
     ],
   },
@@ -188,7 +193,9 @@ export default function ProfileMenuPage() {
 
   const handleMenuClick = async (item: MenuItem) => {
     if (!item.destructive) {
-      router.push(item.href);
+      router.push(item.href === "/support/live"
+        ? customerSupportHref(item.href, `${location.pathname}${location.search}${location.hash}`)
+        : item.href);
       return;
     }
     if (signingOut) return;

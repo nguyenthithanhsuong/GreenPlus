@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ChevronUp,
   Clock,
+  Headphones,
   MapPin,
   Package,
   RotateCcw,
@@ -28,6 +29,7 @@ import NavigationBar from "../../dashboard/components/NavigationBar";
 import { acquireBodyScrollLock } from "../../shared/body-scroll-lock";
 import ConfirmationDialog from "../../shared/components/ConfirmationDialog";
 import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
+import CustomerSupportLink from "../../shared/components/CustomerSupportLink";
 import { StorefrontArt } from "../../shared/components/StorefrontProductCard";
 import CommerceStorePicker from "../../stores/CommerceStorePicker";
 import styles from "./OrderDetail.module.css";
@@ -481,6 +483,10 @@ export default function OrderDetail() {
 
               <div className={styles.detailLayout}>
                 <div className={styles.leftColumn}>
+                  <CustomerSupportLink href={`/support?orderId=${encodeURIComponent(detail.order_id)}`} className={styles.btnSecondary}>
+                    <Headphones size={17} aria-hidden="true" />
+                    <span>Liên hệ về đơn này</span>
+                  </CustomerSupportLink>
                   {detail.order_status !== "cancelled" ? (
                     <section className={styles.card}>
                       <h2 className={styles.cardTitle}>

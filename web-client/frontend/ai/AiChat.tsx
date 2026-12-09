@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import NavigationBar from "../dashboard/components/NavigationBar";
 import StorefrontPageHeader from "../shared/components/StorefrontPageHeader";
+import CustomerSupportLink from "../shared/components/CustomerSupportLink";
 import StoreSelector from "../stores/StoreSelector";
 import typography from "./AiChat.module.css";
 import {
@@ -223,13 +224,13 @@ export default function CustomerAiChat({
                 <Tag size={17} aria-hidden="true" />
                 <span>Ưu đãi đang có</span>
               </Link>
-              <Link
+              <CustomerSupportLink
                 href="/support"
                 className="flex items-center gap-2 rounded-xl border border-[var(--gp-outline)] bg-[var(--gp-surface-muted)] p-3 text-[var(--gp-on-surface)] transition hover:border-[var(--gp-accent-ring)]"
               >
                 <Headphones size={17} aria-hidden="true" />
                 <span>Liên lạc cửa hàng</span>
-              </Link>
+              </CustomerSupportLink>
               <Link
                 href="/profile/help"
                 className="flex items-center gap-2 rounded-xl border border-[var(--gp-outline)] bg-[var(--gp-surface-muted)] p-3 text-[var(--gp-on-surface)] transition hover:border-[var(--gp-accent-ring)]"
