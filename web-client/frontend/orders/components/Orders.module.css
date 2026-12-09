@@ -13,6 +13,18 @@
   flex-direction: column;
 }
 
+/* Opt in only this page's heading; the shared header remains unchanged. */
+.page .container h1 {
+  font-size: var(--gp-customer-type-orders-page-size);
+  font-weight: var(--gp-customer-type-heading-weight);
+}
+
+@media (max-width: 640px) {
+  .page .container h1 {
+    font-size: var(--gp-customer-type-orders-page-compact-size);
+  }
+}
+
 .headerActions {
   display: inline-flex;
   align-items: center;
@@ -29,8 +41,8 @@
   border: 1px solid var(--gp-outline);
   background: var(--gp-surface);
   color: var(--gp-on-surface);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-weight-700);
   text-decoration: none;
   white-space: nowrap;
   transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
@@ -49,8 +61,8 @@
   border-radius: 999px;
   background: var(--gp-accent-soft);
   color: var(--gp-accent-text);
-  font-size: 11px;
-  font-weight: 800;
+  font-size: var(--gp-customer-type-size-11);
+  font-weight: var(--gp-customer-type-label-weight);
   line-height: 20px;
   text-align: center;
 }
@@ -79,14 +91,14 @@
 
 .dueTitle {
   margin: 0;
-  font-size: 14.5px;
-  font-weight: 800;
+  font-size: var(--gp-customer-type-orders-reminder-title-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-warning, #b45309);
 }
 
 .dueDesc {
   margin: 3px 0 0;
-  font-size: 13px;
+  font-size: var(--gp-customer-type-size-13);
   color: var(--gp-muted-text);
 }
 
@@ -100,8 +112,8 @@
   border: 0;
   background: var(--gp-primary);
   color: var(--gp-on-primary);
-  font-size: 13.5px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-weight-700);
   cursor: pointer;
 }
 
@@ -167,8 +179,8 @@
 }
 
 .filterCount {
-  font-size: 20px;
-  font-weight: 850;
+  font-size: var(--gp-customer-type-orders-count-size);
+  font-weight: var(--gp-customer-type-weight-700);
   line-height: 1.1;
   color: var(--gp-on-surface);
   font-variant-numeric: tabular-nums;
@@ -179,8 +191,8 @@
 }
 
 .filterLabelDesktop {
-  font-size: 12.5px;
-  font-weight: 650;
+  font-size: var(--gp-customer-type-size-12-5);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-muted-text);
   white-space: nowrap;
   overflow: hidden;
@@ -206,8 +218,8 @@
   border: 1px solid var(--gp-outline);
   background: var(--gp-surface);
   color: var(--gp-muted-text);
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-12-5);
+  font-weight: var(--gp-customer-type-label-weight);
   cursor: pointer;
   transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
 }
@@ -226,8 +238,8 @@
   border: 1px solid var(--gp-danger);
   background: var(--gp-danger-soft);
   color: var(--gp-danger);
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-weight-600);
 }
 
 .emptyCard {
@@ -256,14 +268,14 @@
 
 .emptyTitle {
   margin: 0;
-  font-size: 16.5px;
-  font-weight: 800;
+  font-size: var(--gp-customer-type-orders-empty-title-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
 }
 
 .emptySub {
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--gp-customer-type-size-13-5);
   color: var(--gp-muted-text);
   max-width: 380px;
   line-height: 1.5;
@@ -279,8 +291,8 @@
   border-radius: 12px;
   background: var(--gp-primary);
   color: var(--gp-on-primary);
-  font-size: 14px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-14);
+  font-weight: var(--gp-customer-type-weight-700);
   text-decoration: none;
 }
 
@@ -293,8 +305,8 @@
 
 .sectionHeading {
   margin: 0;
-  font-size: 13.5px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-muted-text);
   letter-spacing: 0.015em;
 }
@@ -347,27 +359,27 @@
 
 .orderDot {
   color: var(--gp-muted-text);
-  font-weight: 700;
+  font-weight: var(--gp-customer-type-weight-700);
 }
 
 .orderCode {
   margin: 0;
-  font-size: 14.5px;
-  font-weight: 800;
+  font-size: var(--gp-customer-type-orders-code-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
 }
 
 .orderDate {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--gp-customer-type-size-12);
   color: var(--gp-muted-text);
 }
 
 .statusBadge {
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 12px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-12);
+  font-weight: var(--gp-customer-type-label-weight);
   border: 1px solid transparent;
   white-space: nowrap;
 }
@@ -419,8 +431,8 @@
 
 .itemLeadName {
   margin: 0;
-  font-size: 14.5px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-14-5);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
   text-decoration: none;
   line-height: 1.3;
@@ -439,7 +451,7 @@
   align-items: center;
   gap: 7px;
   flex-wrap: wrap;
-  font-size: 12.5px;
+  font-size: var(--gp-customer-type-size-12-5);
   color: var(--gp-muted-text);
 }
 
@@ -449,8 +461,8 @@
   background: var(--gp-surface-muted);
   border: 1px solid var(--gp-outline);
   color: var(--gp-on-surface);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-11);
+  font-weight: var(--gp-customer-type-label-weight);
 }
 
 .previewThumb {
@@ -463,8 +475,8 @@
   align-items: center;
   justify-content: center;
   color: var(--gp-muted-text);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-11);
+  font-weight: var(--gp-customer-type-label-weight);
   object-fit: cover;
   overflow: hidden;
   flex-shrink: 0;
@@ -477,14 +489,14 @@
 
 .amountLabel {
   margin: 2px 0 0;
-  font-size: 11.5px;
+  font-size: var(--gp-customer-type-size-11-5);
   color: var(--gp-muted-text);
 }
 
 .amountValue {
   margin: 0;
-  font-size: 16.5px;
-  font-weight: 850;
+  font-size: var(--gp-customer-type-orders-amount-size);
+  font-weight: var(--gp-customer-type-price-weight);
   color: var(--gp-accent-text);
   font-variant-numeric: tabular-nums;
 }
@@ -494,7 +506,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: var(--gp-customer-type-size-12-5);
   color: var(--gp-muted-text);
   min-width: 0;
 }
@@ -521,8 +533,8 @@
 }
 
 .footerMeta {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-12);
+  font-weight: var(--gp-customer-type-weight-600);
   color: var(--gp-muted-text);
 }
 
@@ -541,8 +553,8 @@
   min-height: 36px;
   padding: 0 15px;
   border-radius: 10px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-weight-700);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -652,8 +664,8 @@
   border: 1px solid var(--gp-outline);
   background: var(--gp-surface);
   color: var(--gp-on-surface);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-weight-700);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -678,8 +690,8 @@
 
 .upcomingTitle {
   margin: 0;
-  font-size: 13.5px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
   line-height: 1.4;
 }
@@ -690,7 +702,7 @@
 
 .upcomingDesc {
   margin: 3px 0 0;
-  font-size: 12.5px;
+  font-size: var(--gp-customer-type-size-12-5);
   color: var(--gp-muted-text);
   line-height: 1.4;
 }
@@ -705,8 +717,8 @@
   border: 1px solid var(--gp-outline);
   background: var(--gp-surface);
   color: var(--gp-accent-text);
-  font-size: 12.5px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-12-5);
+  font-weight: var(--gp-customer-type-weight-700);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -782,15 +794,15 @@
 
   .filterLabelMobile {
     display: inline;
-    font-size: 12.5px;
-    font-weight: 650;
+    font-size: var(--gp-customer-type-size-12-5);
+    font-weight: var(--gp-customer-type-label-weight);
     color: var(--gp-muted-text);
     white-space: nowrap;
   }
 
   .filterCardActive .filterLabelMobile {
     color: var(--gp-accent-text);
-    font-weight: 800;
+    font-weight: var(--gp-customer-type-weight-700);
   }
 
   .filterCount {
@@ -803,8 +815,8 @@
     border-radius: 999px;
     background: var(--gp-surface-muted);
     color: var(--gp-muted-text);
-    font-size: 10px;
-    font-weight: 800;
+    font-size: var(--gp-customer-type-size-10);
+    font-weight: var(--gp-customer-type-weight-700);
     line-height: 1;
   }
 
@@ -829,7 +841,7 @@
   .subChip {
     min-height: 30px;
     padding: 4px 10px;
-    font-size: 11.5px;
+    font-size: var(--gp-customer-type-size-11-5);
     white-space: nowrap;
     flex-shrink: 0;
   }
@@ -845,7 +857,7 @@
   .headerSubLink {
     min-height: 34px;
     padding: 0 10px;
-    font-size: 11.5px;
+    font-size: var(--gp-customer-type-size-11-5);
     gap: 5px;
   }
 }
@@ -867,11 +879,11 @@
   }
 
   .itemLeadName {
-    font-size: 13.5px;
+    font-size: var(--gp-customer-type-size-13-5);
   }
 
   .amountValue {
-    font-size: 15px;
+    font-size: var(--gp-customer-type-orders-amount-compact-size);
   }
 
   .actionsRow {
@@ -887,7 +899,7 @@
   .btnPrimary,
   .btnDanger {
     padding: 0 12px;
-    font-size: 12.5px;
+    font-size: var(--gp-customer-type-size-12-5);
     min-height: 35px;
   }
 
@@ -901,6 +913,6 @@
   .upcomingCta {
     min-height: 34px;
     padding: 0 11px;
-    font-size: 12px;
+    font-size: var(--gp-customer-type-size-12);
   }
 }

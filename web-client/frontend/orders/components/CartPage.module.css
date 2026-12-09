@@ -13,6 +13,18 @@
   flex-direction: column;
 }
 
+/* This heading rule belongs only to the cart, not the shared page header. */
+.page .container h1 {
+  font-size: var(--gp-customer-type-cart-page-size);
+  font-weight: var(--gp-customer-type-heading-weight);
+}
+
+@media (max-width: 640px) {
+  .page .container h1 {
+    font-size: var(--gp-customer-type-cart-page-compact-size);
+  }
+}
+
 .headerOrdersLink {
   display: inline-flex;
   align-items: center;
@@ -23,8 +35,8 @@
   border: 1.5px solid color-mix(in srgb, var(--gp-primary) 38%, var(--gp-outline));
   background: var(--gp-accent-soft);
   color: var(--gp-accent-text);
-  font-size: 13.5px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-button-weight);
   text-decoration: none;
   white-space: nowrap;
   box-shadow: 0 4px 12px rgba(8, 71, 53, 0.08);
@@ -78,14 +90,14 @@
 
 .statusTitle {
   margin: 0;
-  font-size: 17px;
-  font-weight: 800;
+  font-size: var(--gp-customer-type-cart-section-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
 }
 
 .statusSub {
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--gp-customer-type-size-13-5);
   color: var(--gp-muted-text);
   max-width: 400px;
   line-height: 1.55;
@@ -101,8 +113,8 @@
   border-radius: 12px;
   background: var(--gp-primary);
   color: var(--gp-on-primary);
-  font-size: 14px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-14);
+  font-weight: var(--gp-customer-type-button-weight);
   text-decoration: none;
   transition: background-color 160ms ease;
 }
@@ -117,8 +129,8 @@
   border: 1px solid var(--gp-danger);
   background: var(--gp-danger-soft);
   color: var(--gp-danger);
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-weight-600);
   line-height: 1.5;
   margin: 0;
 }
@@ -152,8 +164,8 @@
 
 .cartCountTitle {
   margin: 0;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-14);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-on-surface);
   letter-spacing: -0.01em;
 }
@@ -167,8 +179,8 @@
   border-radius: 999px;
   background: var(--gp-surface-muted);
   color: var(--gp-muted-text);
-  font-size: 11.5px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-11-5);
+  font-weight: var(--gp-customer-type-label-weight);
   font-variant-numeric: tabular-nums;
 }
 
@@ -180,8 +192,8 @@
   padding: 4px 11px;
   border-radius: 9px;
   background: transparent;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-accent-text);
   text-decoration: none;
   transition: background-color 150ms ease, color 150ms ease;
@@ -246,8 +258,8 @@
 
 .itemName {
   margin: 0;
-  font-size: 15.5px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-cart-name-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   line-height: 1.35;
   color: var(--gp-on-surface);
   text-decoration: none;
@@ -292,7 +304,7 @@
 
 .itemUnitMeta {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--gp-customer-type-size-12-5);
   color: var(--gp-muted-text);
 }
 
@@ -314,8 +326,8 @@
 
 .itemSubtotal {
   margin: 0;
-  font-size: 16.5px;
-  font-weight: 850;
+  font-size: var(--gp-customer-type-cart-price-size);
+  font-weight: var(--gp-customer-type-price-weight);
   color: var(--gp-accent-text);
   font-variant-numeric: tabular-nums;
 }
@@ -325,7 +337,7 @@
 }
 
 .itemOriginalPrice {
-  font-size: 12.5px;
+  font-size: var(--gp-customer-type-size-12-5);
   color: var(--gp-muted-text);
   text-decoration: line-through;
   font-variant-numeric: tabular-nums;
@@ -336,8 +348,8 @@
   border-radius: 999px;
   background: #dc2626;
   color: #ffffff;
-  font-size: 11px;
-  font-weight: 800;
+  font-size: var(--gp-customer-type-size-11);
+  font-weight: var(--gp-customer-type-weight-700);
 }
 
 .stepper {
@@ -355,8 +367,8 @@
   border: 0;
   background: transparent;
   color: var(--gp-accent-text);
-  font-size: 18px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-18);
+  font-weight: var(--gp-customer-type-weight-700);
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -378,8 +390,8 @@
   place-items: center;
   background: var(--gp-surface);
   border-inline: 1px solid var(--gp-outline);
-  font-size: 14px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-14);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-on-surface);
   font-variant-numeric: tabular-nums;
 }
@@ -405,7 +417,7 @@
   border: 1px solid var(--gp-outline);
   background: var(--gp-surface-muted);
   color: var(--gp-on-surface);
-  font-size: 13px;
+  font-size: var(--gp-customer-type-size-13);
   outline: none;
   transition: border-color 150ms ease;
 }
@@ -415,8 +427,8 @@
 }
 
 .noteStatus {
-  font-size: 11.5px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-11-5);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-accent-text);
   white-space: nowrap;
 }
@@ -435,8 +447,8 @@
 
 .checkoutHeading {
   margin: 0;
-  font-size: 17px;
-  font-weight: 800;
+  font-size: var(--gp-customer-type-cart-section-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
   letter-spacing: -0.015em;
 }
@@ -458,14 +470,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-on-surface);
 }
 
 .manageAddressLink {
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-12-5);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-accent-text);
   text-decoration: none;
 }
@@ -483,7 +495,7 @@
   background: var(--gp-surface-muted);
   color: var(--gp-on-surface);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: var(--gp-customer-type-size-13-5);
   outline: none;
 }
 
@@ -520,14 +532,14 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 13px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-13);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-warning, #b45309);
 }
 
 .addressWarningDesc {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--gp-customer-type-size-12-5);
   line-height: 1.5;
   color: var(--gp-muted-text);
 }
@@ -547,8 +559,8 @@
   min-height: 36px;
   padding: 6px 12px;
   border-radius: 10px;
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-12-5);
+  font-weight: var(--gp-customer-type-weight-700);
   text-decoration: none;
   cursor: pointer;
 }
@@ -589,14 +601,14 @@
 
 .paymentTitle {
   margin: 0;
-  font-size: 13.5px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-accent-text);
 }
 
 .paymentDesc {
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: var(--gp-customer-type-size-12);
   color: var(--gp-muted-text);
   line-height: 1.4;
 }
@@ -614,19 +626,19 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 14px;
+  font-size: var(--gp-customer-type-size-14);
   color: var(--gp-muted-text);
 }
 
 .summaryValue {
-  font-weight: 650;
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-on-surface);
   font-variant-numeric: tabular-nums;
 }
 
 .summaryDiscount {
   color: var(--gp-accent-text);
-  font-weight: 750;
+  font-weight: var(--gp-customer-type-label-weight);
 }
 
 .summaryTotalRow {
@@ -636,21 +648,21 @@
   gap: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--gp-outline);
-  font-size: 15.5px;
-  font-weight: 800;
+  font-size: var(--gp-customer-type-size-15-5);
+  font-weight: var(--gp-customer-type-weight-700);
   color: var(--gp-on-surface);
 }
 
 .summaryTotalVal {
-  font-size: 20px;
-  font-weight: 850;
+  font-size: var(--gp-customer-type-cart-total-size);
+  font-weight: var(--gp-customer-type-price-weight);
   color: var(--gp-accent-text);
   font-variant-numeric: tabular-nums;
 }
 
 .shippingEstimateNote {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--gp-customer-type-size-12);
   color: var(--gp-muted-text);
   line-height: 1.45;
 }
@@ -663,8 +675,8 @@
   border: 0;
   background: var(--gp-primary);
   color: var(--gp-on-primary);
-  font-size: 15px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-15);
+  font-weight: var(--gp-customer-type-button-weight);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -743,8 +755,8 @@
   border: 0;
   background: transparent;
   color: var(--gp-muted-text);
-  font-size: 12.5px;
-  font-weight: 650;
+  font-size: var(--gp-customer-type-size-12-5);
+  font-weight: var(--gp-customer-type-label-weight);
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease;
 }
@@ -780,8 +792,8 @@
   border: 0;
   background: transparent;
   padding: 0;
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-12-5);
+  font-weight: var(--gp-customer-type-weight-700);
   color: var(--gp-accent-text);
   cursor: pointer;
 }
@@ -824,8 +836,8 @@
 }
 
 .addressPreviewLabel {
-  font-size: 13.5px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-label-weight);
   color: var(--gp-on-surface);
 }
 
@@ -834,8 +846,8 @@
   border-radius: 999px;
   background: var(--gp-accent-soft);
   color: var(--gp-accent-text);
-  font-size: 10.5px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-10-5);
+  font-weight: var(--gp-customer-type-label-weight);
 }
 
 .distanceMiniPill {
@@ -844,13 +856,13 @@
   background: var(--gp-surface);
   border: 1px solid var(--gp-outline);
   color: var(--gp-muted-text);
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-10-5);
+  font-weight: var(--gp-customer-type-label-weight);
 }
 
 .addressPreviewText {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--gp-customer-type-size-12-5);
   line-height: 1.45;
   color: var(--gp-muted-text);
   overflow-wrap: anywhere;
@@ -869,13 +881,13 @@
   border-radius: 11px;
   background: var(--gp-accent-soft);
   color: var(--gp-accent-text);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-12-5);
+  font-weight: var(--gp-customer-type-weight-600);
 }
 
 .partialNote {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--gp-customer-type-size-12);
   color: var(--gp-muted-text);
   line-height: 1.45;
 }
@@ -918,14 +930,14 @@
 
 .suggestionsTitle {
   margin: 0;
-  font-size: 16px;
-  font-weight: 800;
+  font-size: var(--gp-customer-type-cart-suggestions-size);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
 }
 
 .suggestionsSub {
   margin: 2px 0 0;
-  font-size: 12.5px;
+  font-size: var(--gp-customer-type-size-12-5);
   color: var(--gp-muted-text);
 }
 
@@ -977,8 +989,8 @@
 }
 
 .suggestionName {
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-heading-weight);
   color: var(--gp-on-surface);
   text-decoration: none;
   line-height: 1.35;
@@ -998,15 +1010,15 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: 3px;
-  font-size: 13.5px;
-  font-weight: 800;
+  font-size: var(--gp-customer-type-size-13-5);
+  font-weight: var(--gp-customer-type-price-weight);
   color: var(--gp-accent-text);
   font-variant-numeric: tabular-nums;
 }
 
 .suggestionUnit {
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: var(--gp-customer-type-size-11-5);
+  font-weight: var(--gp-customer-type-weight-600);
   color: var(--gp-muted-text);
   white-space: nowrap;
 }
@@ -1020,8 +1032,8 @@
   border: 1px solid color-mix(in srgb, var(--gp-primary) 35%, var(--gp-outline));
   background: var(--gp-accent-soft);
   color: var(--gp-accent-text);
-  font-size: 12.5px;
-  font-weight: 750;
+  font-size: var(--gp-customer-type-size-12-5);
+  font-weight: var(--gp-customer-type-button-weight);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1111,8 +1123,8 @@
 
   .mobileSheetTitle {
     margin: 0;
-    font-size: 15.5px;
-    font-weight: 800;
+    font-size: var(--gp-customer-type-cart-sheet-title-size);
+    font-weight: var(--gp-customer-type-heading-weight);
     color: var(--gp-on-surface);
   }
 
@@ -1166,8 +1178,8 @@
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    font-size: 12.5px;
-    font-weight: 700;
+    font-size: var(--gp-customer-type-size-12-5);
+    font-weight: var(--gp-customer-type-label-weight);
     color: var(--gp-on-surface);
     white-space: nowrap;
     cursor: pointer;
@@ -1202,8 +1214,8 @@
   }
 
   .mobileStickyLabel {
-    font-size: 10.5px;
-    font-weight: 650;
+    font-size: var(--gp-customer-type-size-10-5);
+    font-weight: var(--gp-customer-type-label-weight);
     color: var(--gp-muted-text);
   }
 
@@ -1217,30 +1229,30 @@
   }
 
   .mobileStickyPrice {
-    font-size: 16px;
-    font-weight: 850;
+    font-size: var(--gp-customer-type-size-16);
+    font-weight: var(--gp-customer-type-price-weight);
     color: var(--gp-accent-text);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
   .mobileStickySave {
-    font-size: 10px;
-    font-weight: 700;
+    font-size: var(--gp-customer-type-size-10);
+    font-weight: var(--gp-customer-type-label-weight);
     color: #dc2626;
     white-space: nowrap;
   }
 
   .mobileStickyHint {
-    font-size: 10px;
-    font-weight: 650;
+    font-size: var(--gp-customer-type-size-10);
+    font-weight: var(--gp-customer-type-label-weight);
     color: var(--gp-muted-text);
     white-space: nowrap;
   }
 
   .mobileStickyWarn {
-    font-size: 10px;
-    font-weight: 750;
+    font-size: var(--gp-customer-type-size-10);
+    font-weight: var(--gp-customer-type-label-weight);
     color: #b45309;
     white-space: nowrap;
   }
@@ -1273,8 +1285,8 @@
     border: 0;
     background: var(--gp-primary);
     color: var(--gp-on-primary);
-    font-size: 13.5px;
-    font-weight: 800;
+    font-size: var(--gp-customer-type-size-13-5);
+    font-weight: var(--gp-customer-type-button-weight);
     white-space: nowrap;
     cursor: pointer;
     box-shadow: 0 4px 12px rgba(8, 125, 62, 0.24);
@@ -1315,8 +1327,8 @@
     border: 0;
     background: transparent;
     color: var(--gp-muted-text);
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--gp-customer-type-size-12);
+    font-weight: var(--gp-customer-type-weight-600);
     cursor: pointer;
   }
 
@@ -1357,7 +1369,7 @@
   }
 
   .suggestionsTitle {
-    font-size: 14.5px;
+    font-size: var(--gp-customer-type-cart-suggestions-compact-size);
   }
 
   .suggestionsSub {
@@ -1389,17 +1401,17 @@
   }
 
   .suggestionName {
-    font-size: 12.5px;
+    font-size: var(--gp-customer-type-size-12-5);
   }
 
   .suggestionPrice {
-    font-size: 13px;
+    font-size: var(--gp-customer-type-size-13);
   }
 
   .suggestionAddBtn {
     min-height: 32px;
     padding: 4px 8px;
-    font-size: 11.5px;
+    font-size: var(--gp-customer-type-size-11-5);
   }
 }
 
@@ -1429,12 +1441,12 @@
   }
 
   .itemName {
-    font-size: 14px;
+    font-size: var(--gp-customer-type-cart-name-compact-size);
     line-height: 1.3;
   }
 
   .itemUnitMeta {
-    font-size: 11.5px;
+    font-size: var(--gp-customer-type-size-11-5);
   }
 
   .itemPriceControlsRow {
@@ -1459,12 +1471,12 @@
   }
 
   .itemOriginalPrice {
-    font-size: 11px;
+    font-size: var(--gp-customer-type-size-11);
   }
 
   .itemDiscountBadge {
     padding: 1px 5px;
-    font-size: 10px;
+    font-size: var(--gp-customer-type-size-10);
   }
 
   .removeIconBtn {
@@ -1475,7 +1487,7 @@
   .headerOrdersLink {
     min-height: 34px;
     padding: 0 10px;
-    font-size: 11.5px;
+    font-size: var(--gp-customer-type-size-11-5);
     gap: 4px;
   }
 
@@ -1487,7 +1499,7 @@
   .bulkDeleteBtn,
   .continueLink {
     padding: 4px 8px;
-    font-size: 12px;
+    font-size: var(--gp-customer-type-size-12);
     white-space: nowrap;
   }
 
@@ -1498,13 +1510,13 @@
   }
 
   .checkoutHeading {
-    font-size: 15.5px;
+    font-size: var(--gp-customer-type-cart-section-compact-size);
   }
 
   .orderNoteArea {
     min-height: 44px;
     padding: 9px 11px;
-    font-size: 13px;
+    font-size: var(--gp-customer-type-size-13);
   }
 
   .paymentMethodCard {
@@ -1532,13 +1544,13 @@
   }
 
   .cartCountTitle {
-    font-size: 12.5px;
+    font-size: var(--gp-customer-type-size-12-5);
     white-space: nowrap;
   }
 
   .bulkDeleteBtn,
   .continueLink {
-    font-size: 11.5px;
+    font-size: var(--gp-customer-type-size-11-5);
     padding: 4px 7px;
     white-space: nowrap;
   }
@@ -1548,14 +1560,14 @@
     width: 30px;
     height: 30px;
     min-width: 28px;
-    font-size: 14px;
+    font-size: var(--gp-customer-type-size-14);
   }
 
   .stepperVal {
-    font-size: 13px;
+    font-size: var(--gp-customer-type-size-13);
   }
 
   .itemSubtotal {
-    font-size: 15px;
+    font-size: var(--gp-customer-type-cart-price-compact-size);
   }
 }
