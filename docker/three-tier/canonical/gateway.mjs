@@ -6,7 +6,7 @@ import { canonicalRoute, READ_TABLES, WRITE_TABLES, TARGETS, UUID } from './cont
 import { identityJwt,identityRequest,canonicalActor } from './identity.mjs';
 import { BUSINESS_OPS,BUSINESS_ROLE,businessPayload } from './business.mjs';
 import { quoteShipping } from '../../../packages/location/shipping-fee.mjs';
-import { eventCursor,validateEvents } from './realtime.mjs';
+import { eventCursor,validateEvents,validateEventHead,eventEntities } from './realtime.mjs';
 import { createTenantPostgrestAdapter } from '../../../packages/tenant-routing/postgrest-adapter.mjs';
 import { validateTenantWrite } from '../../../packages/tenant-routing/tenant-schema.mjs';
 const CATALOG='http://canonical-catalog-rest:3000/';
@@ -70,15 +70,24 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
         return json(res,200,await rpc(policy.rpc,payload));
       }
       // Separate session-scoped pilot; browser never receives either server credential.
+      let allowedEvents=null;
       const appRoute=/^\/v1\/app\/tenants\/([0-9a-f-]{36})\/(products|categories|events)(?:\/([0-9a-f-]{36}))?$/.exec(url.pathname);
       if(url.pathname.startsWith('/v1/app/')){
         if(!identityKey||!authorized(req.headers['x-greenplus-identity-key'],identityKey))return json(res,401,{error:'Unauthorized'});
         if(!appRoute||req.headers['x-greenplus-portal']!=='admin')return json(res,403,{error:'Unsupported application scope'});
         const [,store,table,id]=appRoute;
         if(!UUID.test(store)||id&&!UUID.test(id)||!['GET','POST','PATCH','DELETE'].includes(req.method)||table==='events'&&(id||req.method!=='GET'))return json(res,405,{error:'Unsupported application operation'});
-        const permission=table==='events'?'audit.read_platform':`${table}.${{GET:'read',POST:'create',PATCH:'update',DELETE:'delete'}[req.method]}`;
+        const permission=table==='events'?undefined:`${table}.${{GET:'read',POST:'create',PATCH:'update',DELETE:'delete'}[req.method]}`;
         const lookup=(name,params)=>request(fetcher,'http://canonical-identity-rest:3000/'+name+'?'+new URLSearchParams(params),{headers:{Authorization:`Bearer ${identityJwt(identitySecret)}`,'Accept-Profile':'gp_control'}});
-        try{const actor=await canonicalActor({token:req.headers['x-greenplus-session'],portal:'admin',storeId:store,permission,lookup});if(table==='events'&&!actor.platform)throw Error('Platform event permission required');}catch{return json(res,403,{error:'Session or permission denied'});}
+        try{
+          const actor=await canonicalActor({token:req.headers['x-greenplus-session'],portal:'admin',storeId:store,permission,lookup});
+          if(table==='events'){
+            const grants=actor.platform?[]:await lookup('role_permissions',{select:'permissions(key)',role_id:`eq.${actor.roleId}`,limit:'500'});
+            if(!Array.isArray(grants))throw Error('Invalid grants');
+            allowedEvents=eventEntities(actor,grants.flatMap(g=>(Array.isArray(g.permissions)?g.permissions:[g.permissions]).map(p=>p?.key)));
+            if(!allowedEvents.length)throw Error('Event permission required');
+          }
+        }catch{return json(res,403,{error:'Session or permission denied'});}
         url.pathname=url.pathname.replace('/v1/app/','/v1/');
       }else if(!authorized(req.headers['x-greenplus-canonical-key'],key))return json(res,401,{error:'Unauthorized'});
       if(req.method==='GET'&&url.pathname==='/ready'){
@@ -103,7 +112,8 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
       if(!UUID.test(storeId)||id&&!UUID.test(id)||!events&&!READ_TABLES.includes(table))return json(res,404,{error:'Unknown collection'});
       const write=req.method!=='GET';
       let cursor;
-      if(events){if(write)return json(res,405,{error:'Operation not supported'});try{cursor=eventCursor(url.searchParams);}catch{return json(res,400,{error:'Invalid event cursor'});}}
+      const head=events&&url.search==='?head=1';
+      if(events){if(write)return json(res,405,{error:'Operation not supported'});try{if(!head)cursor=eventCursor(url.searchParams);}catch{return json(res,400,{error:'Invalid event cursor'});}}
       if(!['GET','POST','PATCH','DELETE'].includes(req.method)||write&&!WRITE_TABLES.includes(table)||req.method==='POST'&&id||['PATCH','DELETE'].includes(req.method)&&!id)return json(res,405,{error:'Operation not supported'});
       const params=[...url.searchParams];
       if(!events&&(params.some(([k,v])=>write||id||!['limit','offset'].includes(k)||!/^\d+$/.test(v))||new Set(params.map(x=>x[0])).size!==params.length))return json(res,400,{error:'Invalid query'});
@@ -119,7 +129,12 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
       const headers={Authorization:`Bearer ${canonicalJwt(route,write,jwtSecret)}`};
       const storeRows=await request(fetcher,`${route.url}stores?store_id=eq.${storeId}&status=eq.active&select=store_id,status&limit=2`,{headers:{...headers,'Accept-Profile':route.schema}});
       if(!Array.isArray(storeRows)||storeRows.length!==1||storeRows[0].store_id!==storeId||storeRows[0].status!=='active')return json(res,503,{error:'Canonical store unavailable'});
-      if(events){const rows=await request(fetcher,`${route.url}rpc/gp_canonical_events`,{method:'POST',headers:{...headers,'Content-Type':'application/json','Content-Profile':route.schema,'Accept-Profile':route.schema},body:JSON.stringify(cursor)});return json(res,200,validateEvents(rows,storeId,cursor));}
+      if(events){
+        const rows=await request(fetcher,`${route.url}rpc/${head?'gp_canonical_event_head':'gp_canonical_events'}`,{method:'POST',headers:{...headers,'Content-Type':'application/json','Content-Profile':route.schema,'Accept-Profile':route.schema},body:JSON.stringify(head?{}:cursor)});
+        const page=head?validateEventHead(rows):validateEvents(rows,storeId,cursor);
+        if(allowedEvents)page.items=page.items.filter(r=>allowedEvents.includes(r.entity));
+        return json(res,200,page);
+      }
       const adapter=createTenantPostgrestAdapter({route,headers,fetchImpl:fetcher});
       if(req.method==='GET')return json(res,200,id?await adapter.find(table,id):await adapter.list(table,{limit,offset}));
       if(req.method==='POST')return json(res,201,await adapter.insert(table,payload));

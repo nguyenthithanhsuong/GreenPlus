@@ -5,7 +5,7 @@ import {
   ShipperError,
   shipperApiError,
 } from "../../../../server/shipper-auth";
-import { shipperDb } from "../../../../server/shipper-db";
+import { shipperIdentityDb as shipperDb } from "../../../../server/identity-db";
 import {
   hashPassword,
   verifyPassword,

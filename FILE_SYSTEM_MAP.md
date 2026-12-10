@@ -448,3 +448,21 @@ tests/canonical-swap-continuation.test.mjs
 ```
 
 Canonical tenant resources stay in `greenplus-three-tier` (Catalog PG16 remains separate from PG17 application data). SeaweedFS and its HTTP adapter stay in `greenplus-services`; no host ports are published for dynamic tenants or the identity REST service. Supabase Local remains independent. Full swap remains blocked; consult `docs/DOCKER_MULTITENANT_SWAP.md` continuation status.
+
+### Next swap integration (2026-12-10)
+
+```text
+packages/supabase-shared/src/
+  identity-db.mjs/.d.mts        # Server-only identity backend selector
+  canonical-request.mjs/.d.mts  # Existing portal request -> explicit tenant action
+  canonical-sse.mjs/.d.mts      # Store-bound resumable SSE from outbox
+web-admin/backend/core/identity-db.ts
+web-client/backend/core/identity-db.ts
+web-shipper/src/server/identity-db.ts
+scripts/
+  three-tier-canonical-media-transfer.mjs # public-only Online -> SeaweedFS copy/verify
+  three-tier-canonical-source-export.mjs  # read-only 54-table Online export/inventory
+tests/canonical-portal-transfer.test.mjs
+```
+
+The existing Admin activity stream and four Client/Shipper business route methods have explicit canonical branches. Data projection, other portal repositories, browser/full container runtime and reverse transfer are pending. See the latest continuation in `docs/DOCKER_MULTITENANT_SWAP.md`.

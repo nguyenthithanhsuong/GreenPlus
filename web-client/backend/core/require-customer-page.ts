@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireCustomerIdentity } from "./request-auth";
 import { AppError } from "./errors";
-import { supabaseServer } from "./supabase";
+import { identityDb as supabaseServer } from "./identity-db";
 
 export async function requireCustomerPage(): Promise<void> {
   const token = (await cookies()).get("gp_customer_auth")?.value;

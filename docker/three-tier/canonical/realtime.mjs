@@ -45,6 +45,18 @@ BEGIN
 END $gp$;
 REVOKE ALL ON FUNCTION ${q}.gp_canonical_events(text,text,integer) FROM PUBLIC,anon,authenticated,service_role,greenplus_canonical_anon,greenplus_canonical_read,greenplus_canonical_write;
 GRANT EXECUTE ON FUNCTION ${q}.gp_canonical_events(text,text,integer) TO greenplus_canonical_read;
+CREATE OR REPLACE FUNCTION ${q}.gp_canonical_event_head() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $gp$
+DECLARE c jsonb := ${claims}; result jsonb;
+BEGIN
+ IF c IS NULL OR c->>'schema' IS DISTINCT FROM ${literal(schema)} OR c->>'database_key' IS DISTINCT FROM ${literal(databaseKey)} OR coalesce(c->>'store_id','') !~ '^[0-9a-f-]{36}$' THEN RAISE EXCEPTION 'Invalid scope' USING ERRCODE='42501'; END IF;
+ SELECT jsonb_build_object('after_tx',o.transaction_id::text,'after_id',o.event_id::text) INTO result FROM ${q}.gp_canonical_outbox o
+ WHERE o.store_id=(c->>'store_id')::uuid AND o.transaction_id < pg_snapshot_xmin(pg_current_snapshot())
+ ORDER BY o.transaction_id DESC,o.event_id DESC LIMIT 1;
+ RETURN coalesce(result,jsonb_build_object('after_tx','0','after_id','0'));
+END $gp$;
+REVOKE ALL ON FUNCTION ${q}.gp_canonical_event_head() FROM PUBLIC,anon,authenticated,service_role,greenplus_canonical_anon,greenplus_canonical_read,greenplus_canonical_write;
+GRANT EXECUTE ON FUNCTION ${q}.gp_canonical_event_head() TO greenplus_canonical_read;
 `;
 }
 export function eventCursor(params){
@@ -57,4 +69,18 @@ export function validateEvents(rows,store,cursor){
  if(!Array.isArray(rows)||rows.length>cursor.p_limit)throw Error('Invalid event response');let tx=BigInt(cursor.p_after_tx),id=BigInt(cursor.p_after_id);
  for(const r of rows){if(r.store_id!==store||!Object.hasOwn(EVENT_TABLES,r.entity)||!UUID.test(r.entity_id??'')||!['INSERT','UPDATE','DELETE'].includes(r.operation)||!/^\d{1,20}$/.test(r.transaction_id??'')||!/^\d{1,19}$/.test(r.event_id??'')||!Number.isFinite(Date.parse(r.occurred_at)))throw Error('Invalid event row');const nextTx=BigInt(r.transaction_id),nextId=BigInt(r.event_id);if(nextTx<tx||nextTx===tx&&nextId<=id)throw Error('Invalid event ordering');tx=nextTx;id=nextId;}
  return {items:rows.map(r=>({transaction_id:r.transaction_id,event_id:r.event_id,store_id:r.store_id,entity:r.entity,entity_id:r.entity_id,operation:r.operation,occurred_at:r.occurred_at})),cursor:{after_tx:String(tx),after_id:String(id)}};
+}
+
+// Per-entity read grants. Delivery assignment is more restrictive than a store
+// membership: non-platform events never include delivery IDs.
+const eventGrant=Object.freeze({orders:'orders.read',inventory:'inventory.read',products:'products.read',categories:'categories.read',payments:'reports.finance'});
+export function eventEntities(actor,permissions=[]){
+ if(actor.platform)return Object.keys(EVENT_TABLES);
+ const allowed=new Set(permissions);
+ return Object.keys(eventGrant).filter(entity=>allowed.has(eventGrant[entity]));
+}
+export function validateEventHead(value){
+ if(!value||typeof value.after_tx!=='string'||typeof value.after_id!=='string')throw Error('Invalid event head');
+ const c=eventCursor(new URLSearchParams({after_tx:value.after_tx,after_id:value.after_id}));
+ return {items:[],cursor:{after_tx:c.p_after_tx,after_id:c.p_after_id}};
 }

@@ -1,3 +1,6 @@
+import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { canonicalAction } from "../../../../../packages/supabase-shared/src/canonical-request.mjs";
+import { businessResponse } from "../../../../../packages/supabase-shared/src/business-api.mjs";
 import { readOwnedAddress } from "../../../../backend/modules/addresses/saved-address.mjs";
 import { getSupabaseServer } from "../../../../backend/core/supabase";
 import {
@@ -96,7 +99,6 @@ export const POST = withSentry(async (request: Request) => {
 
   try {
     const body = (await request.json()) as CreateOrderBody;
-    const store = await resolveStoreContext(body.storeId, identity);
     const headerKey = request.headers.get("Idempotency-Key")?.trim();
     const bodyKey = body.idempotencyKey?.trim();
     if (headerKey && bodyKey && headerKey !== bodyKey) {
@@ -121,6 +123,20 @@ export const POST = withSentry(async (request: Request) => {
     }
 
     userId = assertCustomerId(body.userId ?? body.user_id, identity.userId);
+
+    // Docker checkout uses the same transactional RPC, but resolves identity and
+    // store/fee at the canonical gateway. No online fallback and no browser fee.
+    if (selectBackend() === "docker-multitenant") {
+      const payment = (body.paymentMethod ?? body.payment_method ?? "cod").trim().toLowerCase();
+      if (payment !== "cod") return NextResponse.json({error:"Hiện chỉ hỗ trợ COD",code:"PAYMENT_METHOD_UNAVAILABLE"},{status:422});
+      if (!body.storeId || !body.deliveryAddressId) return NextResponse.json({error:"Chọn cửa hàng và địa chỉ đã lưu"},{status:400});
+      try {
+        const result = await canonicalAction(request,"client",body.storeId)("checkout",{addressId:body.deliveryAddressId,idempotencyKey,note:body.note ?? ""});
+        return NextResponse.json(result,{status:201});
+      } catch (error) { return businessResponse(request,error); }
+    }
+    const store = await resolveStoreContext(body.storeId, identity);
+
 
     let deliveryAddress =
       body.deliveryAddress?.trim() ?? body.delivery_address?.trim() ?? "";

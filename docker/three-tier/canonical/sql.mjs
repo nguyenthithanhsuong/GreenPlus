@@ -72,6 +72,7 @@ GRANT INSERT,UPDATE,DELETE ON ${relation} TO greenplus_canonical_write;`:''}`;
 ${realtimeSql(databaseKey,schema)}
 ${businessSql(databaseKey,schema)}`;
   }).join('\n')}
+NOTIFY pgrst, 'reload schema';
 COMMIT;`;
 }
 /** Transactional synthetic test, never commits fixtures. Tests actual DB RLS, not only source text. */

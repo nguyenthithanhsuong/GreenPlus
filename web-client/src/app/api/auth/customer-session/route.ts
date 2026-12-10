@@ -1,6 +1,6 @@
 import { canUseClientPortal } from "../../../../../../packages/supabase-shared/src/client-portal-policy.mjs";
 import { requireCustomerIdentity } from "../../../../../backend/core/request-auth";
-import { supabaseServer } from "../../../../../backend/core/supabase";
+import { identityDb as supabaseServer } from "../../../../../backend/core/identity-db";
 import { AppError } from "../../../../../backend/core/errors";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

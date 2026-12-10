@@ -1,5 +1,5 @@
 import { storageFor } from "../../../../packages/supabase-shared/src/storage-provider.mjs";
-import { supabaseServer } from "../../core/supabase";
+import { identityDb as supabaseServer } from "../../core/identity-db";
 import { UserStatus } from "./auth.types";
 
 const PROFILE_IMAGE_BUCKET = "User_Images";

@@ -1,6 +1,6 @@
 import { canUseClientPortal } from "../../../packages/supabase-shared/src/client-portal-policy.mjs";
 import { sessionIsActive } from "../../../packages/supabase-shared/src/account-security.mjs";
-import { supabaseServer } from "./supabase";
+import { identityDb as supabaseServer } from "./identity-db";
 import { createHmac, timingSafeEqual } from "crypto";
 import { AppError } from "./errors";
 

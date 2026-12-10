@@ -5,7 +5,7 @@ import { UUID } from './contract.mjs';
 export const CONTROL_SCHEMA='gp_control';
 export const IDENTITY_TABLES=Object.freeze({users:['GET','HEAD','POST','PATCH'],roles:['GET','HEAD'],permissions:['GET','HEAD'],role_permissions:['GET','HEAD'],platform_admins:['GET','HEAD'],stores:['GET','HEAD'],store_members:['GET','HEAD'],gp_sessions:['GET','HEAD','POST','PATCH'],gp_auth_challenges:['GET','HEAD','POST','DELETE'],gp_customer_addresses:['GET','HEAD']});
 export const IDENTITY_RPCS=Object.freeze({gp_login_limit:'text',gp_use_totp:'uuid,text,bigint',gp_reset_password:'text,text,text',gp_write_address:'uuid,uuid,text,text,text,double precision,double precision,boolean'});
-const userInsert=['role_id','name','email','password','status'];
+const userInsert=['role_id','name','email','password','status','google_subject'];
 const userPatch=['name','email','phone','address','image_url','password','status','self_locked','google_subject','mfa_secret','mfa_last_step','latitude','longitude'];
 const validSecret=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const encode=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
@@ -41,5 +41,5 @@ export async function canonicalActor({token,portal,storeId,permission,lookup,now
  if(roleName==='admin'){const admins=await lookup('platform_admins',{select:'user_id',user_id:`eq.${userId}`,limit:'2'});if(!Array.isArray(admins)||admins.length!==1||admins[0].user_id!==userId)throw Error('Platform membership required');return {userId,role:roleName,storeId,platform:true};}
  if(!storeId)throw Error('Store scope required');const memberships=await lookup('store_members',{select:'user_id,store_id,role_id,status',user_id:`eq.${userId}`,store_id:`eq.${storeId}`,status:'eq.active',limit:'2'});if(!Array.isArray(memberships)||memberships.length!==1||memberships[0].store_id!==storeId||memberships[0].user_id!==userId||memberships[0].status!=='active'||!UUID.test(memberships[0].role_id))throw Error('Membership denied');
  if(permission){const grants=await lookup('role_permissions',{select:'permissions(key)',role_id:`eq.${memberships[0].role_id}`,limit:'500'});if(!Array.isArray(grants)||!grants.some(g=>(Array.isArray(g.permissions)?g.permissions:[g.permissions]).some(p=>p?.key===permission)))throw Error('Permission denied');}
- return {userId,role:roleName,storeId,platform:false};
+ return {userId,role:roleName,storeId,platform:false,roleId:memberships[0].role_id};
 }

@@ -1,5 +1,5 @@
 import { accountAction } from "../../../../../../packages/supabase-shared/src/account-actions.mjs";
-import { shipperDb } from "../../../../server/shipper-db";
+import { shipperIdentityDb as shipperDb } from "../../../../server/identity-db";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 type Context={params:Promise<{action:string}>};

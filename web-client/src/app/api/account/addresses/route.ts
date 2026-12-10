@@ -1,5 +1,5 @@
 import { requireCustomerIdentity } from "../../../../../backend/core/request-auth";
-import { getSupabaseServer } from "../../../../../backend/core/supabase";
+import { getIdentityDb as getSupabaseServer } from "../../../../../backend/core/identity-db";
 import { businessBody,businessResponse,rpcResult,uuid,addressInput,ok } from "../../../../../../packages/supabase-shared/src/business-api.mjs";
 import { resolveDeliveryAddress, LocationError } from "../../../../../../packages/location/index.mjs";
 export const runtime="nodejs";
