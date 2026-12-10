@@ -8,6 +8,9 @@ import { useCartUiStore } from "@/lib/stores/cartUiStore";
 import { useCustomerCommerceSummary } from "../../stores/useCustomerCommerceSummary";
 import NavigationBar from "../../dashboard/components/NavigationBar";
 import StoreSelector from "../../stores/StoreSelector";
+import CommerceStoreSelector from "../../stores/CommerceStoreSelector";
+import { commerceScope } from "@/lib/stores/commerce-selection";
+import { useCustomerLocation } from "../useCustomerLocation";
 import ui from "../storefront.module.css";
 import styles from "../customer-shell.module.css";
 
@@ -38,6 +41,7 @@ function ProductSearch() {
 /** All Customer destinations use the same brand, store picker and navigation. */
 export default function CustomerHeader({ search }: { search?: ReactNode }) {
   const pathname = usePathname();
+  const scope = commerceScope(useCustomerLocation());
   const isCartPage = pathname === "/cart";
   const showMobileSearch =
     pathname === "/dashboard" ||
@@ -68,7 +72,7 @@ export default function CustomerHeader({ search }: { search?: ReactNode }) {
           <img src="/favicon.ico" width={36} height={36} alt="" className={styles.logo} />
           <span>GreenPlus</span>
         </Link>
-        <div className={styles.storePicker}><StoreSelector /></div>
+        <div className={styles.storePicker}>{scope ? <CommerceStoreSelector /> : <StoreSelector />}</div>
         <div className={styles.search}>{search ?? <ProductSearch />}</div>
         <Link
           href="/cart"
