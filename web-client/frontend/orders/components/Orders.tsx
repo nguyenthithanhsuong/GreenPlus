@@ -19,6 +19,8 @@ import { useAuthStore } from "@/lib/stores/authStore";
 import { useCartUiStore } from "@/lib/stores/cartUiStore";
 import { useCurrentStore } from "../../stores/useCurrentStore";
 import { commerceHref } from "@/lib/stores/commerce-selection";
+import { storeFetch as fetchAtStore } from "@/lib/stores/store-fetch";
+import { singleReminderStore, type ReminderStoreContext } from "@/lib/subscriptions/reminder-store";
 import ConfirmationDialog from "../../shared/components/ConfirmationDialog";
 import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
 import CommerceStorePicker from "../../stores/CommerceStorePicker";
@@ -59,7 +61,7 @@ type OrdersResponse = {
   items: OrderItem[];
 };
 
-type SubscriptionSummaryItem = {
+type SubscriptionSummaryItem = ReminderStoreContext & {
   subscriptionId: string;
   userId: string;
   productId: string;
@@ -238,16 +240,10 @@ function OrdersContent() {
       setLoading(true);
       setError(null);
       try {
-        const [ordersRes, subsRes] = await Promise.all([
-          storeFetch(
+        const ordersRes = await storeFetch(
             `/api/orders?userId=${encodeURIComponent(user.user_id)}`,
             { signal: controller.signal, cache: "no-store" },
-          ),
-          storeFetch(
-            `/api/subscriptions?userId=${encodeURIComponent(user.user_id)}`,
-            { signal: controller.signal, cache: "no-store" },
-          ),
-        ]);
+          );
 
         if (!ordersRes.ok) {
           throw new Error("Không thể tải danh sách đơn hàng.");
@@ -263,14 +259,6 @@ function OrdersContent() {
           );
         }
 
-        if (subsRes.ok) {
-          const subsData = (await subsRes.json()) as SubscriptionListResponse;
-          if (!controller.signal.aborted) {
-            setSubscriptions(subsData.subscriptions ?? []);
-          }
-        } else if (!controller.signal.aborted) {
-          setSubscriptions([]);
-        }
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
         if (!controller.signal.aborted) {
@@ -291,6 +279,23 @@ function OrdersContent() {
     void loadOrders();
     return () => controller.abort();
   }, [initialized, isAuthenticated, user?.user_id, storeId, storeFetch, router]);
+
+  // Reminders belong to the account, including stores with no real order/cart yet.
+  useEffect(() => {
+    if (!initialized || !isAuthenticated || !user?.user_id) return;
+    const controller = new AbortController();
+    void fetch(`/api/subscriptions?userId=${encodeURIComponent(user.user_id)}`, {
+      signal: controller.signal, cache: "no-store",
+    }).then(async response => {
+      if (!response.ok) throw new Error("Không tải được lịch nhắc mua.");
+      return await response.json() as SubscriptionListResponse;
+    }).then(data => {
+      if (!controller.signal.aborted) setSubscriptions(data.subscriptions ?? []);
+    }).catch(() => {
+      if (!controller.signal.aborted) setSubscriptions([]);
+    });
+    return () => controller.abort();
+  }, [initialized, isAuthenticated, user?.user_id]);
 
   const counts = useMemo(() => {
     const byStatus: Record<OrderStatus, number> = {
@@ -385,6 +390,9 @@ function OrdersContent() {
       isUrgent: nearest.daysLeft <= 3,
     };
   }, [subscriptions]);
+
+  const dueStoreId = singleReminderStore(dueSubscriptions);
+  const dueStoreName = dueStoreId ? dueSubscriptions[0]?.storeName : null;
 
   const handleConfirmCancelOrder = async () => {
     if (!user?.user_id || !cancelTarget) return;
@@ -511,12 +519,13 @@ function OrdersContent() {
 
   const handleAutoOrderSubscriptions = async () => {
     if (!user?.user_id || dueSubscriptions.length === 0) return;
+    if (!dueStoreId) { router.push("/subscriptions"); return; }
     setAutoOrdering(true);
     try {
       let addedCount = 0;
       let latestCart: { items?: Array<{ quantity?: number }> } | null = null;
       for (const sub of dueSubscriptions) {
-        const response = await storeFetch("/api/cart", {
+        const response = await fetchAtStore("/api/cart", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -524,7 +533,7 @@ function OrdersContent() {
             productId: sub.productId,
             quantity: 1,
           }),
-        });
+        }, dueStoreId);
         if (response.ok) {
           latestCart = (await response.json()) as {
             items?: Array<{ quantity?: number }>;
@@ -538,10 +547,10 @@ function OrdersContent() {
       if (addedCount > 0) {
         showToast({
           tone: "success",
-          title: "Đã thêm đơn định kỳ vào giỏ",
-          description: `Đã thêm ${addedCount} sản phẩm đến hạn hôm nay.`,
+          title: "Đã thêm sản phẩm nhắc mua vào giỏ",
+          description: `Đã thêm ${addedCount}/${dueSubscriptions.length} sản phẩm tại ${dueStoreName ?? "cửa hàng của lịch nhắc"}. Bạn kiểm tra giỏ trước khi đặt hàng nhé.`,
         });
-        router.push("/cart");
+        router.push(commerceHref("/cart", dueStoreId, "cart"));
       } else {
         showToast({
           tone: "error",
@@ -549,6 +558,8 @@ function OrdersContent() {
           description: "Sản phẩm trong lịch định kỳ hiện tạm hết hàng.",
         });
       }
+    } catch (err) {
+      showToast({ tone: "error", title: "Chưa thêm được lịch nhắc vào giỏ", description: err instanceof Error ? err.message : "Vui lòng thử lại sau." });
     } finally {
       setAutoOrdering(false);
     }
@@ -627,18 +638,19 @@ function OrdersContent() {
                 </span>
                 <div>
                   <p className={styles.dueTitle}>
-                    Có {dueSubscriptions.length} đơn định kỳ đến hạn hôm nay
+                    Có {dueSubscriptions.length} lịch nhắc mua đến hạn hôm nay
                   </p>
                   <p className={styles.dueDesc}>
-                    Bấm thêm vào giỏ để đặt giao ngay hoặc mở Quản lý lịch nếu
-                    bạn muốn tạm dừng kỳ này.
+                    {dueStoreId
+                      ? `Sản phẩm thuộc ${dueStoreName ?? "cửa hàng của lịch nhắc"}. Thêm vào giỏ để kiểm tra và đặt hàng.`
+                      : "Mở danh sách lịch để chọn sản phẩm cần mua. Mỗi sản phẩm sẽ được thêm vào đúng giỏ hàng của cửa hàng đó."}
                   </p>
                 </div>
               </div>
               <div className={styles.reminderActions}>
-                <Link href="/subscriptions" className={styles.reminderManageLink}>
+                {dueStoreId && <Link href="/subscriptions" className={styles.reminderManageLink}>
                   <span>Quản lý lịch</span>
-                </Link>
+                </Link>}
                 <button
                   type="button"
                   className={styles.dueBtn}
@@ -646,7 +658,7 @@ function OrdersContent() {
                   disabled={autoOrdering}
                 >
                   <span>
-                    {autoOrdering ? "Đang thêm..." : "Thêm vào giỏ & đặt ngay"}
+                    {autoOrdering ? "Đang thêm..." : dueStoreId ? "Thêm vào giỏ hàng" : "Chọn lịch cần mua"}
                   </span>
                 </button>
               </div>
@@ -672,8 +684,8 @@ function OrdersContent() {
                 <div>
                   <p className={styles.upcomingTitle}>
                     {upcomingReminder.isUrgent
-                      ? `Nhắc sớm: Có ${upcomingReminder.soonCount} đơn định kỳ sắp giao trong ${upcomingReminder.nearestDays} ngày tới (${upcomingReminder.nearestDate})`
-                      : `Bạn đang bật ${upcomingReminder.totalActive} lịch đặt định kỳ · Đợt giao gần nhất vào ${upcomingReminder.nearestDate} (còn ${upcomingReminder.nearestDays} ngày)`}
+                      ? `Nhắc sớm: Có ${upcomingReminder.soonCount} lịch nhắc mua trong ${upcomingReminder.nearestDays} ngày tới (${upcomingReminder.nearestDate})`
+                      : `Bạn đang bật ${upcomingReminder.totalActive} lịch nhắc mua · Lần nhắc gần nhất vào ${upcomingReminder.nearestDate} (còn ${upcomingReminder.nearestDays} ngày)`}
                   </p>
                   <p className={styles.upcomingDesc}>
                     Kiểm tra trước để điều chỉnh hoặc tạm dừng kịp thời nếu kỳ

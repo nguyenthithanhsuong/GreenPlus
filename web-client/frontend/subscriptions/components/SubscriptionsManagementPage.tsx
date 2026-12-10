@@ -9,6 +9,7 @@ import {
   Check,
   ChevronRight,
   History,
+  MapPin,
   PauseCircle,
   Pencil,
   PlayCircle,
@@ -21,6 +22,8 @@ import { useAuthStore } from "@/lib/stores/authStore";
 import { useCartUiStore } from "@/lib/stores/cartUiStore";
 import { storeFetch } from "@/lib/stores/store-fetch";
 import { useSelectedStoreId } from "@/lib/stores/use-selected-store";
+import { commerceHref } from "@/lib/stores/commerce-selection";
+import { reminderStore, type ReminderStoreContext } from "@/lib/subscriptions/reminder-store";
 import SearchableSelect from "../../addresses/SearchableSelect";
 import NavigationBar from "../../dashboard/components/NavigationBar";
 import { acquireBodyScrollLock } from "../../shared/body-scroll-lock";
@@ -29,7 +32,7 @@ import { StorefrontArt } from "../../shared/components/StorefrontProductCard";
 import CommerceStorePicker from "../../stores/CommerceStorePicker";
 import styles from "./SubscriptionsManagementPage.module.css";
 
-type SubscriptionItem = {
+type SubscriptionItem = ReminderStoreContext & {
   subscriptionId: string;
   userId: string;
   productId: string;
@@ -237,33 +240,26 @@ export default function SubscriptionsManagementPage() {
 
   const loadData = useCallback(
     async (signal?: AbortSignal) => {
-      if (!userId || !storeId) return;
+      if (!userId) return;
       try {
         const [productsRes, subsRes] = await Promise.all([
-          storeFetch("/api/products?limit=50", {
+          storeId ? storeFetch("/api/products?limit=50", {
             signal,
             cache: "no-store",
-          }),
-          storeFetch(
+          }, storeId) : Promise.resolve(null),
+          fetch(
             `/api/subscriptions?userId=${encodeURIComponent(userId)}`,
             { signal, cache: "no-store" },
           ),
         ]);
 
-        const productsData = (await productsRes.json()) as
+        const productsData = (productsRes ? await productsRes.json() : { items: [] }) as
           | ProductsResponse
           | { error?: string };
         const subsData = (await subsRes.json()) as
           | SubscriptionListResponse
           | { error?: string };
 
-        if (!productsRes.ok) {
-          throw new Error(
-            "error" in productsData
-              ? (productsData.error ?? "Không thể tải danh sách sản phẩm.")
-              : "Không thể tải danh sách sản phẩm.",
-          );
-        }
         if (!subsRes.ok) {
           throw new Error(
             "error" in subsData
@@ -274,19 +270,21 @@ export default function SubscriptionsManagementPage() {
 
         if (signal?.aborted) return;
 
-        const nextProducts = (productsData as ProductsResponse).items ?? [];
+        const nextProducts = productsRes?.ok ? (productsData as ProductsResponse).items ?? [] : [];
         const nextSubs =
           (subsData as SubscriptionListResponse).subscriptions ?? [];
         setProducts(nextProducts);
         setSubscriptions(nextSubs);
-        setError(null);
+        setError(productsRes && !productsRes.ok ? "Chưa tải được danh mục để tạo lịch mới. Bạn vẫn có thể sử dụng các lịch đã lưu." : null);
 
         // Best-effort load customer's previously purchased products at this store
         // so we can prioritize familiar items for recurring orders.
         try {
+          if (!storeId) return;
           const ordersRes = await storeFetch(
             `/api/orders?userId=${encodeURIComponent(userId)}`,
             { signal, cache: "no-store" },
+            storeId,
           );
           if (ordersRes.ok && !signal?.aborted) {
             const ordersJson = (await ordersRes.json()) as OrderListMini;
@@ -302,6 +300,7 @@ export default function SubscriptionsManagementPage() {
                     const r = await storeFetch(
                       `/api/orders/${encodeURIComponent(oid)}?userId=${encodeURIComponent(userId)}`,
                       { signal, cache: "no-store" },
+                      storeId,
                     );
                     if (!r.ok) return null;
                     return (await r.json()) as OrderDetailMini;
@@ -350,8 +349,6 @@ export default function SubscriptionsManagementPage() {
       router.replace("/login");
       return;
     }
-    if (!storeId) return;
-
     const controller = new AbortController();
     void Promise.resolve().then(() => {
       if (!controller.signal.aborted) {
@@ -365,9 +362,15 @@ export default function SubscriptionsManagementPage() {
 
   const productMap = useMemo(() => {
     const map = new Map<string, ProductOption>();
+    subscriptions.forEach(item => {
+      if (item.productName) map.set(item.productId, {
+        productId: item.productId, name: item.productName, unit: item.productUnit,
+        imageUrl: item.productImageUrl ?? null, price: null, isAvailable: Boolean(item.canShop),
+      });
+    });
     products.forEach((p) => map.set(p.productId, p));
     return map;
-  }, [products]);
+  }, [products, subscriptions]);
 
   const activeSubProductIds = useMemo(
     () =>
@@ -478,7 +481,7 @@ export default function SubscriptionsManagementPage() {
     setSubmitting(true);
     setError(null);
     try {
-      const res = await storeFetch("/api/subscriptions", {
+      const res = await fetch("/api/subscriptions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -521,7 +524,7 @@ export default function SubscriptionsManagementPage() {
       item.status === "paused" ? "active" : "paused";
     setBusyId(item.subscriptionId);
     try {
-      const res = await storeFetch("/api/subscriptions", {
+      const res = await fetch("/api/subscriptions", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -567,7 +570,7 @@ export default function SubscriptionsManagementPage() {
     if (!user?.user_id || busyId) return;
     setBusyId(item.subscriptionId);
     try {
-      const res = await storeFetch("/api/subscriptions", {
+      const res = await fetch("/api/subscriptions", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -610,6 +613,8 @@ export default function SubscriptionsManagementPage() {
     if (!user?.user_id || busyId) return;
     setBusyId(item.subscriptionId);
     try {
+      const targetStore = reminderStore(item);
+      if (!targetStore) throw new Error("Sản phẩm hoặc cửa hàng của lịch nhắc hiện không còn khả dụng. Vui lòng xem lại lịch.");
       const res = await storeFetch("/api/cart", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -618,7 +623,7 @@ export default function SubscriptionsManagementPage() {
           productId: item.productId,
           quantity: 1,
         }),
-      });
+      }, targetStore);
       const data = (await res.json()) as {
         error?: string;
         items?: Array<{ quantity?: number }>;
@@ -635,9 +640,9 @@ export default function SubscriptionsManagementPage() {
         description:
           productMap.get(item.productId)?.name ?? "Sản phẩm định kỳ",
         actionLabel: "Xem giỏ hàng",
-        actionHref: "/cart",
+        actionHref: commerceHref("/cart", targetStore, "cart"),
       });
-      router.push("/cart");
+      router.push(commerceHref("/cart", targetStore, "cart"));
     } catch (err) {
       showToast({
         tone: "error",
@@ -657,7 +662,7 @@ export default function SubscriptionsManagementPage() {
 
     setBusyId(item.subscriptionId);
     try {
-      const res = await storeFetch("/api/subscriptions", {
+      const res = await fetch("/api/subscriptions", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1023,7 +1028,8 @@ export default function SubscriptionsManagementPage() {
                         : null;
                     const isDueToday = daysLeft !== null && daysLeft <= 0;
                     const isSoon = daysLeft !== null && daysLeft > 0 && daysLeft <= 3;
-                    const productHref = `/product-detail/${item.productId}?backTo=${encodeURIComponent("/subscriptions")}`;
+                    const targetStore = reminderStore(item);
+                    const productHref = targetStore ? commerceHref(`/product-detail/${item.productId}?backTo=${encodeURIComponent("/subscriptions")}`, targetStore, "cart") : "/subscriptions";
 
                     return (
                       <article
@@ -1040,7 +1046,7 @@ export default function SubscriptionsManagementPage() {
                       >
                         <div className={styles.subTop}>
                           <div className={styles.subProduct}>
-                            <Link href={productHref} className={styles.subThumb}>
+                            <Link href={productHref} className={styles.subThumb} aria-disabled={!targetStore} onClick={event => { if (!targetStore) event.preventDefault(); }}>
                               {product?.imageUrl ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img
@@ -1057,11 +1063,14 @@ export default function SubscriptionsManagementPage() {
                               <Link
                                 href={productHref}
                                 className={styles.subName}
+                                aria-disabled={!targetStore}
+                                onClick={event => { if (!targetStore) event.preventDefault(); }}
                               >
                                 {product?.name ??
                                   "Sản phẩm hiện không còn trong danh mục"}
                               </Link>
                               <div className={styles.subMetaRow}>
+                                <span className={styles.subStore}><MapPin size={12} aria-hidden="true" />{item.storeName ?? "Chưa xác định cửa hàng"}{!targetStore ? " · Tạm không thể mua" : ""}</span>
                                 {product?.price !== null &&
                                 product?.price !== undefined ? (
                                   <span className={styles.subPrice}>
@@ -1072,6 +1081,8 @@ export default function SubscriptionsManagementPage() {
                                 <Link
                                   href={productHref}
                                   className={styles.viewProductLink}
+                                  aria-disabled={!targetStore}
+                                  onClick={event => { if (!targetStore) event.preventDefault(); }}
                                 >
                                   <span>Xem sản phẩm</span>
                                   <ChevronRight size={13} aria-hidden="true" />
@@ -1098,7 +1109,7 @@ export default function SubscriptionsManagementPage() {
                             <span className={styles.countdownLeft}>
                               <BellRing size={15} aria-hidden="true" />
                               <span>
-                                Đợt giao tới:{" "}
+                                Lần nhắc tới:{" "}
                                 {formatDateVi(item.nextDeliveryPreview)}
                                 {getWeekdayLabel(item.nextDeliveryPreview)
                                   ? ` (${getWeekdayLabel(item.nextDeliveryPreview)})`
@@ -1202,7 +1213,7 @@ export default function SubscriptionsManagementPage() {
                               <button
                                 type="button"
                                 className={styles.actionBtnPrimary}
-                                disabled={isBusy}
+                                disabled={isBusy || !targetStore}
                                 onClick={() => void handleOrderNowToCart(item)}
                               >
                                 <ShoppingCart size={14} aria-hidden="true" />

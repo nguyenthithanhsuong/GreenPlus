@@ -2,6 +2,9 @@ import { AppError } from "../../core/errors";
 import { SubscriptionRepository } from "./subscription.repository";
 import { createSubscriptionState } from "./states/subscription.state";
 import { createSubscriptionStrategy } from "./strategies/subscription.strategy";
+import { subscriptionProductContext } from "./subscription-product";
+import type { SubscriptionRow } from "./subscription.repository";
+import type { ReminderStoreContext } from "../../../src/lib/subscriptions/reminder-store";
 
 function formatVietnamDateKey(value: Date): string {
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -34,7 +37,7 @@ export type CreateSubscriptionResult = {
   nextDeliveryPreview: string;
 };
 
-export type SubscriptionSummary = {
+export type SubscriptionSummary = ReminderStoreContext & {
   subscriptionId: string;
   userId: string;
   productId: string;
@@ -207,14 +210,7 @@ export class SubscriptionService {
       throw new AppError("userId is required", 400);
     }
 
-    let rows: Array<{
-      subscription_id: string;
-      user_id: string;
-      product_id: string;
-      schedule: string;
-      status: string;
-      start_date: string;
-    }> = [];
+    let rows: SubscriptionRow[] = [];
     try {
       rows = await this.repository.listSubscriptionsByUserId(userId);
     } catch (error) {
@@ -224,7 +220,7 @@ export class SubscriptionService {
       );
     }
 
-    return rows.map((row) => this.toSummary(row));
+    return rows.map((row) => ({ ...this.toSummary(row), ...subscriptionProductContext(row.products) }));
   }
 
   async cancelSubscription(

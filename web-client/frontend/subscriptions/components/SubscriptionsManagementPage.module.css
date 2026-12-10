@@ -427,6 +427,16 @@
   flex-wrap: wrap;
 }
 
+.subStore {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gp-muted-text);
+  font-size: var(--gp-customer-type-size-12);
+  font-weight: var(--gp-customer-type-weight-500);
+  line-height: 1.5;
+}
+
 .subPrice {
   font-size: var(--gp-customer-type-size-13);
   font-weight: var(--gp-customer-type-price-weight);

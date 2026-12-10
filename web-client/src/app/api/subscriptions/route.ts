@@ -55,7 +55,7 @@ export const GET = withSentry(async (request: Request) => {
       duration_ms: Date.now() - start,
     });
 
-    return NextResponse.json({ subscriptions: result }, { status: 200 });
+    return NextResponse.json({ subscriptions: result }, { status: 200, headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (error instanceof AppError) {
       logger.error("List subscriptions failed (AppError)", {
