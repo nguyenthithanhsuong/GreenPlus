@@ -45,7 +45,8 @@ Use Supabase Studio for Supabase Local, pgAdmin for PostgreSQL in Docker. They a
 $env:GP_DB_ADMIN_EMAIL = "local-admin@example.com"
 $env:GP_DB_ADMIN_PASSWORD = node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
 # Save generated password in password manager before closing terminal; never commit it.
-docker compose --project-directory docker/three-tier -f docker/three-tier/compose.yaml -f docker/three-tier/compose.db-admin.yaml --profile db-admin up -d db-admin
+docker volume create greenplus-three-tier_db_admin_data
+docker compose --project-directory docker/three-tier -f docker/three-tier/compose.db-admin.yaml --profile db-admin up -d db-admin
 ```
 
 Open http://127.0.0.1:5055. Initial account is environment above; existing volume keeps initial account. Add servers manually; Docker password is DEMO_POSTGRES_PASSWORD from docker/three-tier/.env. Use postgres only for local inspection/administration, not as application login or RLS test identity. Set host and maintenance DB:

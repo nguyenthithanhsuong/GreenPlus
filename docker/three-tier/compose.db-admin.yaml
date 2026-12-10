@@ -1,8 +1,9 @@
+name: greenplus-services
 services:
   db-admin:
     image: dpage/pgadmin4:9.17
     profiles: [db-admin]
-    networks: [default, data-plane]
+    networks: [default, data-plane, three-tier-admin]
     mem_limit: 512m
     environment:
       PGADMIN_DEFAULT_EMAIL: ${GP_DB_ADMIN_EMAIL:?Set GP_DB_ADMIN_EMAIL in your terminal}
@@ -19,3 +20,12 @@ services:
       options: {max-size: '10m', max-file: '2'}
 volumes:
   db_admin_data:
+    external: true
+    name: greenplus-three-tier_db_admin_data
+networks:
+  three-tier-admin:
+    external: true
+    name: greenplus-three-tier_default
+  data-plane:
+    external: true
+    name: greenplus-three-tier_data-plane

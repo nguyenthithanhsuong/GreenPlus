@@ -90,9 +90,9 @@ test('ports are consistent between dev, start, prewarm, Docker, nginx and CI', (
     assert.ok(read('scripts/testing/system-smoke.mjs').includes(`${name}:'http://127.0.0.1:${port}'`));
   }
   const compose=read('docker-compose.yml');
-  assert.match(compose,/WEB_ADMIN_PORT:-3000\}:3000/);
-  assert.match(compose,/WEB_CLIENT_PORT:-3002\}:3002/);
-  assert.match(compose,/WEB_SHIPPER_PORT:-3001\}:3001/);
+  assert.match(compose,/3100:3000/);
+  assert.match(compose,/3102:3002/);
+  assert.match(compose,/3101:3001/);
 });
 
 test('Playwright reports are rooted, and CI artifact upload reads the new paths', () => {

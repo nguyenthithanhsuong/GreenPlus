@@ -1,3 +1,4 @@
+name: greenplus-services
 # Private S3-compatible Docker object storage; not a replacement for Supabase Storage.
 services:
   storage:

@@ -9,7 +9,7 @@ try{
  console.log('Host RAM GiB:',(totalmem()/2**30).toFixed(1),'Free:',(freemem()/2**30).toFixed(1));
  console.log('Local cache present:',existsSync(cachePath()));assertLocalDocker();
  console.log('Docker:',run(['info','--format','{{.ServerVersion}} | CPUs={{.NCPU}} | memory bytes={{.MemTotal}}']));
- const names=run(['ps','-a','--format','{{.Names}}']).split(/\r?\n/);const relevant=[...new Set([...localContainerNames(names),...names.filter(n=>/^greenplus-(?:three-tier-|ai-assist-)/.test(n)||/^gp-(?:db|rest)-(?:pro|enterprise)-[a-f0-9]{32}$/.test(n))])];
+ const names=run(['ps','-a','--format','{{.Names}}']).split(/\r?\n/);const relevant=[...new Set([...localContainerNames(names),...names.filter(n=>/^greenplus-(?:three-tier-|services-|ai-assist-)/.test(n)||/^gp-(?:db|rest)-(?:pro|enterprise)-[a-f0-9]{32}$/.test(n))])];
  if(relevant.length){console.log(run(['inspect','--format','{{.Name}} status={{.State.Status}} oom={{.State.OOMKilled}} exit={{.State.ExitCode}} restarts={{.RestartCount}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}n/a{{end}}',...relevant]));const running=run(['ps','--format','{{.Names}}']).split(/\r?\n/).filter(n=>relevant.includes(n));if(running.length)console.log(run(['stats','--no-stream','--format','{{.Name}} CPU={{.CPUPerc}} RAM={{.MemUsage}}',...running]));}
  console.log(run(['system','df']));
  console.log('Next: npm run docker:local:check (starts prepared Local services; private Storage roundtrip).');

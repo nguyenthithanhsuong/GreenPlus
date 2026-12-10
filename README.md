@@ -330,7 +330,7 @@ docker-compose build --no-cache
 ### Deployment notes (November 2026)
 
 - Development: Admin `http://localhost:3000`, Client `http://localhost:3002`, Shipper `http://localhost:3001`, three-tier gateway `http://127.0.0.1:4100`.
-- The **full** `docker-compose.yml` uses Admin `3000`, Shipper `3001`, Client `3002` for both internal and default host ports. Never run it alongside the Next.js development servers on the same host ports.
+- The **full** `docker-compose.yml` publishes Admin `3100`, Shipper `3101`, Client `3102` (internal ports remain `3000/3001/3002`). Host development retains `3000/3001/3002`. See [Docker layout](docs/DOCKER_LAYOUT.md).
 - `npm run dev` starts existing local Docker database and support services, not the full production web Docker Compose stack, before launching the ordered GreenPlus TUI. Use `npm run update` to prepare them first.
 - To deploy to Vercel, configure three projects with Root Directories `web-admin`, `web-client`, and `web-shipper`. Configure their respective environment variables without exposing service-role/session secrets as `NEXT_PUBLIC_*`.
 - Client and Shipper are installable PWAs; Android TWA setup requires deployed HTTPS origins and signing certificate fingerprints. See `docs/VERCEL_MOBILE_RELEASE.md`.

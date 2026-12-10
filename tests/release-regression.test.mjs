@@ -63,8 +63,8 @@ test('Local dev ports and full Docker host ports match the user-selected mapping
   assert.match(getScript('web-client', 'dev:turbo'), /-p 3002$/);
   assert.match(getScript('web-shipper', 'dev'), /-p 3001$/);
   const compose = read('docker-compose.yml');
-  assert.match(compose, /WEB_ADMIN_PORT:-3000\}:3000/);
-  assert.match(compose, /WEB_CLIENT_PORT:-3002\}:3002/);
+  assert.match(compose, /3100:3000/);
+  assert.match(compose, /3102:3002/);
 });
 
 test('No database exports or server role build args reach Docker image context', () => {

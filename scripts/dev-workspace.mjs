@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { emitKeypressEvents } from 'node:readline';
 import { stripVTControlCharacters } from 'node:util';
-import { extrasArgs, localServiceEnv } from './docker-ops.mjs';
+import { extrasArgs, labArgs, aiArgs, localServiceEnv } from './docker-ops.mjs';
 
 export function workspaceTasks(withAI=true,withLab=true){
  return [
@@ -91,7 +91,7 @@ export async function runWorkspace({root,withAI=true,withLab=true,portal=null,we
  try{
   for(const t of tasks){
    if(t.port){spawnTask(t,process.execPath,webArgs(t,webBins.get(t.name),webEnv),resolve(root,t.name),portalEnv(t,webEnv));continue;}
-   const args=t.service==='ai-assist'?['compose','--env-file','.env.local','-f','docker-compose.ai.yml']:extrasArgs;
+   const args=t.service==='ai-assist'?aiArgs:t.worker?labArgs:extrasArgs;
    spawnTask(t,'docker',[...args,'logs','--follow','--tail','20',t.service],root,env,t.worker?'[gateway] ':'');
    if(t.worker)attach(t,fork(resolve(root,'scripts/docker-tenant-worker.mjs'),[],{cwd:root,stdio:['ignore','pipe','pipe','ipc'],windowsHide:true,detached:process.platform!=='win32'}),{worker:true,prefix:'[worker] '});
   }
