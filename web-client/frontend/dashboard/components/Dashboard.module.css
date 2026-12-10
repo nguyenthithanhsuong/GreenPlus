@@ -2091,8 +2091,12 @@
   }
 
   .flashHeroMedia {
-    aspect-ratio: 1 / 1;
+    aspect-ratio: auto;
+    height: 100%;
+    min-height: 104px;
     border-radius: 11px;
+    grid-column: 1;
+    grid-row: 2 / 4;
   }
 
   .flashDiscountBurst {
@@ -2107,7 +2111,30 @@
   }
 
   .flashHeroContent {
-    gap: 5px;
+    display: contents;
+  }
+
+  .flashHeroTitleLink,
+  .flashHeroPriceBlock {
+    grid-column: 2;
+  }
+
+  .flashHeroMetaRow {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .flashHeroTitleLink {
+    grid-row: 2;
+  }
+
+  .flashHeroPriceBlock {
+    grid-row: 3;
+  }
+
+  .flashHeatBarWrap,
+  .flashHeroActions {
+    grid-column: 1 / -1;
   }
 
   .flashDealTag {
@@ -2252,6 +2279,10 @@
   .flashHeroCard {
     grid-template-columns: 92px minmax(0, 1fr);
     gap: 8px 10px;
+  }
+
+  .flashHeroMedia {
+    min-height: 92px;
   }
 
   .flashAddCartBtn span {
