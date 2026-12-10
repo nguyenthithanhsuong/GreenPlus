@@ -1,14 +1,11 @@
 "use client";
 
 import type { FormEvent, ReactNode } from "react";
-import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ScanLine, Search, ShoppingCart } from "lucide-react";
-import { useAuthStore } from "@/lib/stores/authStore";
 import { useCartUiStore } from "@/lib/stores/cartUiStore";
-import { storeFetch } from "@/lib/stores/store-fetch";
-import { useSelectedStoreId } from "@/lib/stores/use-selected-store";
+import { useCustomerCommerceSummary } from "../../stores/useCustomerCommerceSummary";
 import NavigationBar from "../../dashboard/components/NavigationBar";
 import StoreSelector from "../../stores/StoreSelector";
 import ui from "../storefront.module.css";
@@ -52,44 +49,13 @@ export default function CustomerHeader({ search }: { search?: ReactNode }) {
     pathname.startsWith("/product-detail/") ||
     pathname.startsWith("/green-creators/") ||
     pathname === "/green-upload";
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-  const userId = useAuthStore((state) => state.user?.user_id ?? null);
-  const storeId = useSelectedStoreId();
-  const itemCount = useCartUiStore((state) => state.itemCount);
   const bumpTick = useCartUiStore((state) => state.bumpTick);
-  const applyCartSnapshot = useCartUiStore((state) => state.applyCartSnapshot);
-  const clearCartCount = useCartUiStore((state) => state.clearCartCount);
-
-  useEffect(() => {
-    if (!isAuthenticated || !userId || !storeId) {
-      clearCartCount();
-      return;
-    }
-
-    const controller = new AbortController();
-    void storeFetch(`/api/cart?userId=${encodeURIComponent(userId)}`, {
-      signal: controller.signal,
-      cache: "no-store",
-    })
-      .then(async (response) => {
-        if (!response.ok) return null;
-        return (await response.json()) as {
-          items?: Array<{ quantity?: number }>;
-        };
-      })
-      .then((cart) => {
-        if (!controller.signal.aborted && cart) {
-          applyCartSnapshot(cart, false);
-        }
-      })
-      .catch(() => {
-        // Silent sync: keep current badge state on transient network failure.
-      });
-
-    return () => controller.abort();
-  }, [isAuthenticated, userId, storeId, applyCartSnapshot, clearCartCount]);
-
-  const badgeText = itemCount > 99 ? "99+" : String(itemCount);
+  const summary = useCustomerCommerceSummary();
+  const itemCount = summary.signedIn ? summary.data?.totals.cartItemCount ?? null : 0;
+  const badgeText = itemCount === null ? (summary.isError ? "!" : "…") : itemCount > 99 ? "99+" : String(itemCount);
+  const cartLabel = itemCount === null
+    ? summary.isError ? "Giỏ hàng — chưa tải được tổng mặt hàng" : "Giỏ hàng — đang tải tổng mặt hàng"
+    : `Giỏ hàng — ${itemCount} mặt hàng tại tất cả cửa hàng${summary.isError ? " (chưa cập nhật được số mới nhất)" : ""}`;
 
   return (
     <header
@@ -108,11 +74,13 @@ export default function CustomerHeader({ search }: { search?: ReactNode }) {
           href="/cart"
           className={`${styles.cartLink}${isCartPage ? ` ${styles.cartLinkActive}` : ""}`}
           aria-current={isCartPage ? "page" : undefined}
-          aria-label={itemCount > 0 ? `Giỏ hàng (${itemCount} sản phẩm)` : "Giỏ hàng"}
+          aria-label={cartLabel}
+          title={cartLabel}
+          aria-busy={summary.loading}
         >
           <ShoppingCart size={20} aria-hidden="true" />
           <span className={styles.cartLabel}>Giỏ hàng</span>
-          {itemCount > 0 ? (
+          {itemCount === null || itemCount > 0 ? (
             <span
               key={bumpTick}
               className={styles.cartBadge}

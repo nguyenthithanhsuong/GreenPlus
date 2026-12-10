@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Search, ShoppingCart } from "lucide-react";
 import { selectedStoreId } from "@/lib/stores/store-selection";
+import { notifyCustomerCommerceChanged } from "@/lib/commerce/commerce-events";
 
 type Product = {
   productId: string;
@@ -76,6 +77,7 @@ export default function AiRecipeIngredients({
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Không thể thêm vào giỏ.");
+      notifyCustomerCommerceChanged();
       setMessage(`Đã thêm ${product.name} vào giỏ hàng.`);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Không thể thêm vào giỏ.");
