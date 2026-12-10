@@ -792,7 +792,7 @@ function CartPageContent() {
           backHref="/dashboard"
           backLabel="Quay lại Trang chủ"
           action={
-            <Link href="/orders" className={styles.headerOrdersLink}>
+            <Link href={`/orders?returnTo=${encodeURIComponent(commerceHref("/cart", storeId, "cart"))}`} className={styles.headerOrdersLink}>
               <Package size={15} aria-hidden="true" />
               <span>Đơn hàng của tôi</span>
               <ChevronRight size={14} aria-hidden="true" />

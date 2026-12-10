@@ -187,18 +187,19 @@ function diffDaysFromTodayVi(isoDate: string): number | null {
   return Math.round((targetUtc - todayUtc) / (24 * 60 * 60 * 1000));
 }
 
-export default function Orders() {
+export default function Orders({ returnHref = "/dashboard" }: { returnHref?: string }) {
   const sessionId = useAuthStore((state) => state.session?.session_id ?? "");
   const { storeId } = useCurrentStore();
-  return <OrdersContent key={`${sessionId}:${storeId}`} />;
+  return <OrdersContent key={`${sessionId}:${storeId}`} returnHref={returnHref} />;
 }
 
-function OrdersContent() {
+function OrdersContent({ returnHref }: { returnHref: string }) {
   const router = useRouter();
   const initialized = useAuthStore((state) => state.initialized);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
   const { storeId, storeFetch, loading: selectionLoading } = useCurrentStore();
+  const fromCart = new URL(returnHref, "https://customer.local").pathname === "/cart";
   const applyCartSnapshot = useCartUiStore((state) => state.applyCartSnapshot);
   const showToast = useCartUiStore((state) => state.showToast);
 
@@ -608,8 +609,8 @@ function OrdersContent() {
         <StorefrontPageHeader
           title="Đơn hàng của tôi"
           description="Theo dõi tiến độ giao hàng và lịch sử mua sắm của bạn."
-          backHref="/dashboard"
-          backLabel="Quay lại Trang chủ"
+          backHref={fromCart ? returnHref : "/dashboard"}
+          backLabel={fromCart ? "Quay lại Giỏ hàng" : "Quay lại Trang chủ"}
           action={
             dueSubscriptions.length === 0 && !upcomingReminder ? (
               <div className={styles.headerActions}>
