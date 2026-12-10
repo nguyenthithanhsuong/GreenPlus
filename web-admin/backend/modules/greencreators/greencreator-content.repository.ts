@@ -1,3 +1,4 @@
+import { storageFor } from "../../../../packages/supabase-shared/src/storage-provider.mjs";
 import { createServiceRoleSupabaseClient } from "../../core/supabase";
 import {GreenCreatorInteractionRow, GreenCreatorPostRow, GreenCreatorPostStatus, GreenCreatorPostType} from "./greencreator-content.types";
 
@@ -248,7 +249,7 @@ export class GreenCreatorContentRepository {
   }
 
   async uploadAttachment(path: string, file: File): Promise<void> {
-    const { error } = await this.supabase.storage
+    const { error } = await storageFor(this.supabase)
       .from(this.attachmentBucket)
       .upload(path, file, {
         contentType: file.type || undefined,
@@ -260,7 +261,7 @@ export class GreenCreatorContentRepository {
   }
 
   getAttachmentPublicUrl(path: string): string {
-    const { data } = this.supabase.storage
+    const { data } = storageFor(this.supabase)
       .from(this.attachmentBucket)
       .getPublicUrl(path);
     return data.publicUrl;

@@ -382,3 +382,7 @@ For the isolated FastAPI AI service, five-role assistants, manager-governed prom
 ### Kho tri thức AI — review & bulk operations
 
 Xem `GREENPLUS_AI_KNOWLEDGE_BULK_PATCH_GUIDE_20261117.md` để biết cách dùng FAQ có `audience`, migration `0020`, duyệt/từ chối/xóa mềm theo lô và yêu cầu đồng bộ Supabase/Docker trước khi triển khai.
+
+### Canonical Docker swap continuation (staging, not production cutover)
+
+Supabase Online remains the existing functional backend; Supabase Local is optional development/testing. Docker canonical uses separate PG17 tenant data and a `gp_control` identity schema. See [Docker multi-tenant swap](docs/DOCKER_MULTITENANT_SWAP.md) for dynamic tenant provisioning/resume, identity gateway, scoped business pilot, SeaweedFS (8340), transactional events, snapshots/restore drills and runtime gate commands. Full application startup for `docker-multitenant` is intentionally blocked until all application routing, live tests and data portability gates pass.

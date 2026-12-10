@@ -1,5 +1,7 @@
 /** Docker-only permissions; canonical Supabase migration files remain immutable. */
-import { READ_TABLES, WRITE_TABLES, TARGETS, UUID } from './contract.mjs';
+import { businessSql,BUSINESS_ROLE } from './business.mjs';
+import { realtimeSql } from './realtime.mjs';
+import { READ_TABLES, WRITE_TABLES, TARGETS, UUID, validScope } from './contract.mjs';
 const literal=s=>`'${String(s).replaceAll("'","''")}'`;
 const identifier=s=>{if(!/^[a-z_][a-z0-9_]*$/.test(s))throw Error('Invalid identifier');return `"${s}"`;};
 export const roles=['greenplus_canonical_anon','greenplus_canonical_read','greenplus_canonical_write'];
@@ -15,29 +17,41 @@ CREATE TABLE IF NOT EXISTS canonical_catalog.tenant_registry (
   store_id uuid PRIMARY KEY,
   tier text NOT NULL CHECK(tier IN ('regular','pro','enterprise')),
   slot text NOT NULL,
-  status text NOT NULL CHECK(status IN ('ACTIVE','SUSPENDED')),
-  bound_at timestamptz NOT NULL DEFAULT now(),
-  CHECK ((tier='regular' AND slot='shared') OR (tier='pro' AND slot IN ('pro_a','pro_b')) OR (tier='enterprise' AND slot IN ('enterprise_a','enterprise_b')))
+  status text NOT NULL,
+  bound_at timestamptz NOT NULL DEFAULT now()
+);
+-- Upgrade the previous fixed-slot contract transactionally; retain all existing bindings.
+ALTER TABLE canonical_catalog.tenant_registry DROP CONSTRAINT IF EXISTS tenant_registry_check;
+ALTER TABLE canonical_catalog.tenant_registry DROP CONSTRAINT IF EXISTS tenant_registry_status_check;
+ALTER TABLE canonical_catalog.tenant_registry DROP CONSTRAINT IF EXISTS gp_canonical_slot_check;
+ALTER TABLE canonical_catalog.tenant_registry DROP CONSTRAINT IF EXISTS gp_canonical_status_check;
+ALTER TABLE canonical_catalog.tenant_registry ADD CONSTRAINT gp_canonical_status_check CHECK(status IN ('PROVISIONED','ACTIVE','SUSPENDED'));
+ALTER TABLE canonical_catalog.tenant_registry ADD CONSTRAINT gp_canonical_slot_check CHECK (
+  (tier='regular' AND slot='shared') OR
+  (tier='pro' AND (slot IN ('pro_a','pro_b') OR slot='pro_'||replace(store_id::text,'-',''))) OR
+  (tier='enterprise' AND (slot IN ('enterprise_a','enterprise_b') OR slot='enterprise_'||replace(store_id::text,'-','')))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS canonical_exclusive_slot ON canonical_catalog.tenant_registry(slot) WHERE tier <> 'regular';
 REVOKE ALL ON ALL TABLES IN SCHEMA canonical_catalog FROM PUBLIC,greenplus_canonical_catalog,greenplus_canonical_catalog_reader;
 GRANT USAGE ON SCHEMA canonical_catalog TO greenplus_canonical_catalog_reader;
 GRANT SELECT ON canonical_catalog.tenant_registry TO greenplus_canonical_catalog_reader;
 COMMIT;`;}
-export function dataSql(databaseKey){
-  if(!Object.hasOwn(TARGETS,databaseKey))throw Error('Unknown target');
+export function dataSql(databaseKey, scopes=TARGETS[databaseKey]?.schemas){
+  if(!Array.isArray(scopes)||!scopes.length||scopes.some(schema=>!validScope(databaseKey,schema)))throw Error('Unknown target');
   const claims=`(nullif(current_setting('request.jwt.claims',true),'')::jsonb)`;
   const policy=(schema)=>`store_id::text = ${claims}->>'store_id' AND ${claims}->>'schema' = ${literal(schema)} AND ${claims}->>'database_key' = ${literal(databaseKey)}`;
   return `BEGIN;
 ${roleSql('greenplus_canonical_rest',true)}
-${roles.map(r=>roleSql(r)).join('\n')}
+${[...roles,BUSINESS_ROLE].map(r=>roleSql(r)).join('\n')}
 ALTER ROLE greenplus_canonical_rest PASSWORD :'rest_password';
-GRANT ${roles.join(',')} TO greenplus_canonical_rest;
+GRANT ${[...roles,BUSINESS_ROLE].join(',')} TO greenplus_canonical_rest;
 GRANT USAGE ON SCHEMA extensions TO greenplus_canonical_read,greenplus_canonical_write;
-${TARGETS[databaseKey].schemas.map(schema=>{
+${scopes.map(schema=>{
     const q=identifier(schema), condition=policy(schema);
     return `REVOKE ALL ON SCHEMA ${q} FROM PUBLIC,${roles.join(',')},greenplus_canonical_rest;
-GRANT USAGE ON SCHEMA ${q} TO greenplus_canonical_read,greenplus_canonical_write;
+GRANT USAGE ON SCHEMA ${q} TO greenplus_canonical_read,greenplus_canonical_write,${BUSINESS_ROLE};
+REVOKE ALL ON ALL TABLES IN SCHEMA ${q} FROM ${BUSINESS_ROLE};
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA ${q} FROM ${BUSINESS_ROLE};
 REVOKE ALL ON ALL TABLES IN SCHEMA ${q} FROM PUBLIC,${roles.join(',')},greenplus_canonical_rest;
 REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA ${q} FROM PUBLIC,${roles.join(',')},greenplus_canonical_rest;
 ${['stores',...READ_TABLES].map(table=>{
@@ -54,13 +68,15 @@ ${table==='stores'?`GRANT SELECT(store_id,status) ON ${relation} TO greenplus_ca
 ${WRITE_TABLES.includes(table)?`DROP POLICY IF EXISTS gp_canonical_write ON ${relation};
 CREATE POLICY gp_canonical_write ON ${relation} FOR ALL TO greenplus_canonical_write USING (${condition}) WITH CHECK (${writeCondition});
 GRANT INSERT,UPDATE,DELETE ON ${relation} TO greenplus_canonical_write;`:''}`;
-    }).join('\n')}`;
+    }).join('\n')}
+${realtimeSql(databaseKey,schema)}
+${businessSql(databaseKey,schema)}`;
   }).join('\n')}
 COMMIT;`;
 }
 /** Transactional synthetic test, never commits fixtures. Tests actual DB RLS, not only source text. */
 export function smokeSql(databaseKey,schema,ids){
-  if(!Object.hasOwn(TARGETS,databaseKey)||!TARGETS[databaseKey].schemas.includes(schema)||!Array.isArray(ids)||ids.length!==8||ids.some(id=>!UUID.test(id))||new Set(ids).size!==8)throw Error('Invalid smoke target');
+  if(!validScope(databaseKey,schema)||!Array.isArray(ids)||ids.length!==8||ids.some(id=>!UUID.test(id))||new Set(ids).size!==8)throw Error('Invalid smoke target');
   const q=identifier(schema),[role,userA,userB,storeA,storeB,categoryA,categoryB,productA]=ids.map(literal);
   const claim=(store,db=databaseKey,sc=schema)=>literal(JSON.stringify({store_id:store.replaceAll("'",''),database_key:db,schema:sc}));
   return `BEGIN;
@@ -95,6 +111,18 @@ DO $test$ BEGIN
  DELETE FROM ${q}.categories WHERE category_id=${categoryB}; IF FOUND THEN RAISE EXCEPTION 'Cross-store delete allowed'; END IF;
 END $test$;
 DELETE FROM ${q}.products WHERE product_id=${productA};
+RESET ROLE;
+DO $test$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM ${q}.gp_canonical_outbox WHERE entity='products' AND entity_id=${productA} AND store_id=${storeA} AND operation='INSERT') THEN RAISE EXCEPTION 'Transactional outbox insert missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM ${q}.gp_canonical_outbox WHERE entity='products' AND entity_id=${productA} AND store_id=${storeA} AND operation='DELETE') THEN RAISE EXCEPTION 'Transactional outbox delete missing'; END IF;
+ IF has_table_privilege('${BUSINESS_ROLE}',${literal(schema+'.orders')},'SELECT') OR has_function_privilege('${BUSINESS_ROLE}',${literal(schema+'.checkout_cart(uuid,uuid,text,text,numeric,text,text)')},'EXECUTE') OR NOT has_function_privilege('${BUSINESS_ROLE}',${literal(schema+'.gp_canonical_checkout(text,text,numeric,text,numeric,numeric)')},'EXECUTE') THEN RAISE EXCEPTION 'Business role grants incorrect'; END IF;
+END $test$;
+SET LOCAL ROLE ${BUSINESS_ROLE};
+SELECT set_config('request.jwt.claims',${literal(JSON.stringify({role:BUSINESS_ROLE,store_id:ids[3],user_id:ids[1],portal:'client',database_key:databaseKey,schema}))},true);
+DO $test$ BEGIN
+ IF ${q}.gp_canonical_shipping() IS NULL THEN RAISE EXCEPTION 'Own shipping config unavailable'; END IF;
+ BEGIN PERFORM ${q}.gp_canonical_availability(true); RAISE EXCEPTION 'Wrong portal accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $test$;
 RESET ROLE;
 DO $test$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM ${q}.categories WHERE category_id=${categoryB}) THEN RAISE EXCEPTION 'Other tenant changed'; END IF;

@@ -23,7 +23,7 @@ function mock({stopped=[],missing=[],withAI=false,unhealthy=[]}={}) {
 test('warm start reads existing containers only; optional AI included without build or SQL jobs',async()=>{
  const m=mock({withAI:true});await startExisting({runDocker:m.runDocker,env:{},withAI:true});
  assert.equal(m.calls.filter(x=>x[0]==='compose').length,3);
- assert.equal(m.calls.filter(x=>x[0]==='inspect').length,5);
+ assert.equal(m.calls.filter(x=>x[0]==='inspect').length,6);
  assert.ok(m.calls.every(x=>x[0]==='inspect'||(x[0]==='compose'&&x.includes('ps'))));
 });
 test('cold start starts only stopped containers in dependency order, not init/migration jobs',async()=>{

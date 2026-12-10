@@ -1,3 +1,4 @@
+import { storageFor } from "../../../../packages/supabase-shared/src/storage-provider.mjs";
 import { supabaseServer } from "../../core/supabase";
 import { CommunityPostType } from "./community-post.types";
 import { createCommunityPostMediaStorageStrategy } from "./strategies/community-post-media-storage.strategy";
@@ -151,7 +152,7 @@ export class CommunityPostRepository {
   }
 
   async uploadAttachment(path: string, file: File): Promise<void> {
-    const { error } = await supabaseServer.storage
+    const { error } = await storageFor(supabaseServer)
       .from(COMMUNITY_ATTACHMENT_BUCKET)
       .upload(path, file, {
         contentType: file.type || undefined,
@@ -163,7 +164,7 @@ export class CommunityPostRepository {
   }
 
   getAttachmentPublicUrl(path: string): string {
-    const { data } = supabaseServer.storage
+    const { data } = storageFor(supabaseServer)
       .from(COMMUNITY_ATTACHMENT_BUCKET)
       .getPublicUrl(path);
     return data.publicUrl;

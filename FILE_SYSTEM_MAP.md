@@ -414,3 +414,37 @@ Mục tiêu là hai backend thay thế độc lập: Supabase Online và Docker 
 | `web-{admin,client,shipper}/src/app/api/ready/route.ts` | Backend readiness endpoints. |
 
 Canonical databases: PostgreSQL 17 `full-shared-db`, `full-enterprise-a-db`, `full-enterprise-b-db`. Catalog metadata: `catalog-db/canonical_catalog.tenant_registry`. PG16 demo remains separate and is not the canonical runtime. Dynamic Pro/Enterprise canonical provisioning remains incomplete.
+
+## Canonical Docker swap continuation (2026-12-10)
+
+```text
+docker/three-tier/
+  compose.canonical.yaml          # PG17 canonical private REST + gateway, identity profile
+  canonical/
+    contract.mjs                  # Fixed and UUID-derived dynamic tenant routing
+    sql.mjs                       # Scope-specific RLS / runtime smoke
+    identity.mjs                  # gp_control roles, identity session + RBAC contract
+    business.mjs                  # Narrow transactional action wrappers
+    realtime.mjs                  # Transactional tenant outbox + cursor contract
+    gateway.mjs                   # Operator, identity, scoped application pilot
+    Dockerfile
+  compose.storage.yaml            # greenplus-services, S3 8333 + media HTTP 8340
+services/storage-gateway/
+  Dockerfile
+  server.mjs                     # Media HTTP/S3, public/private, signed uploads
+  s3.mjs                         # S3 SigV4
+packages/supabase-shared/src/
+  canonical-client.mjs/.d.mts    # Explicit server-only identity / Admin / Client / Shipper pilot clients
+  storage-provider.mjs/.d.mts     # Supabase vs SeaweedFS media provider
+scripts/
+  three-tier-canonical-dynamic.mjs # plan/provision/check/activate/resume
+  three-tier-canonical-identity.mjs # identity plan/up/check
+  three-tier-canonical-backup.mjs   # offline manifest, quiesced snapshot, isolated restore drill
+  three-tier-canonical-runtime.mjs  # actual runtime gates, fail-closed
+  three-tier-canonical.mjs          # parent operator commands
+  three-tier-full-schema.mjs        # fixed + dynamic migration transforms
+  docker-ops.mjs                    # local service secret setup, group lifecycle
+tests/canonical-swap-continuation.test.mjs
+```
+
+Canonical tenant resources stay in `greenplus-three-tier` (Catalog PG16 remains separate from PG17 application data). SeaweedFS and its HTTP adapter stay in `greenplus-services`; no host ports are published for dynamic tenants or the identity REST service. Supabase Local remains independent. Full swap remains blocked; consult `docs/DOCKER_MULTITENANT_SWAP.md` continuation status.

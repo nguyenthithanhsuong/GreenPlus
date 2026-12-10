@@ -60,7 +60,7 @@ function assertManifest() {
 // which is implemented with a built-in PG generator in bootstrap.sql.
 const unsupportedExtensions = ['pg_stat_statements','pgcrypto','supabase_vault','uuid-ossp'];
 export function transformSupabaseSql(sql, schema) {
-  if (!['public','pro_a','pro_b'].includes(schema)) throw Error('Invalid target schema');
+  if (!['public','pro_a','pro_b','gp_control'].includes(schema) && !/^pro_[a-f0-9]{32}$/.test(schema)) throw Error('Invalid target schema');
   let result = sql.replace(/CREATE EXTENSION IF NOT EXISTS "([^"]+)" WITH SCHEMA "([^"]+)"\s*;/g,
     (statement, name) => {
       if (!unsupportedExtensions.includes(name)) throw Error(`Unreviewed extension: ${name}`);
@@ -133,7 +133,7 @@ function verifyHistory(history, t, requireComplete) {
 // stale hardcoded 44-table check passed the unit suite but blocked Docker after
 // migration 0022 had already committed.
 export function buildCanonicalVerificationSql(schema) {
-  if (!['public','pro_a','pro_b'].includes(schema)) throw Error('Invalid target schema');
+  if (!['public','pro_a','pro_b','gp_control'].includes(schema) && !/^pro_[a-f0-9]{32}$/.test(schema)) throw Error('Invalid target schema');
   const expectedList = canonicalTableNames.map(name => escaped(name)).join(',');
   return `SELECT CASE WHEN
       NOT EXISTS (SELECT 1 FROM unnest(ARRAY[${expectedList}]::text[]) t(name) WHERE to_regclass(${escaped(schema)} || '.' || t.name) IS NULL)
@@ -165,7 +165,7 @@ export function buildCanonicalVerificationCopySql(schema) {
 // the next schema drift can be identified without deleting any Docker volume or
 // editing a previously applied migration.
 export function buildCanonicalFailureDiagnosticsCopySql(schema) {
-  if (!['public', 'pro_a', 'pro_b'].includes(schema)) throw Error('Invalid target schema');
+  if (!['public', 'pro_a', 'pro_b', 'gp_control'].includes(schema) && !/^pro_[a-f0-9]{32}$/.test(schema)) throw Error('Invalid target schema');
   const expectedList = canonicalTableNames.map(name => escaped(name)).join(',');
   const rlsTables = ['users', ...requiredSupportTables];
   const rlsFailures = rlsTables.map(name =>
@@ -261,3 +261,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 }
 export const fullSchemaTargets = targets;
 export { assertManifest, main as runFullSchemaMigrations };
+
+// Dynamic scopes keep their own ledger, avoiding interference with the fixed-scope runner.
+export function dynamicMigrationPlan(schema) {
+  assertManifest();
+  return observed.map(m=>({name:m.name,sha256:manifest.migrations.find(x=>x.name===m.name).sha256,sql:transformSupabaseSql(m.source,schema)}));
+}

@@ -1,3 +1,4 @@
+import { storageFor } from "../../../../packages/supabase-shared/src/storage-provider.mjs";
 import { supabaseServer } from "../../core/supabase";
 import { UserStatus } from "./auth.types";
 
@@ -151,7 +152,7 @@ export class AuthRepository {
   }
 
   async uploadProfileImage(path: string, file: File): Promise<void> {
-    const { error } = await supabaseServer.storage
+    const { error } = await storageFor(supabaseServer)
       .from(PROFILE_IMAGE_BUCKET)
       .upload(path, file, {
         contentType: file.type || undefined,
@@ -163,7 +164,7 @@ export class AuthRepository {
   }
 
   getProfileImagePublicUrl(path: string): string {
-    const { data } = supabaseServer.storage
+    const { data } = storageFor(supabaseServer)
       .from(PROFILE_IMAGE_BUCKET)
       .getPublicUrl(path);
     return data.publicUrl;

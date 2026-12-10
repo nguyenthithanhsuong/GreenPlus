@@ -54,6 +54,20 @@ services:
       PGRST_JWT_AUD: greenplus-canonical
       PGRST_DB_POOL: "8"
     restart: unless-stopped
+  canonical-identity-rest:
+    profiles: [identity]
+    image: postgrest/postgrest:v12.2.8
+    networks: [canonical-plane]
+    mem_limit: 128m
+    environment:
+      PGRST_DB_URI: postgresql://greenplus_identity_rest:${CANONICAL_IDENTITY_REST_PASSWORD:-not-configured}@full-shared-db:5432/greenplus_full_shared
+      PGRST_DB_SCHEMAS: gp_control
+      PGRST_DB_ANON_ROLE: greenplus_identity_anon
+      PGRST_DB_EXTRA_SEARCH_PATH: extensions
+      PGRST_JWT_SECRET: ${CANONICAL_IDENTITY_JWT_SECRET:-not-configured}
+      PGRST_JWT_AUD: greenplus-canonical-identity
+      PGRST_DB_POOL: "8"
+    restart: unless-stopped
   canonical-gateway:
     profiles: [canonical]
     build:
@@ -62,6 +76,8 @@ services:
     networks: [canonical-plane, canonical-edge]
     mem_limit: 192m
     environment:
+      CANONICAL_IDENTITY_KEY: ${CANONICAL_IDENTITY_KEY:-}
+      CANONICAL_IDENTITY_JWT_SECRET: ${CANONICAL_IDENTITY_JWT_SECRET:-}
       CANONICAL_GATEWAY_KEY: ${CANONICAL_GATEWAY_KEY:?Run npm run docker -- canonical up}
       CANONICAL_JWT_SECRET: ${CANONICAL_JWT_SECRET:?Run npm run docker -- canonical up}
     ports:

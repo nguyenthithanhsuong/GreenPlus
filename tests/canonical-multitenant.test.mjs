@@ -27,9 +27,9 @@ test('explicit backend modes preserve old cloud/local behavior and fail closed f
  assert.throws(()=>assertApplicationBackend({GREENPLUS_BACKEND:'docker-multitenant'}),/BLOCKED/);
  assert.throws(()=>supabaseWireUrl('https://cloud.example/rest/v1/products',{GREENPLUS_BACKEND:'docker-multitenant'}),/No Supabase fallback/);
 });
-test('canonical catalog resolves all five fixed targets, rejects untrusted, inactive and dynamic slots',()=>{
+test('canonical catalog resolves all five fixed targets, rejects untrusted, inactive and mismatched slots',()=>{
  for(const [tier,slot,db,schema] of cases){const route=canonicalRoute(row(tier,slot),store);assert.equal(route.databaseKey,db);assert.equal(route.schema,schema);assert.equal(route.url,`http://${TARGETS[db].rest}:3000/`);}
- for(const record of [{...row(),status:'SUSPENDED'},{...row(),store_id:other},row('enterprise','shared'),row('pro','pro_'+store.replaceAll('-','')),row('regular','../../etc')])assert.throws(()=>canonicalRoute(record,store));
+ for(const record of [{...row(),status:'SUSPENDED'},{...row(),store_id:other},row('enterprise','shared'),row('pro','pro_'+other.replaceAll('-','')),row('regular','../../etc')])assert.throws(()=>canonicalRoute(record,store));
 });
 test('canonical JWT pins role/store/database/schema/audience/expiry and is signed with a separate key',()=>{
  const route=canonicalRoute(row('pro','pro_a'),store);const token=canonicalJwt(route,true,jwt,1000),[h,p,sig]=token.split('.');assert.equal(createHmac('sha256',jwt).update(h+'.'+p).digest('base64url'),sig);assert.deepEqual(claims(token),{role:'greenplus_canonical_write',aud:'greenplus-canonical',iat:1000,exp:1030,store_id:store,schema:'pro_a',database_key:'shared'});assert.throws(()=>createCanonicalGateway({key,jwtSecret:key}),/independent/);

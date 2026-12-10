@@ -19,7 +19,8 @@ export function localServiceEnv({create=true}={}){
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)||![c.pgadmin,c.access,c.secret].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)))throw Error('Invalid local service credentials');
  const s3=resolve(secrets,'s3.json');
  const expected={identities:[{name:'greenplus-local',credentials:[{accessKey:c.access,secretKey:c.secret}],actions:['Admin','Read','Write','List','Tagging']}]};if(create&&!existsSync(s3))writeFileSync(s3,JSON.stringify(expected,null,2),{mode:0o600,flag:'wx'});else if(JSON.stringify(JSON.parse(readFileSync(s3,'utf8')))!==JSON.stringify(expected))throw Error('S3 config differs from managed credentials; review manually');
- return {...process.env,GP_DB_ADMIN_EMAIL:c.email,GP_DB_ADMIN_PASSWORD:c.pgadmin,GP_STORAGE_DIR:storage,GP_STORAGE_CONFIG:s3};
+ const http=resolve(secrets,'storage-http.json');if(create&&!existsSync(http))writeFileSync(http,JSON.stringify({access:c.access,secret:c.secret,key:token()},null,2),{mode:0o600,flag:'wx'});if(!existsSync(http))throw Error('Storage HTTP gateway not prepared; run npm run update');const h=JSON.parse(readFileSync(http,'utf8'));if(h.access!==c.access||h.secret!==c.secret||! /^[a-f0-9]{64}$/.test(h.key??'')||[c.access,c.secret].includes(h.key))throw Error('Storage HTTP credential drift');
+ return {...process.env,GP_DB_ADMIN_EMAIL:c.email,GP_DB_ADMIN_PASSWORD:c.pgadmin,GP_STORAGE_DIR:storage,GP_STORAGE_CONFIG:s3,GP_STORAGE_HTTP_CONFIG:http};
 }
 export const labArgs=['compose','--project-directory',lab,'-f',resolve(lab,'compose.yaml')];
 export const extrasArgs=['compose','--project-name','greenplus-services','--project-directory',lab,'-f',resolve(lab,'compose.db-admin.yaml'),'-f',resolve(lab,'compose.storage.yaml'),'--profile','db-admin','--profile','storage'];
@@ -37,7 +38,7 @@ export function retireLegacyServices(keys,{runDocker=docker}={}){
   if(meta.State?.Running)runDocker(['stop','-t','60',name]);runDocker(['rm',name]);
  }
 }
-export function startExtras(){const env=localServiceEnv();retireLegacyServices(['db-admin','storage']);docker(['volume','create','greenplus-three-tier_db_admin_data']);docker([...extrasArgs,'up','-d','db-admin','storage'],{env});console.log('pgAdmin http://127.0.0.1:5055 | S3 http://127.0.0.1:8333. Credentials: GREENPLUS_LOCAL_DATA_DIR/local-services/credentials.json (not printed).');if(aiConfigured())prepareAI();else console.log('AI Docker not started: configure private AI key or use serverless.');}
+export function startExtras(){const env=localServiceEnv();retireLegacyServices(['db-admin','storage']);docker(['volume','create','greenplus-three-tier_db_admin_data']);docker([...extrasArgs,'up','-d','--build','db-admin','storage','storage-gateway'],{env});console.log('pgAdmin http://127.0.0.1:5055 | S3 http://127.0.0.1:8333 | Media http://127.0.0.1:8340. Credentials: GREENPLUS_LOCAL_DATA_DIR/local-services/credentials.json (not printed).');if(aiConfigured())prepareAI();else console.log('AI Docker not started: configure private AI key or use serverless.');}
 
 const fullArgs=[...labArgs,'-f',resolve(lab,'compose.full-schema.yaml'),'--profile','full-schema'];
 export const aiArgs=['compose','--project-name','greenplus-services','--env-file','.env.local','-f','docker-compose.ai.yml'];
@@ -46,7 +47,7 @@ const baseStages=[
  ['catalog-rest','shared-rest','enterprise-a-rest','enterprise-b-rest'],
  ['gateway'],
 ];
-export function existingServicePlan(withAI=false){return [{args:fullArgs,stages:baseStages},{args:extrasArgs,stages:[['db-admin','storage']]},...(withAI?[{args:aiArgs,stages:[['ai-assist']]}]:[])];}
+export function existingServicePlan(withAI=false){return [{args:fullArgs,stages:baseStages},{args:extrasArgs,stages:[['db-admin','storage'],['storage-gateway']]},...(withAI?[{args:aiArgs,stages:[['ai-assist']]}]:[])];}
 export function resolveExistingServices(output,services){
  const lines=output.trim();const rows=!lines?[]:lines.startsWith('[')?JSON.parse(lines):lines.split(/\r?\n/).map(line=>JSON.parse(line));
  return services.map(service=>{const matches=rows.filter(r=>r.Service===service);if(matches.length!==1||! /^[a-f0-9]{12,64}$/i.test(matches[0].ID??''))throw Error(`Missing or ambiguous existing service: ${service}. Run npm run update first.`);return {service,id:matches[0].ID};});
@@ -85,8 +86,9 @@ function stopAll(){
  const running=docker(['ps','--filter','label=com.docker.compose.project=greenplus-three-tier','--format','{{.Names}}'],cap).trim().split(/\r?\n/).filter(n=>/^greenplus-three-tier-[a-z0-9-]+-1$/.test(n));
  if(running.includes('greenplus-three-tier-catalog-db-1')){const query=sql=>docker(['exec','greenplus-three-tier-catalog-db-1','psql','-X','-qAt','-U','postgres','-d','greenplus_catalog','-c',sql],cap).trim();if(query("SELECT to_regclass('public.catalog_worker') IS NOT NULL")==='t'&&query("SELECT count(*) FROM public.catalog_worker WHERE worker_id IS NOT NULL AND heartbeat>now()-interval '10 minutes'")!=='0')throw Error('Stop the host worker (Ctrl+C) before stopping Docker; do not clear a live lease.');}
  const dynamic=docker(['ps','--filter','label=greenplus.tenant','--format','{{.Names}}'],cap).trim().split(/\r?\n/).filter(n=>/^gp-(db|rest)-(pro|enterprise)-[0-9a-f]{32}$/.test(n));
+ const canonicalDynamic=docker(['ps','--filter','label=com.greenplus.canonical-tenant','--format','{{.Names}}'],cap).trim().split(/\r?\n/).filter(n=>/^gp-canonical-(db|rest)-(pro|enterprise)-[0-9a-f]{32}$/.test(n));
  const services=docker(['ps','--filter','label=com.docker.compose.project=greenplus-services','--format','{{.Names}}'],cap).trim().split(/\r?\n/).filter(n=>/^greenplus-services-[a-z0-9-]+-1$/.test(n));
- if(dynamic.length)docker(['stop',...dynamic]);if(running.length)docker(['stop',...running]);if(services.length)docker(['stop',...services]);console.log('[GreenPlus] Three Tier and Services stopped; Local Supabase, volumes and images unchanged.');
+ if(canonicalDynamic.length)docker(['stop',...canonicalDynamic]);if(dynamic.length)docker(['stop',...dynamic]);if(running.length)docker(['stop',...running]);if(services.length)docker(['stop',...services]);console.log('[GreenPlus] Three Tier and Services stopped; Local Supabase, volumes and images unchanged.');
 }
 
 export function launchWorker(){
