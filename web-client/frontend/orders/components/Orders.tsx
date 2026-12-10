@@ -17,8 +17,8 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { useCartUiStore } from "@/lib/stores/cartUiStore";
-import { storeFetch } from "@/lib/stores/store-fetch";
-import { useSelectedStoreId } from "@/lib/stores/use-selected-store";
+import { useCurrentStore } from "../../stores/useCurrentStore";
+import { commerceHref } from "@/lib/stores/commerce-selection";
 import ConfirmationDialog from "../../shared/components/ConfirmationDialog";
 import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
 import CommerceStorePicker from "../../stores/CommerceStorePicker";
@@ -186,11 +186,17 @@ function diffDaysFromTodayVi(isoDate: string): number | null {
 }
 
 export default function Orders() {
+  const sessionId = useAuthStore((state) => state.session?.session_id ?? "");
+  const { storeId } = useCurrentStore();
+  return <OrdersContent key={`${sessionId}:${storeId}`} />;
+}
+
+function OrdersContent() {
   const router = useRouter();
   const initialized = useAuthStore((state) => state.initialized);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
-  const storeId = useSelectedStoreId();
+  const { storeId, storeFetch, loading: selectionLoading } = useCurrentStore();
   const applyCartSnapshot = useCartUiStore((state) => state.applyCartSnapshot);
   const showToast = useCartUiStore((state) => state.showToast);
 
@@ -284,7 +290,7 @@ export default function Orders() {
 
     void loadOrders();
     return () => controller.abort();
-  }, [initialized, isAuthenticated, user?.user_id, storeId, router]);
+  }, [initialized, isAuthenticated, user?.user_id, storeId, storeFetch, router]);
 
   const counts = useMemo(() => {
     const byStatus: Record<OrderStatus, number> = {
@@ -490,7 +496,7 @@ export default function Orders() {
             ? `Đã thêm ${addedCount} sản phẩm (${skipped} món hiện tạm hết hàng).`
             : `Đã thêm lại ${addedCount} sản phẩm từ đơn cũ.`,
       });
-      router.push("/cart");
+      router.push(commerceHref("/cart", storeId, "cart"));
     } catch (err) {
       showToast({
         tone: "error",
@@ -766,7 +772,7 @@ export default function Orders() {
             </p>
           ) : null}
 
-          {!initialized || (isAuthenticated && storeId && loading) ? (
+          {!initialized || selectionLoading || (isAuthenticated && storeId && loading) ? (
             <div className={styles.emptyCard} role="status">
               <p className={styles.emptySub}>Đang tải danh sách đơn hàng...</p>
             </div>
@@ -823,7 +829,7 @@ export default function Orders() {
                           key={order.order_id}
                           className={`${styles.orderCard}${order.status === "cancelled" ? ` ${styles.orderCardCancelled}` : ""}`}
                           onClick={() =>
-                            router.push(`/orders/${order.order_id}`)
+                            router.push(commerceHref(`/orders/${order.order_id}`, storeId, "orders"))
                           }
                         >
                           <div className={styles.orderTop}>
@@ -864,7 +870,7 @@ export default function Orders() {
                               <div className={styles.itemSummaryCopy}>
                                 {firstItem ? (
                                   <Link
-                                    href={`/product-detail/${firstItem.product_id}?backTo=${encodeURIComponent("/orders")}`}
+                                    href={commerceHref(`/product-detail/${firstItem.product_id}?backTo=${encodeURIComponent("/orders")}`, storeId, "orders")}
                                     className={styles.itemLeadName}
                                     onClick={(e) => e.stopPropagation()}
                                   >
@@ -939,7 +945,7 @@ export default function Orders() {
                                   className={styles.btnPrimary}
                                   onClick={() =>
                                     router.push(
-                                      `/orders/${encodeURIComponent(order.order_id)}?mode=track`,
+                                      commerceHref(`/orders/${encodeURIComponent(order.order_id)}?mode=track`, storeId, "orders"),
                                     )
                                   }
                                 >
@@ -955,7 +961,7 @@ export default function Orders() {
                                   className={styles.btnSecondary}
                                   onClick={() =>
                                     router.push(
-                                      `/orders/${encodeURIComponent(order.order_id)}?mode=contact`,
+                                      commerceHref(`/orders/${encodeURIComponent(order.order_id)}?mode=contact`, storeId, "orders"),
                                     )
                                   }
                                 >
@@ -966,7 +972,7 @@ export default function Orders() {
                                   className={styles.btnPrimary}
                                   onClick={() =>
                                     router.push(
-                                      `/orders/${encodeURIComponent(order.order_id)}?mode=track`,
+                                      commerceHref(`/orders/${encodeURIComponent(order.order_id)}?mode=track`, storeId, "orders"),
                                     )
                                   }
                                 >
@@ -980,7 +986,7 @@ export default function Orders() {
                                   className={styles.btnSecondary}
                                   onClick={() =>
                                     router.push(
-                                      `/orders/${encodeURIComponent(order.order_id)}?mode=review`,
+                                      commerceHref(`/orders/${encodeURIComponent(order.order_id)}?mode=review`, storeId, "orders"),
                                     )
                                   }
                                 >
@@ -991,7 +997,7 @@ export default function Orders() {
                                   className={styles.btnSecondary}
                                   onClick={() =>
                                     router.push(
-                                      `/complaints?orderId=${encodeURIComponent(order.order_id)}`,
+                                      commerceHref(`/complaints?orderId=${encodeURIComponent(order.order_id)}`, storeId, "orders"),
                                     )
                                   }
                                 >

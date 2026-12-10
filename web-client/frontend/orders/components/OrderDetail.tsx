@@ -20,11 +20,8 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { useCartUiStore } from "@/lib/stores/cartUiStore";
-import { storeFetch } from "@/lib/stores/store-fetch";
-import {
-  useResetOnStoreChange,
-  useSelectedStoreId,
-} from "@/lib/stores/use-selected-store";
+import { useCurrentStore } from "../../stores/useCurrentStore";
+import { commerceHref } from "@/lib/stores/commerce-selection";
 import NavigationBar from "../../dashboard/components/NavigationBar";
 import { acquireBodyScrollLock } from "../../shared/body-scroll-lock";
 import ConfirmationDialog from "../../shared/components/ConfirmationDialog";
@@ -154,7 +151,7 @@ export default function OrderDetail() {
   const initialized = useAuthStore((state) => state.initialized);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
-  const storeId = useSelectedStoreId();
+  const { storeId, storeFetch, loading: selectionLoading } = useCurrentStore();
   const applyCartSnapshot = useCartUiStore((state) => state.applyCartSnapshot);
   const showToast = useCartUiStore((state) => state.showToast);
 
@@ -191,11 +188,6 @@ export default function OrderDetail() {
     Record<string, boolean>
   >({});
 
-  useResetOnStoreChange(() => {
-    setDetail(null);
-    setLoading(false);
-    setError(null);
-  });
 
   useEffect(() => {
     if (!initialized) return;
@@ -210,6 +202,7 @@ export default function OrderDetail() {
 
     const controller = new AbortController();
     const loadDetail = async () => {
+      setDetail(null);
       setLoading(true);
       setError(null);
       try {
@@ -267,6 +260,7 @@ export default function OrderDetail() {
     params?.orderId,
     refreshToken,
     storeId,
+    storeFetch,
     router,
     user?.user_id,
     searchParams,
@@ -366,7 +360,7 @@ export default function OrderDetail() {
         title: "Đã thêm lại vào giỏ hàng",
         description: `Đã thêm ${addedCount} sản phẩm từ đơn hàng cũ.`,
       });
-      router.push("/cart");
+      router.push(commerceHref("/cart", storeId, "cart"));
     } finally {
       setReordering(false);
     }
@@ -434,7 +428,7 @@ export default function OrderDetail() {
         <CommerceStorePicker />
 
         <main className={styles.main}>
-          {loading ? (
+          {loading || selectionLoading ? (
             <p className={styles.statusMessage} role="status">
               Đang tải chi tiết đơn hàng...
             </p>
@@ -483,7 +477,7 @@ export default function OrderDetail() {
 
               <div className={styles.detailLayout}>
                 <div className={styles.leftColumn}>
-                  <CustomerSupportLink href={`/support?orderId=${encodeURIComponent(detail.order_id)}`} className={styles.btnSecondary}>
+                  <CustomerSupportLink href={commerceHref(`/support?orderId=${encodeURIComponent(detail.order_id)}`, storeId, "orders")} className={styles.btnSecondary}>
                     <Headphones size={17} aria-hidden="true" />
                     <span>Liên hệ về đơn này</span>
                   </CustomerSupportLink>
@@ -558,7 +552,7 @@ export default function OrderDetail() {
                       const reviewed = Boolean(
                         reviewedProductIds[item.product_id],
                       );
-                      const productHref = `/product-detail/${item.product_id}?backTo=${encodeURIComponent(`/orders/${detail.order_id}`)}`;
+                      const productHref = commerceHref(`/product-detail/${item.product_id}?backTo=${encodeURIComponent(commerceHref(`/orders/${detail.order_id}`, storeId, "orders"))}`, storeId, "orders");
                       return (
                         <div key={item.order_item_id} className={styles.itemRow}>
                           <Link
@@ -734,7 +728,7 @@ export default function OrderDetail() {
 
                       <div className={styles.actionsPair}>
                         <Link
-                          href={`/complaints?orderId=${encodeURIComponent(detail.order_id)}`}
+                          href={commerceHref(`/complaints?orderId=${encodeURIComponent(detail.order_id)}`, storeId, "orders")}
                           className={styles.btnSecondary}
                         >
                           <AlertCircle size={15} aria-hidden="true" />
@@ -925,7 +919,7 @@ export default function OrderDetail() {
 
                 <div className={styles.actionsPair}>
                   <Link
-                    href={`/complaints?orderId=${encodeURIComponent(detail.order_id)}`}
+                    href={commerceHref(`/complaints?orderId=${encodeURIComponent(detail.order_id)}`, storeId, "orders")}
                     className={styles.btnSecondary}
                     onClick={() => setMobilePaySheetOpen(false)}
                   >
@@ -1004,7 +998,7 @@ export default function OrderDetail() {
               </button>
             ) : (
               <Link
-                href={`/complaints?orderId=${encodeURIComponent(detail.order_id)}`}
+                href={commerceHref(`/complaints?orderId=${encodeURIComponent(detail.order_id)}`, storeId, "orders")}
                 className={styles.mobileOrderSecondaryCta}
               >
                 <AlertCircle size={15} aria-hidden="true" />

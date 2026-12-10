@@ -5,11 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Banknote, CheckCircle2, Info, ShieldCheck } from "lucide-react";
 import { useAuthStore } from "@/lib/stores/authStore";
-import { storeFetch } from "@/lib/stores/store-fetch";
-import {
-  useResetOnStoreChange,
-  useSelectedStoreId,
-} from "@/lib/stores/use-selected-store";
+import { useCurrentStore } from "../../stores/useCurrentStore";
+import { commerceHref } from "@/lib/stores/commerce-selection";
 import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
 import {
   SCREEN_BACKGROUND_GRADIENT,
@@ -213,17 +210,12 @@ export default function OrderPaymentPage() {
   const initialized = useAuthStore((state) => state.initialized);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
-  const storeId = useSelectedStoreId();
+  const { storeId, storeFetch, loading: selectionLoading } = useCurrentStore();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<OrderDetailResponse | null>(null);
 
-  useResetOnStoreChange(() => {
-    setDetail(null);
-    setLoading(false);
-    setError(null);
-  });
 
   useEffect(() => {
     if (!initialized) return;
@@ -238,6 +230,7 @@ export default function OrderPaymentPage() {
 
     const controller = new AbortController();
     const loadDetail = async () => {
+      setDetail(null);
       setLoading(true);
       setError(null);
       try {
@@ -277,7 +270,7 @@ export default function OrderPaymentPage() {
 
     void loadDetail();
     return () => controller.abort();
-  }, [initialized, isAuthenticated, params?.orderId, router, user?.user_id, storeId]);
+  }, [initialized, isAuthenticated, params?.orderId, router, user?.user_id, storeId, storeFetch]);
 
   const paymentStatusLabel = useMemo(() => {
     if (!detail) return "Đang cập nhật";
@@ -290,7 +283,7 @@ export default function OrderPaymentPage() {
   }, [detail]);
 
   const detailHref = detail
-    ? `/orders/${encodeURIComponent(detail.order_id)}`
+    ? commerceHref(`/orders/${encodeURIComponent(detail.order_id)}`, storeId, "orders")
     : "/orders";
 
   return (
@@ -306,7 +299,7 @@ export default function OrderPaymentPage() {
         <CommerceStorePicker />
 
         <main style={styles.body}>
-          {loading ? (
+          {loading || selectionLoading ? (
             <p style={styles.infoText} role="status">
               Đang tải thông tin thanh toán...
             </p>

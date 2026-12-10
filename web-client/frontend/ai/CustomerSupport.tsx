@@ -4,7 +4,7 @@ import typography from "./CustomerSupportTypography.module.css";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@/lib/stores/authStore";
-import { useSelectedStoreId } from "@/lib/stores/use-selected-store";
+import { useCurrentStore } from "../stores/useCurrentStore";
 import { Headphones, MessageSquare, Send } from "lucide-react";
 import NavigationBar from "../dashboard/components/NavigationBar";
 import StorefrontPageHeader from "../shared/components/StorefrontPageHeader";
@@ -47,7 +47,8 @@ function formatSenderRole(role: string): string {
 }
 
 export default function CustomerSupport({ initialOrderId = "", returnHref = "" }: { initialOrderId?: string; returnHref?: string }) {
-  const storeId = useSelectedStoreId() ?? "";
+  const { storeId: currentStoreId } = useCurrentStore();
+  const storeId = currentStoreId ?? "";
   const userId = useAuthStore((state) => state.isAuthenticated ? state.user?.user_id ?? "" : "");
   const sessionId = useAuthStore((state) => state.session?.session_id ?? "");
   return <CustomerSupportContent key={`${userId}:${sessionId}:${storeId}:${initialOrderId}`} initialOrderId={initialOrderId} returnHref={returnHref} storeId={storeId} userId={userId} sessionId={sessionId} />;

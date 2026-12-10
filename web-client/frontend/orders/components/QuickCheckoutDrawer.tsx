@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Banknote,
@@ -23,8 +23,8 @@ import {
   useQuickCheckoutStore,
   type QuickCheckoutItem,
 } from "@/lib/stores/quickCheckoutStore";
-import { storeFetch } from "@/lib/stores/store-fetch";
-import { useSelectedStoreId } from "@/lib/stores/use-selected-store";
+import { storeFetch as fetchAtStore } from "@/lib/stores/store-fetch";
+import { commerceHref } from "@/lib/stores/commerce-selection";
 import AddressPickerModal from "../../addresses/AddressPickerModal";
 import CustomerReadFeedback from "../../shared/components/CustomerReadFeedback";
 import { useCustomerAddresses } from "../../addresses/useCustomerAddresses";
@@ -47,7 +47,7 @@ export default function QuickCheckoutDrawer() {
 
   return (
     <QuickCheckoutDrawerContent
-      key={`${sessionId}-${item.productId}-${item.initialQuantity ?? 1}`}
+      key={`${sessionId}-${item.storeId}-${item.productId}-${item.initialQuantity ?? 1}`}
       item={item}
       onClose={closeQuickCheckout}
     />
@@ -64,7 +64,8 @@ function QuickCheckoutDrawerContent({
   const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
-  const storeId = useSelectedStoreId();
+  const storeId = item.storeId ?? null;
+  const storeFetch = useCallback((input: string, init: RequestInit = {}) => fetchAtStore(input, init, storeId), [storeId]);
   const showToast = useCartUiStore((state) => state.showToast);
 
   const safeMax = Math.max(1, item.maxQuantity || 1);
@@ -206,6 +207,7 @@ function QuickCheckoutDrawerContent({
     return () => controller.abort();
   }, [
     storeId,
+    storeFetch,
     activeDeliveryAddress,
     activeAddress?.id,
     isAuthenticated,
@@ -311,7 +313,7 @@ function QuickCheckoutDrawerContent({
         imageUrl: item.imageUrl,
       });
       onClose();
-      router.push(`/orders/${data.order_id}`);
+      router.push(commerceHref(`/orders/${data.order_id}`, storeId, "orders"));
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "Không thể đặt hàng ngay lúc này.";

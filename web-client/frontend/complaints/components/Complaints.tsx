@@ -1,10 +1,7 @@
 "use client";
 
-import { storeFetch } from "@/lib/stores/store-fetch";
-import {
-  useSelectedStoreId,
-  useResetOnStoreChange,
-} from "@/lib/stores/use-selected-store";
+import { useCurrentStore } from "../../stores/useCurrentStore";
+import { commerceHref } from "@/lib/stores/commerce-selection";
 import CommerceStorePicker from "../../stores/CommerceStorePicker";
 import typography from "../../profile/components/CustomerProfileUtilities.module.css";
 import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
@@ -242,7 +239,7 @@ export default function Complaints() {
   const initialized = useAuthStore((state) => state.initialized);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
-  const storeId = useSelectedStoreId();
+  const { storeId, storeFetch, scope } = useCurrentStore();
 
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -259,12 +256,6 @@ export default function Complaints() {
   );
   const [createOpen, setCreateOpen] = useState<boolean>(true);
 
-  useResetOnStoreChange(() => {
-    setOrders([]);
-    setOrderId("");
-    setLoadingOrders(false);
-    setError(null);
-  });
 
   useEffect(() => {
     if (!initialized) {
@@ -280,6 +271,8 @@ export default function Complaints() {
     const controller = new AbortController();
 
     const loadOrders = async () => {
+      setOrders([]);
+      setOrderId("");
       setLoadingOrders(true);
       setError(null);
 
@@ -349,6 +342,7 @@ export default function Complaints() {
     searchParams,
     user?.user_id,
     storeId,
+    storeFetch,
   ]);
 
   useEffect(() => {
@@ -466,7 +460,7 @@ export default function Complaints() {
         <StorefrontPageHeader
           title="Phản hồi & Khiếu nại"
           description="Gửi yêu cầu hỗ trợ cho đơn hàng đã nhận và theo dõi tiến độ xử lý."
-          backHref={fromProfile ? "/profile" : "/orders"}
+          backHref={fromProfile ? "/profile" : scope ? commerceHref("/orders", storeId, "orders") : "/orders"}
           backLabel={fromProfile ? "Quay lại Hồ sơ" : "Quay lại Đơn hàng"}
         />
 

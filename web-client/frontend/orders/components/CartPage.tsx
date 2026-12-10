@@ -26,8 +26,8 @@ import {
 } from "@/lib/orders/checkout-idempotency";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { useCartUiStore } from "@/lib/stores/cartUiStore";
-import { storeFetch } from "@/lib/stores/store-fetch";
-import { useSelectedStoreId } from "@/lib/stores/use-selected-store";
+import { useCurrentStore } from "../../stores/useCurrentStore";
+import { commerceHref } from "@/lib/stores/commerce-selection";
 import AddressPickerModal from "../../addresses/AddressPickerModal";
 import { useCustomerAddresses } from "../../addresses/useCustomerAddresses";
 import { acquireBodyScrollLock } from "../../shared/body-scroll-lock";
@@ -84,7 +84,8 @@ function formatPrice(value: number): string {
 
 export default function CartPage() {
   const sessionId = useAuthStore((state) => state.session?.session_id ?? "");
-  return <CartPageContent key={sessionId} />;
+  const { storeId } = useCurrentStore();
+  return <CartPageContent key={`${sessionId}:${storeId}`} />;
 }
 
 function CartPageContent() {
@@ -92,7 +93,7 @@ function CartPageContent() {
   const initialized = useAuthStore((state) => state.initialized);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
-  const storeId = useSelectedStoreId();
+  const { storeId, storeFetch, loading: selectionLoading } = useCurrentStore();
   const applyCartSnapshot = useCartUiStore((state) => state.applyCartSnapshot);
   const clearCartCount = useCartUiStore((state) => state.clearCartCount);
   const showToast = useCartUiStore((state) => state.showToast);
@@ -178,7 +179,7 @@ function CartPageContent() {
         if (!controller.signal.aborted) setSuggestions([]);
       });
     return () => controller.abort();
-  }, [storeId]);
+  }, [storeId, storeFetch]);
 
   const shippingQuoteKey = JSON.stringify([
     storeId,
@@ -273,6 +274,7 @@ function CartPageContent() {
     isAuthenticated,
     addressesReady,
     shippingQuoteKey,
+    storeFetch,
   ]);
 
   const applyCartState = useCallback(
@@ -371,6 +373,7 @@ function CartPageContent() {
     isAuthenticated,
     user?.user_id,
     storeId,
+    storeFetch,
     router,
     applyCartState,
   ]);
@@ -742,7 +745,7 @@ function CartPageContent() {
             ? `Đơn #${created.order_id.slice(0, 8).toUpperCase()} đã được tạo. ${remainingItems.length} món chưa chọn vẫn được giữ trong giỏ.`
             : `Đơn #${created.order_id.slice(0, 8).toUpperCase()} đang chờ cửa hàng xác nhận.`,
       });
-      router.push(`/orders/${created.order_id}`);
+      router.push(commerceHref(`/orders/${created.order_id}`, storeId, "orders"));
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "Không thể tạo đơn hàng.";
@@ -807,7 +810,7 @@ function CartPageContent() {
             </p>
           ) : null}
 
-          {!initialized || (isAuthenticated && storeId && loading) ? (
+          {!initialized || selectionLoading || (isAuthenticated && storeId && loading) ? (
             <div className={styles.statusCard} role="status">
               <p className={styles.statusSub}>Đang tải giỏ hàng của bạn...</p>
             </div>
@@ -816,11 +819,11 @@ function CartPageContent() {
               <span className={styles.statusIcon} aria-hidden="true">
                 <MapPin size={24} />
               </span>
-              <p className={styles.statusTitle}>Chưa chọn cửa hàng</p>
+              <p className={styles.statusTitle}>Chưa có giỏ hàng để hiển thị</p>
               <p className={styles.statusSub}>
-                Vui lòng chọn một cửa hàng GreenPlus ở thanh phía trên để xem
-                giỏ hàng của bạn.
+                Khi bạn thêm sản phẩm, giỏ hàng của cửa hàng đó sẽ xuất hiện tại đây.
               </p>
+              <Link href="/dashboard" className={styles.statusCta}>Tiếp tục mua sắm</Link>
             </div>
           ) : cartItems.length === 0 ? (
             <div className={styles.statusCard}>
@@ -919,7 +922,7 @@ function CartPageContent() {
                         </label>
 
                         <Link
-                          href={`/product-detail/${item.product_id}`}
+                          href={commerceHref(`/product-detail/${item.product_id}` + "?backTo=%2Fcart", storeId, "cart")}
                           className={styles.itemThumb}
                           aria-label={`Xem chi tiết ${item.product_name}`}
                         >
@@ -937,7 +940,7 @@ function CartPageContent() {
                         <div className={styles.itemInfo}>
                           <div className={styles.itemTopRow}>
                             <Link
-                              href={`/product-detail/${item.product_id}`}
+                              href={commerceHref(`/product-detail/${item.product_id}` + "?backTo=%2Fcart", storeId, "cart")}
                               className={styles.itemName}
                             >
                               {item.product_name}
@@ -1346,7 +1349,7 @@ function CartPageContent() {
                       className={styles.suggestionCard}
                     >
                       <Link
-                        href={`/product-detail/${product.productId}`}
+                        href={commerceHref(`/product-detail/${product.productId}` + "?backTo=%2Fcart", storeId, "cart")}
                         className={styles.suggestionThumb}
                       >
                         {product.imageUrl ? (
@@ -1358,7 +1361,7 @@ function CartPageContent() {
                       </Link>
                       <div className={styles.suggestionBody}>
                         <Link
-                          href={`/product-detail/${product.productId}`}
+                          href={commerceHref(`/product-detail/${product.productId}` + "?backTo=%2Fcart", storeId, "cart")}
                           className={styles.suggestionName}
                         >
                           {product.name}

@@ -1,6 +1,8 @@
 import { create } from "zustand";
+import { selectedStoreId } from "./store-selection";
 
 export type QuickCheckoutItem = {
+  storeId?: string | null;
   productId: string;
   name: string;
   unit?: string | null;
@@ -20,6 +22,6 @@ type QuickCheckoutState = {
 
 export const useQuickCheckoutStore = create<QuickCheckoutState>((set) => ({
   item: null,
-  openQuickCheckout: (item) => set({ item }),
+  openQuickCheckout: (item) => set({ item: { ...item, storeId: item.storeId ?? selectedStoreId() } }),
   closeQuickCheckout: () => set({ item: null }),
 }));

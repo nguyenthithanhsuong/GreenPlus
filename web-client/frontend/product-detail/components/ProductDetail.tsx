@@ -1,10 +1,7 @@
 "use client";
 
-import { storeFetch } from "@/lib/stores/store-fetch";
-import {
-  selectedStoreId,
-  STORE_CHANGE_EVENT,
-} from "@/lib/stores/store-selection";
+import { useCurrentStore } from "../../stores/useCurrentStore";
+import { commerceHref } from "@/lib/stores/commerce-selection";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -208,7 +205,7 @@ export default function ProductDetail({
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [loading, setLoading] = useState(Boolean(productId));
   const [error, setError] = useState<string | null>(null);
-  const [storeRevision, setStoreRevision] = useState(0);
+  const { storeId, storeFetch, scope, loading: selectionLoading } = useCurrentStore();
   const [cartActionLoading, setCartActionLoading] = useState(false);
   const [buyNowLoading, setBuyNowLoading] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
@@ -252,11 +249,6 @@ export default function ProductDetail({
 
   const buyBoxSentinelRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    const refresh = () => setStoreRevision((current) => current + 1);
-    window.addEventListener(STORE_CHANGE_EVENT, refresh);
-    return () => window.removeEventListener(STORE_CHANGE_EVENT, refresh);
-  }, []);
 
   useEffect(() => {
     const sentinel = buyBoxSentinelRef.current;
@@ -276,7 +268,7 @@ export default function ProductDetail({
   }, [product?.productId]);
 
   useEffect(() => {
-    if (!productId) {
+    if (!productId || !storeId) {
       setLoading(false);
       return;
     }
@@ -357,7 +349,7 @@ export default function ProductDetail({
 
     void loadProduct();
     return () => controller.abort();
-  }, [productId, storeRevision]);
+  }, [productId, storeId, storeFetch]);
 
   const productImages = useMemo(() => {
     return (product?.images ?? []).filter(
@@ -410,7 +402,7 @@ export default function ProductDetail({
   const cleanUnit = product?.unit?.trim() || null;
 
   useEffect(() => {
-    const store = selectedStoreId();
+    const store = storeId;
     if (!store || !productId) return;
     const controller = new AbortController();
     void fetch(`/api/promotions?storeId=${encodeURIComponent(store)}`, {
@@ -432,7 +424,7 @@ export default function ProductDetail({
         if (!controller.signal.aborted) setProductPromotions([]);
       });
     return () => controller.abort();
-  }, [productId, storeRevision]);
+  }, [productId, storeId]);
 
   const activePromotion = useMemo(
     () => pickBestCheckoutPromotion(productPromotions, primaryBatchId),
@@ -568,7 +560,7 @@ export default function ProductDetail({
   }, [justAdded]);
 
   const postCartItem = async (itemQuantity: number) => {
-    if (!productId) {
+    if (!productId || !storeId) {
       throw new Error("Không xác định được sản phẩm để thêm vào giỏ hàng.");
     }
     if (!isAuthenticated || !routerUser?.user_id) {
@@ -679,6 +671,7 @@ export default function ProductDetail({
 
     setBuyNowLoading(false);
     openQuickCheckout({
+      storeId,
       productId: product.productId,
       name: product.name,
       unit: cleanUnit,
@@ -822,7 +815,7 @@ export default function ProductDetail({
   const fallbackBackHref = product?.category.id
     ? `/category-products/${encodeURIComponent(product.category.id)}?name=${encodeURIComponent(product.category.name ?? "Danh mục")}`
     : "/dashboard";
-  const safeBackHref = getSafeInternalHref(backHref, fallbackBackHref);
+  const safeBackHref = getSafeInternalHref(backHref, scope ? commerceHref(scope === "cart" ? "/cart" : "/orders", storeId, scope) : fallbackBackHref);
 
   if (!productId) {
     return (
@@ -1050,7 +1043,7 @@ export default function ProductDetail({
             </div>
           ) : null}
 
-          {loading && (
+          {(loading || selectionLoading) && (
             <p className={styles.detailText} role="status">
               Đang tải chi tiết sản phẩm...
             </p>
@@ -1854,7 +1847,7 @@ export default function ProductDetail({
                   return (
                     <Link
                       key={item.productId}
-                      href={`/product-detail/${item.productId}`}
+                      href={scope ? commerceHref(`/product-detail/${item.productId}`, storeId, scope) : `/product-detail/${item.productId}`}
                       className={styles.similarLink}
                     >
                       <article className={styles.similarCard}>
