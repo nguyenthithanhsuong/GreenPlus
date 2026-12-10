@@ -1,0 +1,8 @@
+FROM node:22-alpine
+WORKDIR /app
+COPY docker/three-tier/canonical/gateway.mjs ./docker/three-tier/canonical/gateway.mjs
+COPY docker/three-tier/canonical/contract.mjs ./docker/three-tier/canonical/contract.mjs
+COPY packages/tenant-routing/index.mjs packages/tenant-routing/tenant-schema.mjs packages/tenant-routing/postgrest-adapter.mjs ./packages/tenant-routing/
+USER node
+EXPOSE 4200
+CMD ["node", "docker/three-tier/canonical/gateway.mjs"]

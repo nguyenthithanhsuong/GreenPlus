@@ -152,12 +152,13 @@ export const POST = withSentry(async (request: Request) => {
       "cod"
     ).toLowerCase();
 
-    const paymentMethod: PaymentMethod =
-      rawPaymentMethod === "momo" ||
-      rawPaymentMethod === "vnpay" ||
-      rawPaymentMethod === "bank_transfer"
-        ? rawPaymentMethod
-        : "cod";
+    if (!["cod", "momo", "vnpay", "bank_transfer"].includes(rawPaymentMethod)) {
+      return NextResponse.json({ error: "Phương thức thanh toán không hợp lệ" }, { status: 400 });
+    }
+    if (rawPaymentMethod !== "cod") {
+      return NextResponse.json({ error: "Hiện chỉ hỗ trợ COD", code: "PAYMENT_METHOD_UNAVAILABLE" }, { status: 422 });
+    }
+    const paymentMethod: PaymentMethod = "cod";
 
     logger.info("Create order attempt", {
       userId,
@@ -167,7 +168,6 @@ export const POST = withSentry(async (request: Request) => {
     if (!userId || !deliveryAddress) {
       logger.error("Create order failed - missing required fields", {
         userId,
-        deliveryAddress,
       });
 
       return NextResponse.json(

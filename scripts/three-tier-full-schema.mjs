@@ -49,8 +49,8 @@ function assertManifest() {
       throw Error(`Supabase migration history drift at ${m.name}: expected ${expected.name}/${expected.sha256}. Auto-apply blocked.`);
     }
   }
-  if (observed.length !== 25 || fileNames[0] !== '0001_baseline_greenplus.sql' || !fileNames.at(-1).startsWith('0025_')) {
-    throw Error('This release mirrors only 0001–0025; review new migrations and test DB behavior before deploying.');
+  if (observed.length !== 26 || fileNames[0] !== '0001_baseline_greenplus.sql' || !fileNames.at(-1).startsWith('0026_')) {
+    throw Error('This release mirrors only 0001–0026; review new migrations and test DB behavior before deploying.');
   }
   assertCanonicalTableInventory();
 }
@@ -143,6 +143,7 @@ export function buildCanonicalVerificationSql(schema) {
       AND to_regclass(${escaped(`${schema}.tenant_storage_registry`)}) IS NOT NULL
       AND to_regclass(${escaped(`${schema}.role_permissions`)}) IS NOT NULL
       AND to_regprocedure(${escaped(`${schema}.checkout_cart(uuid,uuid,text,text,numeric,text,text)`)}) IS NOT NULL
+      AND to_regprocedure(${escaped(`${schema}.checkout_cart_with_coordinates(uuid,uuid,text,text,numeric,text,text,numeric,numeric)`)}) IS NOT NULL
       AND to_regprocedure(${escaped(`${schema}.gp_consume_submission_quota(uuid,uuid,text,integer)`)}) IS NOT NULL
       AND EXISTS (SELECT 1 FROM pg_class WHERE oid=to_regclass(${escaped(`${schema}.users`)}) AND relrowsecurity)
       AND EXISTS (SELECT 1 FROM pg_class WHERE oid=to_regclass(${escaped(`${schema}.support_inquiries`)}) AND relrowsecurity)
@@ -172,6 +173,7 @@ export function buildCanonicalFailureDiagnosticsCopySql(schema) {
   );
   const functions = [
     'checkout_cart(uuid,uuid,text,text,numeric,text,text)',
+    'checkout_cart_with_coordinates(uuid,uuid,text,text,numeric,text,text,numeric,numeric)',
     'gp_consume_submission_quota(uuid,uuid,text,integer)',
     'gp_read_delivery_position(uuid,uuid)',
   ];
@@ -251,7 +253,7 @@ async function main() {
     verifyHistory(readHistory(t), t, true);
     verifyCanonicalObjects(t);
   }
-  console.log('Canonical 0001–0025 SQL migrations applied/verified in all five new PG17 scopes. Legacy PG16 volumes unchanged.');
+  console.log('Canonical 0001–0026 SQL migrations applied/verified in all five new PG17 scopes. Legacy PG16 volumes unchanged.');
   console.log('NOT FULL SERVICE PARITY: Supabase Auth, Realtime, Storage and application API routing remain separate. Do not cut over production.');
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -1,3 +1,4 @@
+import { createServerSupabaseFetch } from "../../../packages/supabase-shared/src/server-transport.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { activeTenantScope } from "./tenant-store";
 import { guardPostgrestRequest } from "./tenant-postgrest.mjs";
@@ -25,6 +26,7 @@ export function createAnonSupabaseClient(accessToken?: string) {
       persistSession: false,
     },
     global: {
+      fetch: createServerSupabaseFetch(),
       headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
     },
   });
@@ -38,7 +40,7 @@ export const supabaseServer = createClient(supabaseUrl, serviceRoleKey, {
         init ?? {},
         activeTenantScope(),
       );
-      return fetch(guarded.url, guarded.init);
+      return createServerSupabaseFetch()(guarded.url, guarded.init);
     },
   },
   auth: {

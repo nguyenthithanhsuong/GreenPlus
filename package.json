@@ -37,7 +37,7 @@
     "build": "npm run build -w web-admin && npm run build -w web-client && npm run build -w web-shipper",
     "lint": "npm run lint -w web-admin && npm run lint -w web-client && npm run lint -w web-shipper",
     "typecheck": "npm run typecheck -w web-admin && npm run typecheck -w web-client && npm run typecheck -w web-shipper",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs && node --experimental-strip-types --test web-client/tests/*.test.mjs && npm test -w web-shipper && node scripts/ci/validate-ci.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs && node --experimental-strip-types --test web-client/tests/*.test.mjs && npm test -w web-shipper && node --experimental-strip-types --test tests/integration/*.test.mjs && node scripts/ci/validate-ci.mjs",
     "fix": "npm run lint-fix -w web-admin && npm run lint-fix -w web-client && npm run lint-fix -w web-shipper && npm run typecheck",
     "check": "npm run test && npm run build",
     "check-all": "npm run lint && npm run typecheck && npm run test && npm run build",

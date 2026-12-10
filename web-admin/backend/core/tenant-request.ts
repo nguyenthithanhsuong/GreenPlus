@@ -38,7 +38,14 @@ export async function resolveTenantScope(
   if (error) throw new AppError("Could not verify the current account", 503);
   if (!user || user.status !== "active") throw new AppError("Forbidden", 403);
   const role = getRole(user.roles);
-  if (role?.is_admin) return null; // Platform admins may run global aggregate queries.
+  if (role?.is_admin) {
+    // A role flag alone must not grant unrestricted service-role reads/writes.
+    const { data: platformAdmin, error: platformError } = await db
+      .from("platform_admins").select("user_id").eq("user_id", userId).maybeSingle();
+    if (platformError) throw new AppError("Could not verify platform membership", 503);
+    if (!platformAdmin) throw new AppError("Forbidden", 403);
+    return null;
+  }
   if (!role?.is_manager && !role?.is_employee)
     throw new AppError("Forbidden", 403);
 

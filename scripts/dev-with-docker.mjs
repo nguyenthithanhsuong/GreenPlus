@@ -3,6 +3,7 @@
  * No remote Supabase SQL push, PostgreSQL major upgrade, volume reset or production cutover.
  */
 import { spawnSync } from 'node:child_process';
+import { selectBackend, assertApplicationBackend } from '../packages/supabase-shared/src/backend-provider.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +47,8 @@ const requiredDevAllFiles = [
   'docker/three-tier/sql/enterprise-a/005_rbac_audit_promotions.sql',
   'docker/three-tier/sql/enterprise-b/005_rbac_audit_promotions.sql',
   'supabase/config.toml',
+  'supabase/migrations/0026_atomic_checkout_coordinates.sql',
+  'packages/supabase-shared/src/server-transport.mjs',
   'web-admin/src/app/api/storage/signed-upload/route.ts',
 ];
 
@@ -55,7 +58,7 @@ export function assertDevAllFiles() {
   if (existsSync(manifest)) {
     try {
       const migrations = JSON.parse(readFileSync(manifest, 'utf8')).migrations;
-      if (!Array.isArray(migrations) || migrations.length !== 25) throw Error('expected 25 reviewed migration entries');
+      if (!Array.isArray(migrations) || migrations.length !== 26) throw Error('expected 26 reviewed migration entries');
       for (const item of migrations) {
         if (typeof item.name !== 'string' || !/^\d{4}_[\w-]+\.sql$/.test(item.name)) throw Error('invalid migration file name');
         const filename = `supabase/migrations/${item.name}`;
@@ -90,7 +93,7 @@ function runStep({ script, args }, index, total, local = false) {
     if (docker.error || docker.status !== 0)
       throw Error('Docker Desktop/CLI is not ready. Start Docker Desktop and retry; no Docker migration was attempted.');
   }
-  const timeout = (script === 'scripts/three-tier-docker.mjs' && args[0] === 'up') || (script === 'scripts/three-tier-full-schema.mjs' && !args.includes('--check')) ? 1500000 : 240000;
+  const timeout = script === 'scripts/three-tier-canonical.mjs' ? 1800000 : (script === 'scripts/three-tier-docker.mjs' && args[0] === 'up') || (script === 'scripts/three-tier-full-schema.mjs' && !args.includes('--check')) ? 1500000 : 240000;
   const result = spawnSync(process.execPath, [resolve(projectRoot, script), ...args], {
     cwd: projectRoot, stdio: 'inherit', timeout, windowsHide: true,
     env: local ? {...process.env,GREENPLUS_DEV_SUPABASE_REMOTE_CHECK:"off",GREENPLUS_DEV_SUPABASE_STORAGE_LIVE:"false"} : process.env,
@@ -106,8 +109,22 @@ async function main() {
   const portal=args[0]?.match(/^--portal=(admin|client|shipper)$/)?.[1]??null;
   if(args.length&&(args.length!==1||(args[0]!=='--update'&&!portal)))throw Error('Use npm run dev [-- --portal=admin|client|shipper] or npm run update.');
   const base = rootEnv();
-  const local = localRequested(base);
   if (base.GREENPLUS_LOCAL_DATA_DIR) process.env.GREENPLUS_LOCAL_DATA_DIR=base.GREENPLUS_LOCAL_DATA_DIR;
+  const provider = selectBackend(base);
+  if (provider === 'docker-multitenant') {
+    if (args[0] === '--update') {
+      runStep({script: 'scripts/three-tier-canonical.mjs', args: ['up']}, 0, 1);
+      startExtras();
+      return;
+    }
+    assertApplicationBackend(base);
+  }
+  if (provider === 'supabase-online' && base.GREENPLUS_BACKEND === 'supabase-online') {
+    if (args[0] === '--update') {runStep({script:'scripts/ci/dev-supabase-compatibility.mjs',args:[]},0,1);return;}
+    const webEnv={...base,GREENPLUS_DOCKER:'false',GREENPLUS_TENANCY_DEMO:'false',GREENPLUS_DOCKER_REMOTE_ENABLED:'false',GREENPLUS_DOCKER_INTERNAL_ENABLED:'false',GREENPLUS_TENANT_DATA_READ_PRODUCTS:'false',GREENPLUS_TENANT_DATA_READ_CATEGORIES:'false',GREENPLUS_AI_RUNTIME:'serverless'};
+    await runWorkspace({root:projectRoot,withAI:false,withLab:false,portal,webEnv});return;
+  }
+  const local = localRequested(base);
   const update = args[0] === '--update';
   const lab = !local || base.GREENPLUS_DOCKER_LAB === 'true';
   if (update) {

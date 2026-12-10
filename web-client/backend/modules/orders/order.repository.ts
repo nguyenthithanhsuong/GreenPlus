@@ -56,7 +56,7 @@ export class OrderRepository {
     note: string | null;
     paymentMethod: PaymentMethod;
   }): Promise<{ order_id: string; status: "pending"; total_amount: number }> {
-    const { data, error } = await supabaseServer.rpc("checkout_cart", {
+    const { data, error } = await supabaseServer.rpc("checkout_cart_with_coordinates", {
       p_user_id: input.userId,
       p_store_id: input.storeId,
       p_idempotency_key: input.idempotencyKey,
@@ -64,6 +64,8 @@ export class OrderRepository {
       p_delivery_fee: input.deliveryFee,
       p_note: input.note,
       p_payment_method: input.paymentMethod,
+      p_delivery_latitude: input.deliveryLatitude,
+      p_delivery_longitude: input.deliveryLongitude,
     });
 
     if (error) {
@@ -78,22 +80,6 @@ export class OrderRepository {
     if (!result?.order_id || result.status !== "pending") {
       throw new Error("Checkout RPC returned an invalid result");
     }
-    // checkout_cart is legacy RPC without coordinate arguments. Scope the follow-up
-    // update to the exact user/store/order and retain idempotent checkout semantics.
-    const { error: geoError } = await supabaseServer
-      .from("orders")
-      .update({
-        delivery_latitude: input.deliveryLatitude,
-        delivery_longitude: input.deliveryLongitude,
-      })
-      .eq("order_id", result.order_id)
-      .eq("user_id", input.userId)
-      .eq("store_id", input.storeId);
-    if (geoError)
-      throw new Error(
-        "Order was created, but could not save delivery coordinates: " +
-          geoError.message,
-      );
     return {
       order_id: result.order_id,
       status: "pending",

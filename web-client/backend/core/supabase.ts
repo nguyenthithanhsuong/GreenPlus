@@ -1,3 +1,4 @@
+import { createServerSupabaseFetch } from "../../../packages/supabase-shared/src/server-transport.mjs";
 import { createClient } from "@supabase/supabase-js";
 
 export function getSupabaseServer() {
@@ -11,6 +12,7 @@ export function getSupabaseServer() {
   }
 
   return createClient(supabaseUrl, serviceRoleKey, {
+    global: { fetch: createServerSupabaseFetch() },
     auth: {
       autoRefreshToken: false,
       persistSession: false,

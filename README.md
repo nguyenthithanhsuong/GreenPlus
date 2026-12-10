@@ -1,6 +1,6 @@
 # GreenPlus
 
-A Full-Stack Smart E-Grocery Platform for Organic Produce, with three web applications: Web Admin, Web Client, and Web Shipper. Frontend built with Next.js, Tailwind CSS, Zustand, and TanStack Query. Backend powered by Supabase (PostgreSQL · Auth · Realtime · Storage). DevOps via Docker, Nginx, and GitHub Actions · Monitoring via Sentry + BetterStack.
+A Full-Stack Smart E-Grocery Platform for Organic Produce, with three web applications: Web Admin, Web Client, and Web Shipper. Frontend built with Next.js, Tailwind CSS, Zustand, and TanStack Query. Current working backend: Supabase Online (PostgreSQL · custom GreenPlus sessions · Realtime · Storage). Docker Multi-tenant is the intended independent alternative; its canonical data plane is under staged verification. Supabase Local is development/testing only. DevOps via Docker, Nginx, and GitHub Actions · Monitoring via Sentry + BetterStack.
 
 [![CI](https://github.com/nguyenthithanhsuong/GreenPlus/actions/workflows/ci.yml/badge.svg)](https://github.com/nguyenthithanhsuong/GreenPlus/actions/workflows/ci.yml)
 
@@ -16,11 +16,11 @@ A Full-Stack Smart E-Grocery Platform for Organic Produce, with three web applic
 | **Styling**          | Tailwind CSS                         |
 | **State**            | Zustand, TanStack Query v5           |
 | **API**              | Next.js App Router, REST             |
-| **Authentication**   | Supabase Auth (JWT)                  |
+| **Authentication**   | GreenPlus gpc1 sessions, RBAC, MFA   |
 | **Database**         | Supabase PostgreSQL + RLS            |
 | **Realtime**         | Supabase Realtime (postgres_changes) |
 | **Storage**          | Supabase Storage (signed uploads)    |
-| **Gateway**          | Nginx with path-based routing        |
+| **Gateway**          | Nginx portal-specific virtual hosts |
 | **Containerization** | Docker, Docker Compose               |
 | **Monorepo**         | Turborepo                            |
 | **CI/CD**            | GitHub Actions                       |
@@ -65,6 +65,18 @@ npm run lint        # ESLint
 npm run typecheck   # TypeScript
 npm run build       # Full production build
 ```
+
+## Backend selection — 2026-12-10
+
+Set `GREENPLUS_BACKEND` explicitly in root `.env.local` (do not combine with the old `GREENPLUS_DOCKER=true` except for `supabase-local`).
+
+| Mode | Status | Command |
+|---|---|---|
+| `supabase-online` | Existing functional backend; no Docker dependency in explicit mode | `npm run dev` / `npm run web` |
+| `docker-multitenant` | Canonical PG17 data plane staging; full portal cutover blocked | `npm run update` or `npm run docker -- canonical up` |
+| `supabase-local` | Independent developer/testing environment | `npm run update`, `npm run dev` |
+
+See [Docker Multi-tenant swap](docs/DOCKER_MULTITENANT_SWAP.md) for topology, fixed tenant scope bindings, test commands, compatibility gaps and release criteria. The new canonical gateway runs on `127.0.0.1:4200`; the PG16 demo gateway remains `4100` for legacy testing only. No automatic online data transfer or remote migration is performed. The upgraded checkout code requires migration `0026` before deploying the new app version to an existing online backend; the currently deployed online application is unchanged.
 
 ## Project Structure
 

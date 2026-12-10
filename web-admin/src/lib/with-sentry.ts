@@ -16,7 +16,17 @@ export function withSentry<
   handler: Handler<TRequest, TContext>,
   options: { publicRoute?: boolean } = {},
 ): Handler<TRequest, TContext> {
-  const sanitizeResponse=(response:Response):Response => response.status>=500 ? NextResponse.json({error:"Lỗi máy chủ. Vui lòng thử lại sau."},{status:response.status,headers:{"Cache-Control":"no-store"}}) : response;
+  const sanitizeResponse = async (response: Response): Promise<Response> => {
+    if (response.status < 500) return response;
+    if (response.status === 501) {
+      const body = await response.clone().json().catch(() => null);
+      if (body?.code === "PAYMENT_NOT_IMPLEMENTED") return NextResponse.json({
+        error: "Chức năng xác nhận thanh toán chưa được tích hợp. Không có giao dịch nào được xác nhận.",
+        code: "PAYMENT_NOT_IMPLEMENTED",
+      }, { status: 501, headers: { "Cache-Control": "no-store" } });
+    }
+    return NextResponse.json({ error: "Lỗi máy chủ. Vui lòng thử lại sau." }, { status: response.status, headers: { "Cache-Control": "no-store" } });
+  };
   return async (request: TRequest, context: TContext): Promise<Response> => {
     try {
       // This wraps all legacy service-role repository calls in an authenticated,

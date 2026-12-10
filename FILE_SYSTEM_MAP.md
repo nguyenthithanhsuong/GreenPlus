@@ -1,6 +1,6 @@
 # Bản đồ hệ thống, mã nguồn và dữ liệu — GreenPlus
 
-Ngày rà soát: 06/12/2026. Phạm vi: toàn bộ repo GreenPlus; trọng tâm là ba web app, backend, packages dùng chung, AI service, PostgreSQL/Supabase, migrations, mobile/PWA, Docker và CI. Repo không có `migration/` ở root; schema migration ở `supabase/migrations/`.
+Ngày rà soát: 10/12/2026. Phạm vi: toàn bộ repo GreenPlus; trọng tâm là ba web app, backend, packages dùng chung, AI service, PostgreSQL/Supabase, migrations, mobile/PWA, Docker và CI. Repo không có `migration/` ở root; schema migration ở `supabase/migrations/`.
 
 ## 1. Tổng quan kiến trúc
 
@@ -14,7 +14,7 @@ GreenPlus là monorepo npm workspaces + Turborepo cho nền tảng bán lẻ nô
 | Shared packages | `packages/` | Logic AI, định tuyến tenant, client/database helpers, địa chỉ/vị trí và UI support dùng chung. | — |
 | AI service | `services/ai-assist/` | FastAPI service tách riêng cho tác vụ AI, Docker hóa, có kiểm tra key và health. | 8100 (mặc định local) |
 | Database/backend platform | `supabase/` | SQL schema/migrations, RLS, RPC, Realtime, Auth, Storage và seed local. | API 54321, DB 54322 local |
-| Gateway | `nginx/`, Compose | Nginx route `/api/*` tới backend admin và route UI theo host/path. | Compose 8080; three-tier dev 4100 |
+| Gateway | `nginx/`, Compose | Nginx route theo virtual host riêng cho Admin, Client và Shipper; API/assets cùng portal. | Compose 8080; demo 4100; canonical 4200 |
 
 ### Luồng request chính
 
@@ -41,7 +41,7 @@ Không phải route nào cũng đi qua module đầy đủ; một số API gọi
 | `packages/support-ui/` | UI tái sử dụng cho xác thực, bảo mật tài khoản, live support, theme và feedback. |
 | `packages/tenant-routing/` | Registry, schema validation, adapter PostgREST/Postgres và định tuyến datasource theo tenant. |
 | `services/ai-assist/` | FastAPI app, dependency, tests và Docker image cho AI service. |
-| `supabase/migrations/` | 25 migration SQL tuần tự `0001`–`0025`. |
+| `supabase/migrations/` | 26 migration SQL tuần tự `0001`–`0026`. |
 | `supabase/tests/database/` | Kiểm tra contract SQL/RLS/tenant/support/business-security. |
 | `scripts/` | Công cụ dev/local, CI, Docker, schema, migration, seed, diagnostics, package và maintenance. |
 | `docker/` | Compose image/config; `three-tier/` chứa gateway, backend, schema bundle, tài liệu và công cụ nhiều tầng. |
@@ -278,7 +278,7 @@ Các đường nối mô tả quan hệ nghiệp vụ chính. FK thực tế có
 
 ## 7. Supabase, migrations, RLS và vận hành schema
 
-### Migrations `0001`–`0025`
+### Migrations `0001`–`0026`
 
 | Migration | Vai trò / hiệu ứng | Ghi chú |
 |---|---|---|
@@ -307,6 +307,7 @@ Các đường nối mô tả quan hệ nghiệp vụ chính. FK thực tế có
 | `0023_restrict_privileged_ai_rpcs.sql` | Revoke AI quota/promotion RPC từ PUBLIC/anon/authenticated; grant service_role. | Security correction bằng migration mới, không sửa history. |
 | `0024_account_and_loyalty_security.sql` | Session/challenge/login limit/MFA/Google subject/self-lock/loyalty points+ledger và RPC liên quan. | Manual review; DB trước app; existing sessions cần đăng nhập lại. |
 | `0025_delivery_addresses_guest_security.sql` | Địa chỉ khách, availability shipper, latest delivery position, guest quota/FAQ visibility và scoped RPC/triggers dọn dữ liệu. | Manual review; giới hạn địa chỉ, tọa độ và xóa vị trí khi giao hàng/status/assignment thay đổi. |
+| `0026_atomic_checkout_coordinates.sql` | Checkout RPC lưu tọa độ giao hàng trong cùng transaction. | Cần áp dụng trước khi deploy app bản mới; không sửa lịch sử migration. |
 
 ### Security model
 
@@ -325,7 +326,7 @@ Các đường nối mô tả quan hệ nghiệp vụ chính. FK thực tế có
 | `scripts/ci/migration-safety.mjs` | Inventory filenames, phân loại auto-safe bằng allowlist fail-closed, so migration remote version thành prefix liên tục; không so nội dung SQL remote. |
 | `scripts/ci/supabase-migration-gate.mjs` | `--static`, `--report`, `--require-up-to-date`, và guarded `--apply`. Apply cần main SHA đã CI verify, repo variable cho phép, remote prefix hợp lệ, dry-run liệt kê đúng; không apply migration manual. |
 | `scripts/ci/pinned-migration-hash.mjs` | Hash lịch sử chuẩn hóa 9 file CRLF để Windows/Linux checkout có cùng digest. |
-| `scripts/ci/supabase-migrations.lock.json` | SHA256 bất biến cho migration 0001–0025. |
+| `scripts/ci/supabase-migrations.lock.json` | SHA256 bất biến cho migration 0001–0026. |
 | `tests/migration-static.test.mjs`, `tests/pinned-migration-cross-platform.test.mjs` | Sequence, migration diagnostics, lock hash, Docker manifest và grant fix 0023. |
 | `supabase/tests/database/001_rls.test.sql` | SQL contract kiểm tra RLS. |
 | `supabase/tests/database/002_tenant_security_contract.test.sql` | Tenant scoping và quyền RPC. |
@@ -393,3 +394,23 @@ Các đường nối mô tả quan hệ nghiệp vụ chính. FK thực tế có
 - `greenplus-supabase-local`: Supabase CLI-managed stack.
 - `greenplus-services`: web containers, Nginx, AI, pgAdmin, SeaweedFS.
 - See `docs/DOCKER_LAYOUT.md`, `scripts/docker-layout.mjs` and `tests/docker-layout.test.mjs` for migration, ports and checks.
+
+
+### Docker Multi-tenant canonical — 2026-12-10
+
+Mục tiêu là hai backend thay thế độc lập: Supabase Online và Docker Multi-tenant; Supabase Local chỉ development/testing. Canonical hiện mới hoàn thành data-plane staging, chưa swap được toàn bộ 3 portal.
+
+| File/path | Vai trò |
+|---|---|
+| `packages/supabase-shared/src/backend-provider.mjs` | Chọn backend rõ ràng, chặn cutover Docker chưa hoàn thiện. |
+| `packages/supabase-shared/src/server-transport.mjs`, `readiness.mjs` | Server transport, kiểm tra DB readiness. |
+| `docker/three-tier/compose.canonical.yaml` | Canonical Catalog REST, 3 data REST, gateway 4200. |
+| `docker/three-tier/canonical/contract.mjs` | Fixed catalog routes: shared/public, shared/pro_a, shared/pro_b, enterprise_a/public, enterprise_b/public. |
+| `docker/three-tier/canonical/sql.mjs` | Catalog registry và grants/RLS theo signed scope; SQL smoke rollback. |
+| `docker/three-tier/canonical/gateway.mjs`, `Dockerfile` | Operator-only API; 21 read collections, 2 CRUD collections; không dùng online credentials. |
+| `scripts/three-tier-canonical.mjs` | Plan/up/check/bind/suspend/smoke/cutover-check, local-only. |
+| `tests/canonical-multitenant.test.mjs` | Gateway HTTP mock upstream, routing, JWT, negative tests và SQL contract. |
+| `docs/DOCKER_MULTITENANT_SWAP.md` | Runbook và tiêu chí nghiệm thu swap. |
+| `web-{admin,client,shipper}/src/app/api/ready/route.ts` | Backend readiness endpoints. |
+
+Canonical databases: PostgreSQL 17 `full-shared-db`, `full-enterprise-a-db`, `full-enterprise-b-db`. Catalog metadata: `catalog-db/canonical_catalog.tenant_registry`. PG16 demo remains separate and is not the canonical runtime. Dynamic Pro/Enterprise canonical provisioning remains incomplete.

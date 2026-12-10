@@ -457,6 +457,7 @@ export class OrderService {
     if (!VALID_PAYMENT_METHOD.has(paymentMethod)) {
       throw new AppError("paymentMethod is invalid", 400);
     }
+    if (paymentMethod !== "cod") throw new AppError("Hiện chỉ hỗ trợ COD", 422);
 
     try {
       return await this.repository.checkoutCart({

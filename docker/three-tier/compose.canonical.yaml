@@ -1,0 +1,81 @@
+# Independent PG17 data-plane staging. No Supabase Local/Online dependency.
+# Run only via scripts/three-tier-canonical.mjs (migrations + grants precede REST startup).
+services:
+  canonical-catalog-rest:
+    profiles: [canonical]
+    image: postgrest/postgrest:v12.2.8
+    networks: [canonical-plane]
+    mem_limit: 128m
+    environment:
+      PGRST_DB_URI: postgresql://greenplus_canonical_catalog:${CANONICAL_REST_PASSWORD:?Run npm run docker -- canonical up}@catalog-db:5432/greenplus_catalog
+      PGRST_DB_SCHEMAS: canonical_catalog
+      PGRST_DB_ANON_ROLE: greenplus_canonical_catalog_reader
+      PGRST_DB_POOL: "5"
+    restart: unless-stopped
+  canonical-shared-rest:
+    profiles: [canonical]
+    image: postgrest/postgrest:v12.2.8
+    networks: [canonical-plane]
+    mem_limit: 192m
+    environment:
+      PGRST_DB_URI: postgresql://greenplus_canonical_rest:${CANONICAL_REST_PASSWORD:?Run npm run docker -- canonical up}@full-shared-db:5432/greenplus_full_shared
+      PGRST_DB_SCHEMAS: public,pro_a,pro_b
+      PGRST_DB_ANON_ROLE: greenplus_canonical_anon
+      PGRST_DB_EXTRA_SEARCH_PATH: extensions
+      PGRST_JWT_SECRET: ${CANONICAL_JWT_SECRET:?Run npm run docker -- canonical up}
+      PGRST_JWT_AUD: greenplus-canonical
+      PGRST_DB_POOL: "8"
+    restart: unless-stopped
+  canonical-enterprise-a-rest:
+    profiles: [canonical]
+    image: postgrest/postgrest:v12.2.8
+    networks: [canonical-plane]
+    mem_limit: 192m
+    environment:
+      PGRST_DB_URI: postgresql://greenplus_canonical_rest:${CANONICAL_REST_PASSWORD:?Run npm run docker -- canonical up}@full-enterprise-a-db:5432/greenplus_full_enterprise_a
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: greenplus_canonical_anon
+      PGRST_DB_EXTRA_SEARCH_PATH: extensions
+      PGRST_JWT_SECRET: ${CANONICAL_JWT_SECRET:?Run npm run docker -- canonical up}
+      PGRST_JWT_AUD: greenplus-canonical
+      PGRST_DB_POOL: "8"
+    restart: unless-stopped
+  canonical-enterprise-b-rest:
+    profiles: [canonical]
+    image: postgrest/postgrest:v12.2.8
+    networks: [canonical-plane]
+    mem_limit: 192m
+    environment:
+      PGRST_DB_URI: postgresql://greenplus_canonical_rest:${CANONICAL_REST_PASSWORD:?Run npm run docker -- canonical up}@full-enterprise-b-db:5432/greenplus_full_enterprise_b
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: greenplus_canonical_anon
+      PGRST_DB_EXTRA_SEARCH_PATH: extensions
+      PGRST_JWT_SECRET: ${CANONICAL_JWT_SECRET:?Run npm run docker -- canonical up}
+      PGRST_JWT_AUD: greenplus-canonical
+      PGRST_DB_POOL: "8"
+    restart: unless-stopped
+  canonical-gateway:
+    profiles: [canonical]
+    build:
+      context: ../..
+      dockerfile: docker/three-tier/canonical/Dockerfile
+    networks: [canonical-plane, canonical-edge]
+    mem_limit: 192m
+    environment:
+      CANONICAL_GATEWAY_KEY: ${CANONICAL_GATEWAY_KEY:?Run npm run docker -- canonical up}
+      CANONICAL_JWT_SECRET: ${CANONICAL_JWT_SECRET:?Run npm run docker -- canonical up}
+    ports:
+      - "127.0.0.1:4200:4200"
+    depends_on:
+      - canonical-catalog-rest
+      - canonical-shared-rest
+      - canonical-enterprise-a-rest
+      - canonical-enterprise-b-rest
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4200/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+networks:
+  canonical-edge:
