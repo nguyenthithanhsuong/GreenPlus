@@ -145,8 +145,12 @@
 .cartListColumn {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
   min-width: 0;
+  border: 1px solid var(--gp-outline);
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--gp-surface);
 }
 
 .cartCountBar {
@@ -156,10 +160,7 @@
   gap: 12px;
   flex-wrap: wrap;
   padding: 11px 16px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--gp-outline) 88%, transparent);
-  background: var(--gp-surface);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.025);
+  background: var(--gp-surface-muted);
 }
 
 .cartCountTitle {
@@ -209,8 +210,7 @@
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-  border-radius: 18px;
-  border: 1px solid var(--gp-outline);
+  border-top: 1px solid var(--gp-outline);
   background: var(--gp-surface);
   min-width: 0;
 }
@@ -772,13 +772,11 @@
 }
 
 .itemCardSelected {
-  border-color: color-mix(in srgb, var(--gp-primary) 26%, var(--gp-outline));
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.035);
+  background: color-mix(in srgb, var(--gp-accent-soft) 45%, var(--gp-surface));
 }
 
 .itemCardMuted {
-  opacity: 0.68;
-  border-style: dashed;
+  background: var(--gp-surface);
 }
 
 .itemCheckWrap {
@@ -1348,7 +1346,7 @@
   }
 
   .cartListColumn {
-    gap: 10px;
+    border-radius: 16px;
   }
 
   .suggestionsHeader {
@@ -1419,7 +1417,6 @@
   .itemCard {
     padding: 12px;
     gap: 8px;
-    border-radius: 16px;
   }
 
   .itemMain {
@@ -1492,7 +1489,7 @@
   }
 
   .cartCountBar {
-    padding: 9px 11px;
+    padding: 9px 12px;
     gap: 8px;
   }
 
@@ -1539,7 +1536,7 @@
 
 @media (max-width: 480px) {
   .cartCountBar {
-    padding: 9px 10px;
+    padding: 9px 12px;
     gap: 6px;
   }
 
