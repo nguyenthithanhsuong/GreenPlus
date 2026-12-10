@@ -643,8 +643,8 @@ function OrdersContent({ returnHref }: { returnHref: string }) {
                   </p>
                   <p className={styles.dueDesc}>
                     {dueStoreId
-                      ? `Sản phẩm thuộc ${dueStoreName ?? "cửa hàng của lịch nhắc"}. Thêm vào giỏ để kiểm tra và đặt hàng.`
-                      : "Mở danh sách lịch để chọn sản phẩm cần mua. Mỗi sản phẩm sẽ được thêm vào đúng giỏ hàng của cửa hàng đó."}
+                      ? `Thêm sản phẩm vào giỏ ${dueStoreName ?? "cửa hàng của lịch nhắc"} để kiểm tra và đặt hàng.`
+                      : "Chọn lịch cần mua. Sản phẩm sẽ vào giỏ đúng cửa hàng."}
                   </p>
                 </div>
               </div>
@@ -689,8 +689,7 @@ function OrdersContent({ returnHref }: { returnHref: string }) {
                       : `Bạn đang bật ${upcomingReminder.totalActive} lịch nhắc mua · Lần nhắc gần nhất vào ${upcomingReminder.nearestDate} (còn ${upcomingReminder.nearestDays} ngày)`}
                   </p>
                   <p className={styles.upcomingDesc}>
-                    Kiểm tra trước để điều chỉnh hoặc tạm dừng kịp thời nếu kỳ
-                    tới bạn chưa cần nhận hàng.
+                    Bạn có thể điều chỉnh hoặc tạm dừng lịch nếu chưa cần mua.
                   </p>
                 </div>
               </div>

@@ -862,6 +862,53 @@
   }
 }
 
+@media (max-width: 767px) {
+  .dueBanner,
+  .upcomingStrip {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    gap: 10px;
+    border-radius: 14px;
+  }
+
+  .reminderLeft {
+    flex: none;
+    gap: 9px;
+  }
+
+  .reminderLeft > div {
+    min-width: 0;
+  }
+
+  .dueTitle,
+  .dueDesc {
+    line-height: 1.4;
+  }
+
+  .reminderIconWarn,
+  .reminderIconCalm {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+
+  .reminderActions {
+    justify-content: flex-end;
+  }
+
+  .dueBtn,
+  .reminderManageLink {
+    min-height: 38px;
+    padding-inline: 11px;
+    justify-content: center;
+  }
+
+  .upcomingCta {
+    align-self: flex-end;
+  }
+}
+
 @media (max-width: 520px) {
   .orderCard {
     padding: 12px 13px;
@@ -901,13 +948,6 @@
     padding: 0 12px;
     font-size: var(--gp-customer-type-size-12-5);
     min-height: 35px;
-  }
-
-  .upcomingStrip,
-  .dueBanner {
-    padding: 12px;
-    gap: 10px;
-    border-radius: 14px;
   }
 
   .upcomingCta {
