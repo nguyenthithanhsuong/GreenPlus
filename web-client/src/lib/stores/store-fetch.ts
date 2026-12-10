@@ -1,9 +1,9 @@
 import { selectedStoreId } from "./store-selection";
 import { notifyCustomerCommerceChanged } from "../commerce/commerce-events";
 /** Explicit fetch adapter for same-origin tenant-scoped commerce endpoints. */
-export function storeFetch(input: string, init: RequestInit = {}) {
+export function storeFetch(input: string, init: RequestInit = {}, explicitStoreId?: string | null) {
   if (!input.startsWith("/api/")) return fetch(input, init);
-  const storeId = selectedStoreId();
+  const storeId = explicitStoreId === undefined ? selectedStoreId() : explicitStoreId;
   if (!storeId) {
     return Promise.reject(
       new Error(

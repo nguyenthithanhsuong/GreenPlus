@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useActiveStores } from "./useActiveStores";
 import {
   ChevronDown,
   LocateFixed,
@@ -31,22 +31,7 @@ export default function StoreSelector() {
   const triggerRef = useRef<HTMLDivElement | null>(null);
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
   const id = useSelectedStoreId();
-  const storeQuery = useQuery({
-    queryKey: ["customer-active-stores"],
-    queryFn: async ({ signal }): Promise<ActiveStore[]> => {
-      const response = await fetch("/api/stores", { cache: "no-store", signal });
-      if (!response.ok) throw new Error("Không tải được cửa hàng");
-      const data = (await response.json()) as { items?: ActiveStore[] };
-      if (!Array.isArray(data.items)) throw new Error("Không tải được cửa hàng");
-      return data.items;
-    },
-    // Preserve the displayed store across navigation, while still checking
-    // the current active list whenever a picker mounts.
-    staleTime: 0,
-    gcTime: 30 * 60_000,
-    refetchOnMount: "always",
-    retry: false,
-  });
+  const storeQuery = useActiveStores();
   const stores = storeQuery.data ?? EMPTY_STORES;
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);

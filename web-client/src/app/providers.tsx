@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { CustomerLocationObserver } from "../../frontend/shared/useCustomerLocation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { CUSTOMER_ADDRESSES_KEY } from "../../frontend/addresses/useCustomerAddresses";
@@ -59,6 +60,7 @@ export function AppProviders({ children }: AppProvidersProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <Suspense fallback={null}><CustomerLocationObserver /></Suspense>
       {children}
     </QueryClientProvider>
   );
