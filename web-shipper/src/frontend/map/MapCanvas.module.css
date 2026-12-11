@@ -1,0 +1,55 @@
+.frame {
+  position: relative;
+}
+.tileLoading { position: absolute; z-index: 400; right: 10px; top: 10px; padding: 7px 10px; border-radius: 8px; background: var(--gp-surface); color: var(--gp-muted-text); font-size: 11px; box-shadow: var(--gp-shadow); pointer-events: none; }
+.canvas {
+  width: 100%;
+  height: clamp(230px, 40dvh, 350px);
+  font-family: var(--gp-font-sans);
+  z-index: 0;
+}
+.picking {
+  cursor: crosshair;
+}
+.marker {
+  background: transparent;
+  border: 0;
+}
+.markerInner {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 3px solid white;
+  border-radius: 50% 50% 50% 5px;
+  font: 700 16px/1 var(--gp-font-sans);
+  box-shadow: 0 2px 8px #0004;
+}
+.pickup {
+  background: #087c59;
+  color: white;
+}
+.dropoff {
+  background: #2563a8;
+  color: white;
+}
+.tileError {
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--gp-warning-soft);
+  color: var(--gp-warning);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.canvas :global(.leaflet-control-zoom a) {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+}
+.canvas :global(.leaflet-control-attribution) {
+  font-size: 10px;
+}
+.canvas :global(.leaflet-popup-content) {
+  margin: 12px 16px;
+  line-height: 1.5;
+}

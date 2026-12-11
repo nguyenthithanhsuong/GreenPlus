@@ -11,15 +11,24 @@ export function databasePoint(latitude, longitude) {
 }
 
 /** Opens an external navigational app only after the user clicks. No Google API key. */
-export function googleMapsNavigationUrl(destination, origin = null) {
+export function googleMapsNavigationUrl(destination, origin = null, options = {}) {
   if (!validPoint(destination)) return null;
+  const travelMode = options.travelMode ?? 'driving';
+  if (!['driving', 'two-wheeler'].includes(travelMode)) return null;
   const url = new URL('https://www.google.com/maps/dir/');
   url.searchParams.set('api', '1');
   url.searchParams.set('destination', `${destination.lat},${destination.lng}`);
   if (validPoint(origin)) url.searchParams.set('origin', `${origin.lat},${origin.lng}`);
-  url.searchParams.set('travelmode', 'driving');
-  url.searchParams.set('dir_action', 'navigate');
+  url.searchParams.set('travelmode', travelMode);
+  if (options.navigate !== false) url.searchParams.set('dir_action', 'navigate');
   return url.toString();
+}
+
+/** No delivery action is suggested for completed or unknown states. */
+export function deliveryNavigationTarget(status) {
+  if (status === 'assigned') return 'pickup';
+  if (status === 'picked_up' || status === 'delivering') return 'dropoff';
+  return null;
 }
 
 export function haversineKm(a, b) {
