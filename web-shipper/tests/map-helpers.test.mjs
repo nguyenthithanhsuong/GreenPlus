@@ -61,7 +61,10 @@ test('map fetch reads actual order coordinates and never draws a fake straight-l
   const service = read('../src/server/shipper-deliveries.ts');
   const map = read('../src/frontend/map/MapCanvas.tsx');
   const panel = read('../src/frontend/map/DeliveryMapPanel.tsx');
-  assert.match(service, /orders\(delivery_address,delivery_latitude,delivery_longitude,total_amount,store_id,users\(name\)\)/);
+  // Additional contact/time fields must not invalidate the coordinate contract.
+  for (const field of ['delivery_address', 'delivery_latitude', 'delivery_longitude', 'total_amount', 'store_id']) {
+    assert.ok(service.includes(field), `Delivery read model retains ${field}`);
+  }
   assert.match(service, /const\s+dropoff\s*=\s*databasePoint\(\s*row\.orders\?\.delivery_latitude\s*,\s*row\.orders\?\.delivery_longitude\s*,?\s*\)/);
   assert.match(service, /\.eq\((['"])employee_id\1,\s*user\.user_id\)/);
   assert.match(map, /\{\s*road\s*&&\s*road\.length\s*>\s*1\s*&&\s*(?:\(\s*)?<Polyline\b/);

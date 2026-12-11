@@ -1,6 +1,10 @@
 // Server-only: imported exclusively by Next.js route handlers.
 import { shipperDb } from "./shipper-db";
-import { ShipperError, requireDeliveryOperator, type ShipperUser } from "./shipper-auth";
+import {
+  ShipperError,
+  requireDeliveryOperator,
+  type ShipperUser,
+} from "./shipper-auth";
 import {
   allowedTransition,
   normalizeDelivery,
@@ -9,7 +13,7 @@ import {
 import { databasePoint, checkedStorePickup } from "../lib/map-helpers.mjs";
 
 const columns =
-  "delivery_id,order_id,employee_id,store_id,status,pickup_time,delivery_time,orders(delivery_address,delivery_latitude,delivery_longitude,total_amount,store_id,users(name))";
+  "delivery_id,order_id,employee_id,store_id,status,pickup_time,delivery_time,orders(order_date,delivery_address,delivery_latitude,delivery_longitude,total_amount,store_id,users(name))";
 
 type DeliveryRow = {
   delivery_id: string;
@@ -20,12 +24,14 @@ type DeliveryRow = {
   pickup_time: string | null;
   delivery_time: string | null;
   orders: {
+    order_date?: string | null;
     delivery_address: string | null;
     delivery_latitude: number | string | null;
     delivery_longitude: number | string | null;
     total_amount: number | null;
+    note?: string | null;
     store_id: string | null;
-    users: { name: string | null } | null;
+    users: { name: string | null; phone?: string | null } | null;
   } | null;
 };
 
@@ -52,8 +58,11 @@ function present(row: DeliveryRow) {
   return normalizeDelivery({
     delivery_id: row.delivery_id,
     order_id: row.order_id,
+    store_id: row.store_id,
     status: row.status,
     pickup_time: row.pickup_time,
+    order_date: row.orders?.order_date ?? null,
+    delivery_time: row.delivery_time,
     customer_name: row.orders?.users?.name || "Khách hàng",
     delivery_address: row.orders?.delivery_address ?? "",
     total_amount: row.orders?.total_amount ?? 0,
@@ -69,6 +78,8 @@ export async function listShipperDeliveries(user: ShipperUser) {
     .select(columns)
     .eq("employee_id", user.user_id)
     .in("store_id", Array.from(stores))
+    // Keep a recent bounded window; the task list presents outstanding orders FIFO.
+    .order("orders(order_date)", { ascending: false, nullsFirst: false })
     .order("delivery_id", { ascending: false })
     .limit(100);
   if (error)
@@ -193,7 +204,9 @@ export async function getShipperMapDetails(user: ShipperUser, orderId: string) {
   const db = shipperDb();
   const { data, error } = await db
     .from("deliveries")
-    .select(columns)
+    .select(
+      "delivery_id,order_id,employee_id,store_id,status,pickup_time,delivery_time,orders(note,delivery_address,delivery_latitude,delivery_longitude,total_amount,store_id,users(name,phone))",
+    )
     .eq("order_id", orderId)
     .eq("employee_id", user.user_id)
     .maybeSingle();
@@ -212,7 +225,7 @@ export async function getShipperMapDetails(user: ShipperUser, orderId: string) {
     );
   const { data: store, error: storeError } = await db
     .from("stores")
-    .select("store_id,name,address,ward,district,city,latitude,longitude")
+    .select("store_id,name,phone,address,ward,district,city,latitude,longitude")
     .eq("store_id", row.store_id!)
     .maybeSingle();
   if (storeError)
@@ -229,12 +242,22 @@ export async function getShipperMapDetails(user: ShipperUser, orderId: string) {
     );
   // The order's store is authoritative, never a default/current-user store.
   if (String(store.store_id) !== row.store_id)
-    throw new ShipperError("Cửa hàng của đơn không khớp", 409, "STORE_MISMATCH");
+    throw new ShipperError(
+      "Cửa hàng của đơn không khớp",
+      409,
+      "STORE_MISMATCH",
+    );
 
   // Detect the common corrupted-data case: two different addresses sharing one pickup point.
   // If the check cannot run, fail closed rather than silently show an unverified marker.
   const rawPickup = databasePoint(store.latitude, store.longitude);
-  let coordinateConflicts: Array<{store_id: string; address: string | null; ward: string | null; district: string | null; city: string | null}> = [];
+  let coordinateConflicts: Array<{
+    store_id: string;
+    address: string | null;
+    ward: string | null;
+    district: string | null;
+    city: string | null;
+  }> = [];
   if (rawPickup) {
     const { data: duplicates, error: duplicateError } = await db
       .from("stores")
@@ -244,22 +267,37 @@ export async function getShipperMapDetails(user: ShipperUser, orderId: string) {
       .eq("longitude", rawPickup.lng)
       .limit(10);
     if (duplicateError)
-      throw new ShipperError("Không kiểm tra được tọa độ cửa hàng", 503, "STORE_LOCATION_CHECK_FAILED");
+      throw new ShipperError(
+        "Không kiểm tra được tọa độ cửa hàng",
+        503,
+        "STORE_LOCATION_CHECK_FAILED",
+      );
     coordinateConflicts = duplicates ?? [];
   }
-  const { pickup, warning: pickupWarning } = checkedStorePickup(store, coordinateConflicts);
+  const { pickup, warning: pickupWarning } = checkedStorePickup(
+    store,
+    coordinateConflicts,
+  );
   const dropoff = databasePoint(
     row.orders?.delivery_latitude,
     row.orders?.delivery_longitude,
   );
   return {
     orderId: row.order_id,
+    status: row.status,
+    customerName: String(row.orders?.users?.name || "Khách hàng"),
+    customerPhone: row.orders?.users?.phone || null,
+    storePhone: store.phone || null,
+    note: row.orders?.note || null,
+    totalAmount: row.orders?.total_amount ?? null,
     storeId: row.store_id,
     pickup,
     pickupWarning,
     dropoff,
     storeName: String(store.name || "Cửa hàng GreenPlus"),
-    storeAddress: [store.address, store.ward, store.district, store.city].filter(Boolean).join(", "),
+    storeAddress: [store.address, store.ward, store.district, store.city]
+      .filter(Boolean)
+      .join(", "),
     deliveryAddress: String(row.orders?.delivery_address || ""),
   };
 }
