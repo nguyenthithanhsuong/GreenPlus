@@ -1,0 +1,492 @@
+.dashboard {
+  min-width: 0;
+}
+.workspace {
+  min-width: 0;
+}
+.selectedCard {
+  outline: 2px solid var(--gp-accent-ring);
+  outline-offset: 2px;
+}
+@media (min-width: 1200px) {
+  .withMap {
+    display: grid;
+    grid-template-columns: minmax(300px, 0.9fr) minmax(400px, 1.1fr);
+    align-items: start;
+    gap: 20px;
+  }
+  .withMap .taskCard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 14px;
+  }
+  .withMap .cardActions {
+    grid-column: 1;
+    grid-row: auto;
+    flex-direction: row;
+    min-width: 0;
+    max-width: none;
+    border-top: 1px solid var(--gp-outline);
+    padding-top: 12px;
+  }
+  .withMap .primaryButton {
+    flex: 1;
+  }
+}
+.listInfo { position: relative; font-size: 13px; color: var(--gp-muted-text); }
+.listInfo summary { display: grid; place-items: center; width: 44px; min-height: 44px; cursor: pointer; list-style: none; border: 1px solid var(--gp-outline); border-radius: var(--gp-radius-control); background: var(--gp-surface); }
+.listInfo summary::-webkit-details-marker { display: none; }
+.listInfo summary:focus-visible { outline: 3px solid var(--gp-accent-ring); outline-offset: 2px; }
+.listInfo[open] { color: var(--gp-accent-text); }
+.listInfoContent { position: absolute; z-index: 25; top: calc(100% + 8px); right: -48px; width: min(280px, calc(100vw - 32px)); padding: 14px; border: 1px solid var(--gp-outline); border-radius: 12px; background: var(--gp-surface); color: var(--gp-muted-text); box-shadow: var(--gp-shadow); }
+.listInfoContent p { margin: 0; line-height: 1.55; }
+.listInfoContent p + p { margin-top: 6px; }
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--gp-outline);
+  background: var(--gp-surface);
+  border-radius: var(--gp-radius-control) var(--gp-radius-control) 0 0;
+}
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--gp-muted-text);
+  font-size: var(--gp-shipper-type-label-size);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: normal;
+}
+.tab:hover {
+  color: var(--gp-accent-text);
+  background: var(--gp-surface-muted);
+}
+.activeTab {
+  color: var(--gp-accent-text);
+  font-weight: 700;
+}
+.activeTab::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 12px;
+  right: 12px;
+  height: 2px;
+  background: var(--gp-accent);
+  border-radius: 2px;
+}
+.tabIcon {
+  display: none;
+  flex-shrink: 0;
+}
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--gp-surface-muted);
+  color: var(--gp-muted-text);
+  font-size: 11px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.activeTab .count {
+  background: var(--gp-accent-soft);
+  color: var(--gp-accent-text);
+}
+.panel {
+  min-height: 180px;
+  padding-top: 14px;
+}
+.taskList {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.taskCard {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--gp-outline);
+  border-radius: var(--gp-radius-card);
+  background: var(--gp-surface);
+  color: var(--gp-on-surface);
+  box-shadow: var(--gp-shadow);
+  border-inline-start-width: 4px;
+}
+.taskCard[data-status="assigned"] {
+  border-color: var(--gp-warning);
+}
+.taskCard[data-status="picked_up"] {
+  border-color: var(--gp-shipper-picked-up);
+}
+.taskCard[data-status="delivering"] {
+  border-color: var(--gp-info);
+}
+.taskCard[data-status="delivered"] {
+  border-color: var(--gp-success);
+}
+.sortHint {
+  margin: 0 0 8px;
+  font-size: var(--gp-shipper-type-description-size);
+  color: var(--gp-muted-text);
+  line-height: 1.5;
+}
+.contactLink {
+  grid-column: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  min-height: 44px;
+  color: var(--gp-accent-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.taskCard:focus-visible {
+  outline: 2px solid var(--gp-accent);
+  outline-offset: 3px;
+}
+.cardHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cardHeader h3 {
+  margin: 0;
+  font-size: var(--gp-shipper-type-task-code-size);
+  font-weight: 500;
+  color: var(--gp-muted-text);
+  line-height: 1.4;
+}
+.cardHeader h3 span {
+  color: var(--gp-on-surface);
+  font-weight: 700;
+}
+.copyCode {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-height: var(--gp-shipper-touch-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.copyCode svg {
+  color: var(--gp-muted-text);
+  flex-shrink: 0;
+}
+.refreshButton {
+  width: var(--gp-shipper-touch-target);
+  height: var(--gp-shipper-touch-target);
+}
+.taskCard :global(.gp-status) {
+  padding: 6px 10px;
+  font-size: var(--gp-shipper-type-status-size);
+  font-weight: 600;
+}
+.cardBody {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.recipient {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  font-size: var(--gp-shipper-type-task-name-size);
+  font-weight: 650;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.recipient svg {
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: var(--gp-accent-text);
+}
+.address {
+  min-width: 0;
+}
+.addressLabel {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--gp-muted-text);
+  font-size: var(--gp-shipper-type-label-size);
+  font-weight: 500;
+  line-height: 1.45;
+}
+.address p {
+  margin: 4px 0 0;
+  color: var(--gp-on-surface);
+  font-size: var(--gp-shipper-type-task-address-size);
+  font-weight: 400;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 8px;
+  margin: 0;
+  color: var(--gp-muted-text);
+  font-size: var(--gp-shipper-type-description-size);
+  line-height: 1.5;
+}
+.value strong {
+  color: var(--gp-on-surface);
+  font-size: var(--gp-shipper-type-task-amount-size);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.cardActions {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  border-top: 1px solid var(--gp-outline);
+  padding-top: 12px;
+}
+.primaryButton,
+.mapButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--gp-shipper-touch-target);
+  padding: 10px 12px;
+  border: 1px solid var(--gp-outline);
+  border-radius: var(--gp-radius-control);
+  font-family: var(--gp-font-sans);
+  font-size: var(--gp-shipper-type-button-size);
+  font-weight: var(--gp-shipper-type-button-weight);
+  line-height: 1.4;
+  transition:
+    background-color var(--gp-motion-fast) ease,
+    border-color var(--gp-motion-fast) ease;
+}
+.primaryButton {
+  flex: 1;
+  min-width: 0;
+  border-color: var(--gp-primary);
+  background: var(--gp-primary);
+  color: var(--gp-on-primary);
+}
+.primaryButton:not(:disabled):hover {
+  background: var(--gp-primary-hover);
+  border-color: var(--gp-primary-hover);
+}
+.mapButton {
+  flex-shrink: 0;
+  color: var(--gp-accent-text);
+  background: var(--gp-surface-muted);
+}
+.mapButton:not(:disabled):hover {
+  background: var(--gp-accent-soft);
+  border-color: var(--gp-accent-ring);
+}
+.primaryButton svg,
+.mapButton svg {
+  flex-shrink: 0;
+}
+.primaryButton:disabled,
+.mapButton:disabled,
+.retry:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.empty,
+.loading {
+  display: flex;
+  min-height: 180px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 18px;
+  border: 1px solid var(--gp-outline);
+  border-radius: var(--gp-radius-card);
+  background: var(--gp-surface);
+  text-align: center;
+}
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--gp-accent-soft);
+  color: var(--gp-accent-text);
+}
+.empty h3 {
+  margin: 0;
+  font-size: var(--gp-shipper-type-section-size);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.empty p,
+.loading p {
+  margin: 0;
+  max-width: 420px;
+  color: var(--gp-muted-text);
+  font-size: var(--gp-shipper-type-description-size);
+  line-height: 1.55;
+}
+.loading {
+  color: var(--gp-accent-text);
+}
+.skeleton {
+  width: min(100%, 300px);
+  height: 32px;
+  border-radius: 8px;
+  background: var(--gp-surface-muted);
+}
+.error,
+.success,
+.readOnly {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  margin: 12px 0 0;
+  border: 1px solid var(--gp-outline);
+  border-radius: var(--gp-radius-control);
+  font-size: var(--gp-shipper-type-description-size);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.error {
+  color: var(--gp-danger);
+  background: var(--gp-danger-soft);
+}
+.error svg,
+.success svg {
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+.error p {
+  margin: 0;
+}
+.errorHint {
+  margin-top: 4px !important;
+}
+.success {
+  color: var(--gp-success);
+  background: var(--gp-success-soft);
+}
+.readOnly {
+  margin: 0 0 14px;
+  color: var(--gp-info);
+  background: var(--gp-info-soft);
+}
+.retry {
+  align-self: center;
+  flex-shrink: 0;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  font-size: var(--gp-shipper-type-label-size);
+  font-weight: 600;
+}
+.confirmSummary {
+  padding: 14px;
+  border: 1px solid var(--gp-outline);
+  border-radius: var(--gp-radius-control);
+  background: var(--gp-surface-muted);
+}
+.confirmCode {
+  display: block;
+  color: var(--gp-muted-text);
+  font-size: var(--gp-shipper-type-label-size);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.confirmRecipient {
+  margin: 8px 0 4px;
+  color: var(--gp-on-surface);
+  font-size: var(--gp-shipper-type-task-name-size);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.confirmAddress {
+  margin: 0 0 12px;
+  color: var(--gp-on-surface);
+  font-size: var(--gp-shipper-type-task-address-size);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.confirmHint {
+  margin: 12px 0 0;
+  font-size: var(--gp-shipper-type-description-size);
+  line-height: 1.55;
+  color: var(--gp-muted-text);
+}
+@media (min-width: 641px) {
+  .tabIcon {
+    display: block;
+  }
+  .tab {
+    font-size: 13px;
+  }
+  .taskCard {
+    padding: 18px;
+  }
+}
+@media (min-width: 1024px) {
+  .taskCard {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 14px 28px;
+  }
+  .cardHeader {
+    grid-column: 1 / -1;
+  }
+  .cardActions {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    align-self: end;
+    flex-direction: column-reverse;
+    min-width: 200px;
+    max-width: 240px;
+    border-top: 0;
+    padding-top: 0;
+  }
+  .primaryButton {
+    flex: none;
+  }
+  .recipient {
+    font-size: var(--gp-shipper-type-task-name-wide-size);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .primaryButton,
+  .mapButton {
+    transition: none;
+  }
+}

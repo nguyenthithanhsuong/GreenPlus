@@ -154,7 +154,15 @@
   display: flex;
   align-items: center;
   flex-shrink: 0;
+  gap: 4px;
 }
+.headingSummary {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--gp-muted-text);
+}
+.headingSummary strong { color: var(--gp-accent-text); font-weight: 700; }
 .navigation {
   position: fixed;
   left: 0;
@@ -166,6 +174,13 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 @media (max-width: 640px) {
+  .workspace {
+    padding-top: 8px;
+  }
+  .pageHeading {
+    margin-bottom: 8px;
+    padding-bottom: 8px;
+  }
   .headingText p {
     display: none;
   }

@@ -32,12 +32,14 @@ const headingIcons = {
 export default function ShipperShell({
   title,
   description,
+  summary,
   icon,
   action,
   children,
 }: {
   title: string;
   description: string;
+  summary?: ReactNode;
   /** Serializable identifier so server pages never pass component functions across RSC. */
   icon: keyof typeof headingIcons;
   action?: ReactNode;
@@ -128,7 +130,7 @@ export default function ShipperShell({
               </span>
               <div className={styles.headingText}>
                 <h1>{title}</h1>
-                <p>{description}</p>
+                {summary ? <div className={styles.headingSummary}>{summary}</div> : <p>{description}</p>}
               </div>
             </div>
             {action && <div className={styles.pageAction}>{action}</div>}
