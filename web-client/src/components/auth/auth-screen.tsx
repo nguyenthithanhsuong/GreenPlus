@@ -1,5 +1,6 @@
 "use client";
 
+import styles from "./auth-screen.module.css";
 import typography from "../../../frontend/shared/CustomerAccessTypography.module.css";
 import { AuthOptions, OtpField } from "../../../../packages/support-ui/AuthOptions";
 import { needsOtp, loginFeedback } from "../../../../packages/support-ui/auth-feedback.mjs";
@@ -10,7 +11,7 @@ import { useEffect } from "react";
 import { useState } from "react";
 import ConfirmActionDialog from "../../../frontend/shared/ConfirmActionDialog";
 import { useAuthStore } from "@/lib/stores/authStore";
-import { Eye, EyeOff, Leaf, QrCode, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Leaf, QrCode, ShoppingBag, Sparkles, Store } from "lucide-react";
 import { logger } from "@/lib/logger";
 
 type AuthMode = "login" | "register";
@@ -343,119 +344,47 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   }
 
   return (
-    <main className={`${typography.auth} relative min-h-dvh overflow-hidden bg-[var(--gp-canvas)] text-[var(--gp-on-surface)]`}>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(19,135,94,0.14),_transparent_42%),radial-gradient(circle_at_bottom_right,_rgba(16,185,129,0.10),_transparent_40%)]"
-      />
-
-      <div className="relative mx-auto flex min-h-dvh max-w-5xl items-center px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
-        <div className="mx-auto grid w-full max-w-xl overflow-hidden rounded-[28px] border border-[var(--gp-outline)] bg-[var(--gp-surface)] shadow-[0_24px_70px_rgba(15,23,42,0.12)] lg:mx-0 lg:max-w-none lg:grid-cols-[1.02fr_0.98fr]">
-          <section
-            className="hidden flex-col justify-between p-10 text-white lg:flex"
-            style={{ background: "var(--gp-accent-gradient)" }}
-          >
-            <div>
-              <div className="flex items-center gap-3 text-xl font-bold tracking-tight">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/favicon.ico"
-                  width={38}
-                  height={38}
-                  alt=""
-                  className="size-[38px] rounded-xl bg-white p-0.5 shadow-sm"
-                />
-                <span>GreenPlus</span>
-              </div>
-              <h1 className="mt-7 max-w-md text-3xl font-bold leading-snug tracking-tight">
-                {copy.panelHeadline}
-              </h1>
-              <p className="mt-3 max-w-md text-sm leading-6 text-emerald-50/90">
-                {copy.panelText}
-              </p>
+    <main className={`${typography.auth} ${styles.page}`}>
+      <div className={styles.surface}>
+        <header className={styles.header}>
+          <Link href="/dashboard" className={styles.brand} aria-label="GreenPlus - Trang chủ">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/greenplus.ico" width={34} height={34} alt="" />
+            <span>GreenPlus<small>TƯƠI XANH MỖI NGÀY</small></span>
+          </Link>
+          <Link href="/dashboard" className={styles.headerLink}><ArrowLeft size={16} aria-hidden="true" /> Khám phá</Link>
+        </header>
+        <div className={styles.content}>
+          <section className={styles.welcome} aria-label="Mua sắm cùng GreenPlus">
+            <p className={styles.eyebrow}><Leaf size={15} aria-hidden="true" /> Mỗi ngày, một lựa chọn xanh</p>
+            <h1 className={styles.title}>Ăn lành.<br />Sống xanh.</h1>
+            <p className={styles.subtitle}>Tươi ngon từ cửa hàng đến bữa ăn của bạn. Bắt đầu những điều tốt lành cùng GreenPlus.</p>
+            <div className={styles.illustration} aria-hidden="true">
+              <span className={styles.orbit} />
+              <span className={styles.visualLeaf}><Leaf size={65} strokeWidth={1.3} /></span>
+              <div className={styles.bag}><ShoppingBag size={96} strokeWidth={1.1} /><span>green choices</span></div>
+              <span className={styles.visualTag}><Store size={17} /> Từ cửa hàng bạn chọn</span>
+              <span className={styles.visualNote}><Sparkles size={17} /> Cho bữa ăn mỗi ngày</span>
             </div>
-
-            <ul className="mt-10 space-y-4 border-t border-white/15 pt-7 text-sm">
-              <li className="flex items-start gap-3">
-                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-white/15 text-emerald-100">
-                  <Leaf className="size-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="font-semibold text-white">Thực phẩm tươi sạch mỗi ngày</p>
-                  <p className="mt-0.5 text-xs leading-5 text-emerald-50/80">
-                    Đặt rau củ, trái cây trực tiếp từ cửa hàng gần bạn.
-                  </p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-white/15 text-emerald-100">
-                  <QrCode className="size-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="font-semibold text-white">Truy xuất nguồn gốc minh bạch</p>
-                  <p className="mt-0.5 text-xs leading-5 text-emerald-50/80">
-                    Quét mã QR xem ngay nhà cung cấp, ngày thu hoạch và hạn dùng.
-                  </p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-white/15 text-emerald-100">
-                  <Sparkles className="size-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="font-semibold text-white">Cộng đồng Green Creator</p>
-                  <p className="mt-0.5 text-xs leading-5 text-emerald-50/80">
-                    Khám phá thực đơn và chia sẻ câu chuyện sống xanh.
-                  </p>
-                </div>
-              </li>
-            </ul>
+            <div className={styles.benefits}>
+              <span><QrCode size={18} aria-hidden="true" /> Khám phá nguồn gốc</span>
+              <span><ShoppingBag size={18} aria-hidden="true" /> Theo dõi đơn dễ dàng</span>
+            </div>
           </section>
-
-          <section className="p-6 sm:p-9 lg:p-10">
-            <div className="mx-auto max-w-md">
-              <div
-                className="mb-6 flex items-center gap-3 rounded-2xl px-4 py-3 text-white lg:hidden"
-                style={{ background: "var(--gp-accent-gradient)" }}
-              >
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15 ring-1 ring-white/20">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/favicon.ico"
-                    width={30}
-                    height={30}
-                    alt=""
-                    className="size-[30px] rounded-md bg-white p-0.5"
-                  />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-100">
-                    GreenPlus
-                  </span>
-                  <span className="mt-0.5 block text-sm font-semibold leading-5 text-white">
-                    {copy.panelHeadline}
-                  </span>
-                </span>
-              </div>
-
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--gp-accent-text)]">
-                  {copy.routeLabel}
-                </p>
-                <h2 className="mt-2 text-2xl font-bold tracking-tight text-[var(--gp-on-surface)] sm:text-[26px]">
-                  {copy.title}
-                </h2>
-                <p className="mt-1.5 text-sm leading-6 text-[var(--gp-muted-text)]">
-                  {copy.subtitle}
-                </p>
-              </div>
-
-              <form className="mt-7 space-y-4" onSubmit={submit}>
+          <section className={styles.card} aria-labelledby="customer-auth-title">
+            <div className={styles.cardHeader}>
+              <p className={styles.kicker}>TÀI KHOẢN GREENPLUS</p>
+              <h2 id="customer-auth-title" className={styles.cardTitle}>{isLogin ? "Chào mừng trở lại" : "Bắt đầu hành trình xanh"}</h2>
+              <p className={styles.cardDescription}>{isLogin ? "Đăng nhập để tiếp tục mua sắm cùng GreenPlus." : "Tạo tài khoản để mua sắm và theo dõi đơn hàng."}</p>
+            </div>
+            {error && <p role="alert" className={styles.alert}>{error}</p>}
+            {success && <p role="status" className={styles.success}>{success}</p>}
+              <form className={styles.form} onSubmit={submit}>
                 {!isLogin && (
                   <div>
                     <label
                       htmlFor="auth-name"
-                      className="mb-1.5 block text-sm font-semibold text-[var(--gp-on-surface)]"
+                      className={styles.label}
                     >
                       Họ và tên
                     </label>
@@ -466,7 +395,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Nhập họ và tên"
                       autoComplete="name"
-                      className="w-full rounded-xl border border-[var(--gp-outline)] bg-[var(--gp-surface-muted)] px-4 py-3 text-sm text-[var(--gp-on-surface)] placeholder:text-[var(--gp-muted-text)] focus:border-[var(--gp-accent-ring)] focus:bg-[var(--gp-surface)] focus:outline-none focus:ring-3 focus:ring-[var(--gp-accent-soft)]"
+                      className={styles.input}
                     />
                   </div>
                 )}
@@ -474,7 +403,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                 <div>
                   <label
                     htmlFor="auth-email"
-                    className="mb-1.5 block text-sm font-semibold text-[var(--gp-on-surface)]"
+                    className={styles.label}
                   >
                     Email
                   </label>
@@ -488,19 +417,21 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                       setOtp("");
                     }}
                     placeholder="name@example.com"
-                    autoComplete="email"
-                    className="w-full rounded-xl border border-[var(--gp-outline)] bg-[var(--gp-surface-muted)] px-4 py-3 text-sm text-[var(--gp-on-surface)] placeholder:text-[var(--gp-muted-text)] focus:border-[var(--gp-accent-ring)] focus:bg-[var(--gp-surface)] focus:outline-none focus:ring-3 focus:ring-[var(--gp-accent-soft)]"
+                    autoComplete={isLogin ? "username" : "email"}
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    className={styles.input}
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="auth-password"
-                    className="mb-1.5 block text-sm font-semibold text-[var(--gp-on-surface)]"
+                    className={styles.label}
                   >
                     Mật khẩu
                   </label>
-                  <div className="relative">
+                  <div className={styles.passwordField}>
                     <input
                       id="auth-password"
                       type={showPassword ? "text" : "password"}
@@ -512,13 +443,13 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                       }}
                       placeholder="Nhập mật khẩu"
                       autoComplete={isLogin ? "current-password" : "new-password"}
-                      className="w-full rounded-xl border border-[var(--gp-outline)] bg-[var(--gp-surface-muted)] px-4 py-3 pr-12 text-sm text-[var(--gp-on-surface)] placeholder:text-[var(--gp-muted-text)] focus:border-[var(--gp-accent-ring)] focus:bg-[var(--gp-surface)] focus:outline-none focus:ring-3 focus:ring-[var(--gp-accent-soft)]"
+                      className={`${styles.input} ${styles.passwordInput}`}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                      className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-[var(--gp-muted-text)] hover:text-[var(--gp-on-surface)]"
+                      className={styles.visibilityButton}
                     >
                       {showPassword ? (
                         <EyeOff className="h-5 w-5" aria-hidden="true" />
@@ -533,11 +464,11 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   <div>
                     <label
                       htmlFor="auth-confirm-password"
-                      className="mb-1.5 block text-sm font-semibold text-[var(--gp-on-surface)]"
+                      className={styles.label}
                     >
                       Xác nhận mật khẩu
                     </label>
-                    <div className="relative">
+                    <div className={styles.passwordField}>
                       <input
                         id="auth-confirm-password"
                         type={showConfirmPassword ? "text" : "password"}
@@ -545,7 +476,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Nhập lại mật khẩu"
                         autoComplete="new-password"
-                        className="w-full rounded-xl border border-[var(--gp-outline)] bg-[var(--gp-surface-muted)] px-4 py-3 pr-12 text-sm text-[var(--gp-on-surface)] placeholder:text-[var(--gp-muted-text)] focus:border-[var(--gp-accent-ring)] focus:bg-[var(--gp-surface)] focus:outline-none focus:ring-3 focus:ring-[var(--gp-accent-soft)]"
+                        className={`${styles.input} ${styles.passwordInput}`}
                       />
                       <button
                         type="button"
@@ -555,7 +486,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                             ? "Ẩn mật khẩu xác nhận"
                             : "Hiện mật khẩu xác nhận"
                         }
-                        className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-[var(--gp-muted-text)] hover:text-[var(--gp-on-surface)]"
+                        className={styles.visibilityButton}
                       >
                         {showConfirmPassword ? (
                           <EyeOff className="h-5 w-5" aria-hidden="true" />
@@ -572,46 +503,21 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full rounded-xl bg-[var(--gp-primary)] px-5 py-3.5 text-sm font-bold text-[var(--gp-on-primary)] transition hover:brightness-105 disabled:opacity-60"
+                  className={styles.submit}
                 >
-                  {loading ? "Vui lòng chờ..." : copy.submitLabel}
+                  <span>{loading ? "Vui lòng chờ..." : copy.submitLabel}</span>
+                  {!loading && <ArrowRight size={18} aria-hidden="true" />}
                 </button>
               </form>
-
-              {isLogin && <AuthOptions />}
-
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gp-outline)] pt-5">
-                <p className="text-sm text-[var(--gp-muted-text)]">
-                  {isLogin ? "Chưa có tài khoản?" : "Đã có tài khoản?"}
-                </p>
-                <Link
-                  href={copy.toggleHref}
-                  className="text-sm font-semibold text-[var(--gp-accent-text)] hover:underline"
-                >
-                  {copy.toggleLabel}
-                </Link>
-              </div>
-
-              {error && (
-                <p
-                  role="alert"
-                  className="mt-4 rounded-xl border border-[var(--gp-danger)] bg-[var(--gp-danger-soft)] px-4 py-3 text-sm font-medium text-[var(--gp-danger)]"
-                >
-                  {error}
-                </p>
-              )}
-
-              {success && (
-                <p
-                  role="status"
-                  className="mt-4 rounded-xl border border-[var(--gp-accent-ring)] bg-[var(--gp-accent-soft)] px-4 py-3 text-sm font-medium text-[var(--gp-accent-text)]"
-                >
-                  {success}
-                </p>
-              )}
+            {isLogin && <div className={styles.authExtras}><AuthOptions /></div>}
+            <div className={styles.switchMode}>
+              <span>{isLogin ? "Chưa có tài khoản?" : "Đã có tài khoản?"}</span>
+              <Link href={copy.toggleHref}>{copy.toggleLabel}<ArrowRight size={15} aria-hidden="true" /></Link>
             </div>
           </section>
-
+        </div>
+        <p className={styles.footer}>GreenPlus · Tươi ngon mỗi ngày, sống xanh mỗi bước.</p>
+      </div>
           <ConfirmActionDialog
             open={unlockDialogOpen}
             title="Tài khoản bị khóa"
@@ -632,8 +538,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             onCancel={() => setBannedDialogOpen(false)}
             onConfirm={() => setBannedDialogOpen(false)}
           />
-        </div>
-      </div>
+
     </main>
   );
 }
