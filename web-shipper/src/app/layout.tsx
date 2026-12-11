@@ -5,8 +5,8 @@ import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import "../../../packages/support-ui/theme.css";
 import "../frontend/shared/shipper-tokens.css";
-import ThemePreferences from "../../../packages/support-ui/ThemePreferences";
-import ThemeBootstrap from "../../../packages/support-ui/ThemeBootstrap";
+import ShipperAppearance from "../frontend/shared/ShipperAppearance";
+import ShipperThemeBootstrap from "../frontend/shared/ShipperThemeBootstrap";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
@@ -30,11 +30,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" suppressHydrationWarning>
-      <head><ThemeBootstrap /></head>
+      <head>
+        <ShipperThemeBootstrap />
+      </head>
       <body className={geistSans.variable}>
         <PwaRegister />
         {children}
-        <ThemePreferences control={false} />
+        <ShipperAppearance />
       </body>
     </html>
   );
