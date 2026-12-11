@@ -34,8 +34,7 @@ export default function RootLayout({
         <ShipperThemeBootstrap />
       </head>
       <body className={geistSans.variable}>
-        <PwaRegister />
-        {children}
+        <PwaRegister>{children}</PwaRegister>
         <ShipperAppearance />
       </body>
     </html>

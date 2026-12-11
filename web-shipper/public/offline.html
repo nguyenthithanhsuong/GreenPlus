@@ -1,1 +1,157 @@
-<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07834b"><title>GreenPlus · Ngoại tuyến</title><style>body{margin:0;min-height:100dvh;display:grid;place-items:center;background:linear-gradient(160deg,#065f46,#22c55e);font:16px system-ui}main{background:white;border-radius:24px;margin:20px;padding:34px;max-width:400px;text-align:center}h1{color:#065f46}a{display:inline-block;margin-top:20px;background:#07834b;color:white;padding:12px 20px;border-radius:12px}</style><main><h1>GreenPlus</h1><p>Không có kết nối mạng. Đăng nhập, đơn hàng và thanh toán cần Internet để bảo đảm dữ liệu mới nhất.</p><a href="/">Thử lại</a></main></html>
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#13875e" />
+    <title>GreenPlus Shipper · Mất kết nối</title>
+    <script>
+      try {
+        var t = localStorage.getItem("greenplus.theme.v1");
+        if (
+          t === "dark" ||
+          (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
+        )
+          document.documentElement.dataset.theme = "dark";
+      } catch {}
+    </script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: light;
+        --canvas: #f3f8f4;
+        --surface: #fff;
+        --ink: #183b2d;
+        --muted: #61776c;
+        --border: #d9e7df;
+        --soft: #e6f4eb;
+        --primary: #13875e;
+        --on-primary: #fff;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --canvas: #0e1d16;
+        --surface: #172c21;
+        --ink: #edf6f0;
+        --muted: #b3c8bc;
+        --border: #304c3c;
+        --soft: #203e30;
+        --primary: #68d5a7;
+        --on-primary: #103324;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 20px 16px;
+        background: var(--canvas);
+        color: var(--ink);
+        font:
+          16px/1.6 system-ui,
+          sans-serif;
+      }
+      main {
+        width: 100%;
+        max-width: 460px;
+        padding: 28px;
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        background: var(--surface);
+      }
+      .brand {
+        font-size: 20px;
+        font-weight: 750;
+        margin: 0 0 24px;
+      }
+      .brand small {
+        display: block;
+        font-size: 10px;
+        letter-spacing: 1.4px;
+        color: var(--muted);
+      }
+      .icon {
+        display: grid;
+        place-items: center;
+        width: 52px;
+        height: 52px;
+        border-radius: 16px;
+        background: var(--soft);
+        color: var(--primary);
+      }
+      h1 {
+        font-size: 22px;
+        line-height: 1.4;
+        margin: 18px 0 10px;
+      }
+      p {
+        margin: 10px 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      button {
+        display: block;
+        width: 100%;
+        min-height: 48px;
+        margin-top: 22px;
+        padding: 12px 16px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--primary);
+        color: var(--on-primary);
+        font: 700 14px system-ui;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--primary);
+        outline-offset: 3px;
+      }
+      .note {
+        font-size: 12px;
+        margin-top: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand">GreenPlus<small>SHIPPER</small></div>
+      <span class="icon" aria-hidden="true"
+        ><svg
+          width="26"
+          height="26"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        >
+          <path
+            d="m2 2 20 20M8.5 16.5a5 5 0 0 1 7 0M5 12a10 10 0 0 1 3-2M12 9a10 10 0 0 1 7 3M2 8a16 16 0 0 1 3-2M9 4a16 16 0 0 1 13 4M12 20h.01"
+          /></svg
+      ></span>
+      <h1>Chưa có kết nối mạng</h1>
+      <p>
+        Kết nối Internet để tải đơn và tiếp tục giao hàng. Trang sẽ giữ nguyên
+        nơi bạn đang mở khi thử lại.
+      </p>
+      <p>
+        Nếu vừa gửi tin nhắn hoặc xác nhận giao hàng, hãy kiểm tra kết quả khi
+        có mạng trước khi thực hiện lại.
+      </p>
+      <button
+        type="button"
+        onclick="
+          if (location.pathname === '/offline.html') location.assign('/');
+          else location.reload();
+        "
+      >
+        Thử kết nối lại
+      </button>
+      <p class="note">
+        Không có thao tác nào được tự gửi lại khi kết nối trở lại.
+      </p>
+    </main>
+  </body>
+</html>
