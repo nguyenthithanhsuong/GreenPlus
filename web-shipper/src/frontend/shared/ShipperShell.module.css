@@ -1,0 +1,216 @@
+.shell {
+  min-height: 100dvh;
+  background: var(--gp-canvas);
+  color: var(--gp-on-surface);
+  font-family: var(--gp-font-sans);
+}
+.skipLink {
+  position: fixed;
+  top: 8px;
+  left: 12px;
+  z-index: 50;
+  transform: translateY(-160%);
+  padding: 10px 16px;
+  border-radius: var(--gp-radius-control);
+  background: var(--gp-surface);
+  color: var(--gp-accent-text);
+}
+.skipLink:focus {
+  transform: none;
+}
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  border-bottom: 1px solid var(--gp-outline);
+  background: var(--gp-surface);
+}
+.headerInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 1440px;
+  min-height: 64px;
+  margin-inline: auto;
+  padding: 8px 12px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--gp-shipper-touch-target);
+  flex-shrink: 0;
+  color: var(--gp-on-surface);
+}
+.brand strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.7px;
+}
+.brand small {
+  display: block;
+  margin-top: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  line-height: 1.2;
+  color: var(--gp-muted-text);
+}
+.logo {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.toolLink,
+.pageAction :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--gp-shipper-touch-target);
+  height: var(--gp-shipper-touch-target);
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--gp-outline);
+  border-radius: var(--gp-radius-control);
+  background: var(--gp-surface);
+  color: var(--gp-muted-text);
+}
+.toolLink:hover {
+  background: var(--gp-accent-soft);
+  color: var(--gp-accent-text);
+}
+.toolLink[aria-current="page"] {
+  background: var(--gp-accent-soft);
+  border-color: var(--gp-accent-ring);
+  color: var(--gp-accent-text);
+}
+.workspace {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 14px 12px
+    calc(
+      var(--gp-shipper-navigation-height) + 24px +
+        env(safe-area-inset-bottom, 0px)
+    );
+}
+.content {
+  min-width: 0;
+  outline: none;
+}
+.pageHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--gp-outline);
+}
+.headingMain {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+}
+.headingIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--gp-radius-control);
+  background: var(--gp-accent-soft);
+  color: var(--gp-accent-text);
+}
+.headingText {
+  min-width: 0;
+}
+.headingText h1 {
+  margin: 0;
+  font-size: var(--gp-shipper-type-page-size);
+  font-weight: var(--gp-shipper-type-heading-weight);
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+.headingText p {
+  margin: 4px 0 0;
+  max-width: 640px;
+  font-size: var(--gp-shipper-type-description-size);
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--gp-muted-text);
+}
+.pageAction {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.navigation {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  border-top: 1px solid var(--gp-outline);
+  background: var(--gp-surface);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (max-width: 640px) {
+  .headingText p {
+    display: none;
+  }
+}
+@media (min-width: 641px) and (max-width: 1023px) {
+  .workspace {
+    padding: 24px 24px
+      calc(
+        var(--gp-shipper-navigation-height) + 32px +
+          env(safe-area-inset-bottom, 0px)
+      );
+  }
+  .headerInner {
+    padding-inline: 24px;
+  }
+}
+@media (min-width: 1024px) {
+  .headerInner {
+    min-height: 72px;
+    padding-inline: 28px;
+  }
+  .workspace {
+    display: grid;
+    grid-template-columns: 216px minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+    padding: 24px 28px 48px;
+  }
+  .navigation {
+    position: sticky;
+    top: 96px;
+    grid-column: 1;
+    grid-row: 1;
+    padding: 12px;
+    border: 1px solid var(--gp-outline);
+    border-radius: var(--gp-radius-card);
+    box-shadow: var(--gp-shadow);
+  }
+  .content {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .pageHeading {
+    min-height: 57px;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+  }
+}

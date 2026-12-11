@@ -4,6 +4,7 @@ import { Geist } from "next/font/google";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import "../../../packages/support-ui/theme.css";
+import "../frontend/shared/shipper-tokens.css";
 import ThemePreferences from "../../../packages/support-ui/ThemePreferences";
 import ThemeBootstrap from "../../../packages/support-ui/ThemeBootstrap";
 
