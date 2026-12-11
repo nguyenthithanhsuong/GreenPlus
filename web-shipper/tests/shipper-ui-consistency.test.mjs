@@ -53,5 +53,14 @@ test('search result, map and sign-out confirmation use one modal', () => {
     assert.match(data, /import Modal/);
     assert.match(data, /<Modal\s/);
   }
-  assert.match(source('../src/frontend/shared/Modal.tsx'), /aria-modal="true"/);
+  const Dialog = loadComponent(new URL('../src/frontend/shared/ModalDialog.tsx', import.meta.url));
+  const html = render(React.createElement(Dialog, { title: 'Xác nhận đơn giao', description: 'Kiểm tra đúng người nhận.', icon: () => React.createElement('span', { 'aria-hidden': true }), onClose() {} }, 'Nội dung'));
+  assert.match(html, /<dialog\b/);
+  const titleId = html.match(/aria-labelledby="([^"]+)"/)?.[1];
+  const descriptionId = html.match(/aria-describedby="([^"]+)"/)?.[1];
+  assert.ok(titleId && html.includes(`id="${titleId}"`));
+  assert.ok(descriptionId && html.includes(`id="${descriptionId}"`));
+  assert.ok(html.includes('Xác nhận đơn giao') && html.includes('Kiểm tra đúng người nhận.'));
+  // Opening in the browser uses the native top layer, not an ARIA-only wrapper.
+  assert.match(source('../src/frontend/shared/ModalDialog.tsx'), /dialog\.showModal\(\)/);
 });
