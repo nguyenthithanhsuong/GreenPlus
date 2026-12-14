@@ -1,5 +1,6 @@
 import { CheckCircle2, Clock3, PackageCheck, Truck } from "lucide-react";
 import type { DeliveryStatus } from "../../lib/delivery-types";
+import styles from "./StatusBadge.module.css";
 
 const variants = {
   assigned: {
@@ -28,8 +29,11 @@ export default function StatusBadge({ status }: { status: DeliveryStatus }) {
   const item = variants[status];
   const Icon = item.icon;
   return (
-    <span className={`gp-status ${item.className}`}>
-      <Icon size={14} />
+    <span
+      className={`gp-status ${item.className} ${styles.badge}`}
+      data-status={status}
+    >
+      <Icon size={16} aria-hidden="true" />
       {item.label}
     </span>
   );

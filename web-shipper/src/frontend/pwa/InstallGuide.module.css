@@ -1,0 +1,135 @@
+.page {
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+  color: var(--gp-on-surface);
+  font-family: var(--gp-font-sans);
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-bottom: 8px;
+}
+.header strong {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+}
+.header small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 1.3px;
+  color: var(--gp-muted-text);
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 8px 0;
+  color: var(--gp-accent-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.page h1 {
+  margin: 8px 0;
+  font-size: var(--gp-shipper-type-page-size);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.intro {
+  margin: 0 0 20px;
+  color: var(--gp-muted-text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.install {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  border: 1px solid var(--gp-accent-ring);
+  border-radius: var(--gp-radius-card);
+  padding: 20px;
+  background: var(--gp-accent-soft);
+  color: var(--gp-accent-text);
+  margin-bottom: 16px;
+}
+.install h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.install p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.install button {
+  min-height: 48px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gp-on-primary);
+  background: var(--gp-primary);
+  border: 0;
+  border-radius: 12px;
+}
+.install button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.grid {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.card {
+  padding: 20px;
+  border: 1px solid var(--gp-outline);
+  border-radius: var(--gp-radius-card);
+  background: var(--gp-surface);
+}
+.card h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.card h2 svg {
+  flex-shrink: 0;
+  color: var(--gp-accent-text);
+}
+.card p,
+.card li {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--gp-muted-text);
+}
+.card p {
+  margin: 8px 0 0;
+}
+.card ol {
+  padding: 0 0 0 20px;
+  margin: 0;
+}
+.card li {
+  margin-top: 8px;
+  padding-left: 3px;
+}
+.card li::marker {
+  color: var(--gp-accent-text);
+  font-weight: 700;
+}
+@media (min-width: 900px) {
+  .page {
+    padding-top: 30px;
+  }
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

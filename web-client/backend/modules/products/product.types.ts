@@ -18,6 +18,8 @@ export type SearchCriteria = {
 export type ProductBrowseItem = {
   productId: string;
   name: string;
+  unit: string | null;
+  description: string | null;
   imageUrl: string | null;
   categoryId: string | null;
   categoryName: string | null;
@@ -25,13 +27,17 @@ export type ProductBrowseItem = {
   price: number | null;
   isAvailable: boolean;
   availableQuantity: number;
+  nearestExpireDate: string | null;
   canPurchase: boolean;
+  ratingAverage: number | null;
+  reviewCount: number;
   createdAt: string;
 };
 
 export type ProductDetail = {
   productId: string;
   name: string;
+  unit: string | null;
   description: string | null;
   nutrition: string | null;
   images: string[];

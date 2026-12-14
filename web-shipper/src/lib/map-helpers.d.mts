@@ -1,7 +1,9 @@
 export type GeoPoint = {lat:number;lng:number};
 export declare function validPoint(value: unknown): value is GeoPoint;
 export declare function databasePoint(latitude: number | string | null | undefined, longitude: number | string | null | undefined): GeoPoint | null;
-export declare function googleMapsNavigationUrl(destination: GeoPoint | null, origin?: GeoPoint | null): string | null;
+export type NavigationMode = 'driving' | 'two-wheeler';
+export declare function googleMapsNavigationUrl(destination: GeoPoint | null, origin?: GeoPoint | null, options?: {travelMode?: NavigationMode;navigate?: boolean}): string | null;
+export declare function deliveryNavigationTarget(status: unknown): 'pickup' | 'dropoff' | null;
 export declare function haversineKm(a: GeoPoint | null, b: GeoPoint | null): number | null;
 export declare function convertOsrmResponse(raw: unknown): {
   points: GeoPoint[]; distanceMeters: number; durationSeconds: number;

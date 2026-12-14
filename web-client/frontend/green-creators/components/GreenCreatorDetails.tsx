@@ -1,16 +1,47 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import NavigationBar from "../../dashboard/components/NavigationBar";
-import { useAuthStore } from "@/lib/stores/authStore";
+import { useRouter } from "next/navigation";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useVisualViewportBottom } from "../../shared/useVisualViewportBottom";
 import {
-  SCREEN_BACKGROUND_GRADIENT,
-  SCREEN_CONTENT_PADDING_X,
-  SCREEN_HEADER_PADDING_X,
-  SCREEN_MAX_WIDTH_PX,
-  SCREEN_SIDE_PADDING_PX,
-} from "../../shared/screen.styles";
+  ArrowRight,
+  Bookmark,
+  ChevronLeft,
+  ChevronRight,
+  Film,
+  Heart,
+  MessageCircle,
+  Pencil,
+  Send,
+  Share2,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useAuthStore } from "@/lib/stores/authStore";
+import { useCartUiStore } from "@/lib/stores/cartUiStore";
+import { acquireBodyScrollLock } from "../../shared/body-scroll-lock";
+import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
+import { splitPhotoCredits } from "../../shared/photo-credits";
+import styles from "./GreenCreatorDetails.module.css";
+
+type CommunityPostInteractionItem = {
+  interaction_id: string;
+  post_id: string;
+  user_id: string;
+  type: "like" | "comment" | "bookmark";
+  comment: string | null;
+  created_at: string;
+  status: string | null;
+  author_name?: string | null;
+  author_avatar?: string | null;
+};
 
 type CommunityPostItem = {
   post_id: string;
@@ -23,413 +54,35 @@ type CommunityPostItem = {
   type: "community" | "video" | "blog";
   status: "pending" | "approved" | "rejected";
   created_at: string;
-};
-
-type ProfileResult = {
-  user_id: string;
-  name: string;
-  image_url: string | null;
-};
-
-type CommunityPostInteractionItem = {
-  interaction_id: string;
-  post_id: string;
-  user_id: string;
-  type: "like" | "comment" | "bookmark";
-  comment: string | null;
-  created_at: string;
-  status: string | null;
+  author_name?: string | null;
+  author_avatar?: string | null;
+  interactions?: CommunityPostInteractionItem[];
 };
 
 type GreenCreatorDetailsProps = {
   postId: string;
 };
 
-const styles: Record<string, React.CSSProperties> = {
-  page: {
-    minHeight: "100vh",
-    background: SCREEN_BACKGROUND_GRADIENT,
-    padding: `0 ${SCREEN_SIDE_PADDING_PX}`,
-  },
-  container: {
-    position: "relative",
-    width: "100%",
-    maxWidth: SCREEN_MAX_WIDTH_PX,
-    minHeight: "100vh",
-    background: "#FFFFFF",
-    fontFamily: "'Inter', sans-serif",
-    margin: "0 auto",
-    display: "flex",
-    flexDirection: "column",
-    boxSizing: "border-box",
-    boxShadow: "0px 4px 12px rgba(0,0,0,0.1)",
-  },
-  topNav: {
-    display: "flex",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: `12px ${SCREEN_HEADER_PADDING_X}`,
-    height: "48px",
-    flexShrink: 0,
-  },
-  iconButton: {
-    width: "24px",
-    height: "24px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#1E1E1E",
-    textDecoration: "none",
-  },
-  title: {
-    margin: 0,
-    fontSize: "20px",
-    fontWeight: 700,
-    color: "#1E1E1E",
-  },
-  mainContent: {
-    flex: 1,
-    padding: `16px ${SCREEN_CONTENT_PADDING_X} 120px`,
-    display: "flex",
-    flexDirection: "column",
-    gap: "16px",
-  },
-  card: {
-    background: "#FFFFFF",
-    border: "1px solid #EDEDED",
-    borderRadius: "16px",
-    padding: "12px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "12px",
-  },
-  postHeader: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  authorInfo: {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-  },
-  avatarPlaceholder: {
-    width: "32px",
-    height: "32px",
-    borderRadius: "999px",
-    background: "#E6E6E6",
-  },
-  authorName: {
-    fontSize: "14px",
-    fontWeight: 700,
-    color: "#1E1E1E",
-  },
-  statusChip: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: "999px",
-    padding: "4px 8px",
-    fontSize: "11px",
-    fontWeight: 700,
-    textTransform: "uppercase",
-    letterSpacing: "0.3px",
-  },
-  mediaScroller: {
-    position: "relative",
-  },
-  mediaViewport: {
-    overflow: "hidden",
-    borderRadius: "12px",
-  },
-  mediaTrack: {
-    display: "flex",
-    transition: "transform 0.28s ease",
-    willChange: "transform",
-  },
-  mediaSlide: {
-    height: "220px",
-    background: "#F0F2F5",
-    overflow: "hidden",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  mediaImage: {
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-    display: "block",
-  },
-  mediaVideo: {
-    width: "100%",
-    height: "100%",
-    objectFit: "contain",
-    display: "block",
-    background: "#000000",
-  },
-  mediaIndicators: {
-    display: "flex",
-    justifyContent: "center",
-    gap: "6px",
-    flexWrap: "wrap",
-  },
-  mediaDot: {
-    border: "none",
-    width: "6px",
-    height: "6px",
-    borderRadius: "999px",
-    background: "#B6B6B6",
-    padding: 0,
-    cursor: "pointer",
-  },
-  mediaDotActive: {
-    background: "#11A94D",
-  },
-  mediaArrowButton: {
-    position: "absolute",
-    top: "50%",
-    transform: "translateY(-50%)",
-    width: "36px",
-    height: "36px",
-    borderRadius: "999px",
-    border: "none",
-    background: "rgba(17, 24, 39, 0.72)",
-    color: "#FFFFFF",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    cursor: "pointer",
-    zIndex: 2,
-  },
-  mediaArrowLeft: {
-    left: "10px",
-  },
-  mediaArrowRight: {
-    right: "10px",
-  },
-  postDetails: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "8px",
-  },
-  caption: {
-    fontSize: "13px",
-    color: "#1E1E1E",
-    lineHeight: "18px",
-  },
-  textPostBlock: {
-    borderRadius: "12px",
-    border: "1px solid #DCFCE7",
-    background: "#F0FDF4",
-    padding: "12px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "8px",
-  },
-  textPostTitle: {
-    margin: 0,
-    color: "#065F46",
-    fontSize: "14px",
-    fontWeight: 700,
-    lineHeight: "20px",
-  },
-  textPostContent: {
-    margin: 0,
-    color: "#1F2937",
-    fontSize: "14px",
-    lineHeight: "22px",
-    whiteSpace: "pre-wrap",
-  },
-  boldText: {
-    fontWeight: 700,
-  },
-  dateText: {
-    fontSize: "12px",
-    color: "#8A8A8A",
-  },
-  helperText: {
-    margin: 0,
-    color: "#6B7280",
-    fontSize: "12px",
-    lineHeight: "18px",
-  },
-  actionRow: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "10px",
-  },
-  actionGroupLeft: {
-    display: "flex",
-    alignItems: "center",
-    gap: "12px",
-  },
-  actionButton: {
-    border: "none",
-    background: "transparent",
-    padding: 0,
-    cursor: "pointer",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  likedIcon: {
-    stroke: "#11A94D",
-    fill: "#11A94D",
-  },
-  likeCount: {
-    fontSize: "14px",
-    fontWeight: 700,
-    color: "#1E1E1E",
-  },
-  commentsSection: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "8px",
-  },
-  commentRow: {
-    display: "flex",
-    justifyContent: "space-between",
-    gap: "8px",
-    fontSize: "13px",
-    color: "#1E1E1E",
-  },
-  commentText: {
-    flex: 1,
-    lineHeight: "18px",
-  },
-  likedComment: {
-    color: "#51B788",
-    fontWeight: 700,
-  },
-  commentCard: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "8px",
-    padding: "10px 12px",
-    borderRadius: "12px",
-    background: "#F9FAFB",
-  },
-  commentHeader: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "10px",
-  },
-  commentAuthorWrap: {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-    minWidth: 0,
-  },
-  commentAvatar: {
-    width: "28px",
-    height: "28px",
-    borderRadius: "999px",
-    background: "#E6E6E6",
-    flexShrink: 0,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
-  commentMeta: {
-    display: "flex",
-    alignItems: "center",
-    gap: "6px",
-    minWidth: 0,
-    flexWrap: "wrap",
-  },
-  commentAuthorName: {
-    fontSize: "13px",
-    fontWeight: 700,
-    color: "#111827",
-  },
-  commentTime: {
-    fontSize: "11px",
-    color: "#6B7280",
-  },
-  commentTextBody: {
-    fontSize: "13px",
-    lineHeight: "18px",
-    color: "#1E1E1E",
-    margin: 0,
-  },
-  commentTextEdited: {
-    fontSize: "11px",
-    color: "#6B7280",
-  },
-  commentActions: {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-    flexWrap: "wrap",
-  },
-  commentActionButton: {
-    border: "none",
-    background: "transparent",
-    padding: 0,
-    fontSize: "12px",
-    fontWeight: 700,
-    color: "#11A94D",
-    cursor: "pointer",
-  },
-  commentActionDanger: {
-    color: "#B91C1C",
-  },
-  commentEditor: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "8px",
-  },
-  commentInputRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-  },
-  commentInput: {
-    flex: 1,
-    border: "1px solid #D1D5DB",
-    borderRadius: "10px",
-    padding: "10px 12px",
-    fontSize: "13px",
-    outline: "none",
-  },
-  sendBtn: {
-    border: "none",
-    background: "#11A94D",
-    color: "#FFFFFF",
-    borderRadius: "10px",
-    padding: "10px 12px",
-    fontSize: "13px",
-    fontWeight: 700,
-    cursor: "pointer",
-  },
-};
-
-function toStatusStyle(
-  status: CommunityPostItem["status"],
-): React.CSSProperties {
-  if (status === "approved") {
-    return { ...styles.statusChip, color: "#065F46", background: "#D1FAE5" };
-  }
-
-  if (status === "rejected") {
-    return { ...styles.statusChip, color: "#991B1B", background: "#FEE2E2" };
-  }
-
-  return { ...styles.statusChip, color: "#92400E", background: "#FEF3C7" };
+function formatDateTimeVi(value: string): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "Vừa xong";
+  return parsed.toLocaleString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
-function formatDate(value: string): string {
+function formatDateShort(value: string): string {
   const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return "Ngày không xác định";
-  }
-
-  return parsed.toLocaleString("vi-VN");
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toLocaleDateString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 }
 
 function getMediaItems(post: CommunityPostItem): string[] {
@@ -437,11 +90,7 @@ function getMediaItems(post: CommunityPostItem): string[] {
     .map((url) => url.trim())
     .filter(Boolean);
   const fallback = post.media_url?.trim() ?? "";
-
-  if (!items.length && fallback) {
-    return [fallback];
-  }
-
+  if (!items.length && fallback) return [fallback];
   return items;
 }
 
@@ -459,10 +108,7 @@ function isVideoUrl(
 
 function getInitials(name: string): string {
   const trimmed = name.trim();
-  if (!trimmed) {
-    return "GC";
-  }
-
+  if (!trimmed) return "GP";
   return trimmed
     .split(/\s+/)
     .slice(0, 2)
@@ -470,44 +116,105 @@ function getInitials(name: string): string {
     .join("");
 }
 
+function getStatusBadge(status: CommunityPostItem["status"]): {
+  label: string;
+  tone: "approved" | "pending" | "rejected";
+} {
+  if (status === "approved") return { label: "Đã duyệt", tone: "approved" };
+  if (status === "rejected")
+    return { label: "Cần chỉnh sửa", tone: "rejected" };
+  return { label: "Chờ duyệt", tone: "pending" };
+}
+
 export default function GreenCreatorDetails({
   postId,
 }: GreenCreatorDetailsProps) {
+  const router = useRouter();
+  const showToast = useCartUiStore((state) => state.showToast);
+  const authUser = useAuthStore((state) =>
+    state.isAuthenticated ? state.user : null,
+  );
+  const currentUserId = authUser?.user_id ?? "";
+  const currentUserName = authUser?.name?.trim() || "Bạn";
+  const currentUserAvatar = authUser?.image_url?.trim() || "";
+
   const [allPosts, setAllPosts] = useState<CommunityPostItem[]>([]);
-  const [profileByUserId, setProfileByUserId] = useState<
-    Record<string, ProfileResult>
-  >({});
   const [interactions, setInteractions] = useState<
     CommunityPostInteractionItem[]
   >([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [interactionError, setInteractionError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
+
   const [newComment, setNewComment] = useState("");
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentValue, setEditingCommentValue] = useState("");
   const [interactionBusy, setInteractionBusy] = useState(false);
 
-  const currentUserId = useAuthStore((state) => state.user?.user_id ?? "");
+  // Owner post edit/delete modals
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editContent, setEditContent] = useState("");
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [postMutationBusy, setPostMutationBusy] = useState(false);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const mobileComposerRef = useRef<HTMLDivElement>(null);
+  useVisualViewportBottom(mobileComposerRef);
+
+  useEffect(() => {
+    if (!editModalOpen && !deleteModalOpen) return;
+    return acquireBodyScrollLock();
+  }, [editModalOpen, deleteModalOpen]);
 
   const post = useMemo(
     () => allPosts.find((item) => item.post_id === postId) ?? null,
     [allPosts, postId],
   );
-  const authorProfile = post ? profileByUserId[post.user_id] : null;
-  const authorName =
-    authorProfile?.name ??
-    (post?.user_id ? `Creator ${post.user_id.slice(0, 6)}` : "Green Creator");
-  const authorAvatar = authorProfile?.image_url ?? "";
+
+  const relatedPosts = useMemo(
+    () =>
+      allPosts
+        .filter((item) => item.post_id !== postId && item.status === "approved")
+        .slice(0, 3),
+    [allPosts, postId],
+  );
+
   const mediaItems = useMemo(() => (post ? getMediaItems(post) : []), [post]);
+  const hasMedia = Boolean(
+    post && post.type !== "community" && mediaItems.length > 0,
+  );
+  const isOwnPost = Boolean(
+    currentUserId && post && post.user_id === currentUserId,
+  );
+
+  const authorName = useMemo(() => {
+    if (!post) return "Thành viên GreenPlus";
+    if (post.author_name?.trim()) return post.author_name.trim();
+    if (post.user_id === currentUserId && currentUserId) return currentUserName;
+    return "Thành viên GreenPlus";
+  }, [post, currentUserId, currentUserName]);
+
+  const authorAvatar = useMemo(() => {
+    if (!post) return "";
+    if (post.author_avatar?.trim()) return post.author_avatar.trim();
+    if (post.user_id === currentUserId && currentUserId)
+      return currentUserAvatar;
+    return "";
+  }, [post, currentUserId, currentUserAvatar]);
+
+  const cleanContent = useMemo(
+    () => (post ? splitPhotoCredits(post.content || "").body.trim() : ""),
+    [post],
+  );
+
   const visibleComments = useMemo(
     () =>
       interactions
         .filter((item) => item.type === "comment" && item.status !== "deleted")
-        .sort((left, right) => left.created_at.localeCompare(right.created_at)),
+        .sort((a, b) => a.created_at.localeCompare(b.created_at)),
     [interactions],
   );
+
   const likeCount = useMemo(
     () => interactions.filter((item) => item.type === "like").length,
     [interactions],
@@ -539,25 +246,18 @@ export default function GreenCreatorDetails({
 
   const fetchInteractions = useCallback(
     async (signal?: AbortSignal) => {
-      if (!postId) {
-        return;
-      }
-
+      if (!postId) return;
       const response = await fetch(
         `/api/community/posts/interactions?postId=${encodeURIComponent(postId)}`,
-        {
-          signal,
-        },
+        { signal, cache: "no-store" },
       );
       const data = (await response.json()) as {
         items?: CommunityPostInteractionItem[];
         error?: string;
       };
-
       if (!response.ok) {
-        throw new Error(data.error || "Failed to load interactions");
+        throw new Error(data.error || "Không thể tải tương tác.");
       }
-
       setInteractions(Array.isArray(data.items) ? data.items : []);
     },
     [postId],
@@ -566,40 +266,45 @@ export default function GreenCreatorDetails({
   useEffect(() => {
     const controller = new AbortController();
 
-    const loadPosts = async () => {
+    const loadPost = async () => {
       if (!postId) {
-        setError("Missing post ID");
+        setError("Thiếu mã bài viết.");
+        setLoading(false);
         return;
       }
 
       setLoading(true);
       setError(null);
-
       try {
         const response = await fetch("/api/community/posts?scope=all", {
           signal: controller.signal,
+          cache: "no-store",
         });
         const data = (await response.json()) as
-          CommunityPostItem[] | { error: string };
+          CommunityPostItem[] | { error?: string };
 
         if (!response.ok || !Array.isArray(data)) {
           throw new Error(
-            !Array.isArray(data) && "error" in data
+            !Array.isArray(data) && data?.error
               ? data.error
-              : "Failed to load posts",
+              : "Không thể tải bài viết.",
           );
         }
 
+        if (controller.signal.aborted) return;
         setAllPosts(data);
-      } catch (requestError) {
-        if (controller.signal.aborted) {
-          return;
+        const found = data.find((item) => item.post_id === postId);
+        if (found && Array.isArray(found.interactions)) {
+          setInteractions(found.interactions);
+        } else {
+          await fetchInteractions(controller.signal);
         }
-
+      } catch (requestError) {
+        if (controller.signal.aborted) return;
         setError(
           requestError instanceof Error
             ? requestError.message
-            : "Unexpected error",
+            : "Đã xảy ra lỗi khi tải bài viết.",
         );
       } finally {
         if (!controller.signal.aborted) {
@@ -608,217 +313,161 @@ export default function GreenCreatorDetails({
       }
     };
 
-    void loadPosts();
-
-    return () => {
-      controller.abort();
-    };
-  }, [postId]);
+    void loadPost();
+    return () => controller.abort();
+  }, [postId, fetchInteractions]);
 
   useEffect(() => {
+    setActiveMediaIndex(0);
     setNewComment("");
     setEditingCommentId(null);
     setEditingCommentValue("");
-    setActiveMediaIndex(0);
-  }, [postId, post]);
+  }, [postId]);
 
+  // Match the home hero's pace, restarting the delay after manual navigation.
   useEffect(() => {
-    if (!postId) {
+    if (
+      !hasMedia ||
+      mediaItems.length < 2 ||
+      !post ||
+      isVideoUrl(mediaItems[activeMediaIndex] ?? "", post.media_type)
+    ) {
       return;
     }
 
-    const controller = new AbortController();
+    const timer = window.setInterval(() => {
+      if (document.hidden || touchStartRef.current) return;
+      setActiveMediaIndex((index) => (index + 1) % mediaItems.length);
+    }, 5500);
 
-    const loadInteractions = async () => {
-      setInteractionError(null);
+    return () => window.clearInterval(timer);
+  }, [activeMediaIndex, hasMedia, mediaItems, post]);
 
-      try {
-        await fetchInteractions(controller.signal);
-      } catch (requestError) {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        setInteractionError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Unexpected error",
-        );
-        setInteractions([]);
-      }
-    };
-
-    void loadInteractions();
-
-    return () => {
-      controller.abort();
-    };
-  }, [fetchInteractions, postId]);
-
-  useEffect(() => {
-    const uniqueUserIds = Array.from(
-      new Set(allPosts.map((item) => item.user_id).filter(Boolean)),
-    );
-    if (!uniqueUserIds.length) {
-      setProfileByUserId({});
-      return;
-    }
-
-    const controller = new AbortController();
-
-    const loadProfiles = async () => {
-      try {
-        const profiles = await Promise.all(
-          uniqueUserIds.map(async (userIdToLoad) => {
-            const response = await fetch(
-              `/api/account/profile?userId=${encodeURIComponent(userIdToLoad)}`,
-              {
-                signal: controller.signal,
-              },
-            );
-
-            if (!response.ok) {
-              return null;
-            }
-
-            const data = (await response.json()) as
-              ProfileResult | { error?: string };
-            if (
-              !data ||
-              typeof data !== "object" ||
-              !("user_id" in data) ||
-              !("name" in data)
-            ) {
-              return null;
-            }
-
-            return data as ProfileResult;
-          }),
-        );
-
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        const nextProfiles: Record<string, ProfileResult> = {};
-        for (const profile of profiles) {
-          if (profile) {
-            nextProfiles[profile.user_id] = profile;
-          }
-        }
-
-        setProfileByUserId(nextProfiles);
-      } catch {
-        if (!controller.signal.aborted) {
-          setProfileByUserId({});
-        }
-      }
-    };
-
-    void loadProfiles();
-
-    return () => {
-      controller.abort();
-    };
-  }, [allPosts, interactions]);
-
-  const handleShare = async () => {
-    if (!post) {
-      return;
-    }
-
-    const shareUrl = `${window.location.origin}/green-creators/${post.post_id}`;
-    const shareText = `${authorName}: ${post.title}`;
-
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: post.title,
-          text: shareText,
-          url: shareUrl,
-        });
-      } else {
-        await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
-      }
-    } catch {}
-  };
-
-  const refreshInteractions = async () => {
-    await fetchInteractions();
+  const promptLogin = (action: string) => {
+    showToast({
+      tone: "error",
+      title: "Cần đăng nhập",
+      description: `Vui lòng đăng nhập để ${action}.`,
+      actionLabel: "Đăng nhập",
+      actionHref: "/login",
+    });
   };
 
   const handleToggleLike = async () => {
-    if (!post || !currentUserId || interactionBusy) {
+    if (!post) return;
+    if (!currentUserId) {
+      promptLogin("thả tim bài viết");
       return;
     }
+    if (interactionBusy) return;
 
     setInteractionBusy(true);
-    setInteractionError(null);
-
     try {
-      if (liked) {
-        const response = await fetch("/api/community/posts/interactions", {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            postId: post.post_id,
-            userId: currentUserId,
-            type: "like",
-          }),
-        });
-
-        if (!response.ok) {
-          const data = (await response.json()) as { error?: string };
-          throw new Error(data.error || "Không thể bỏ thích bài đăng.");
-        }
-      } else {
-        const response = await fetch("/api/community/posts/interactions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            postId: post.post_id,
-            userId: currentUserId,
-            type: "like",
-          }),
-        });
-
-        if (!response.ok) {
-          const data = (await response.json()) as { error?: string };
-          throw new Error(data.error || "Không thể thích bài đăng.");
-        }
+      const response = await fetch("/api/community/posts/interactions", {
+        method: liked ? "DELETE" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          postId: post.post_id,
+          userId: currentUserId,
+          type: "like",
+        }),
+      });
+      if (!response.ok) {
+        const data = (await response.json()) as { error?: string };
+        throw new Error(data.error || "Không thể cập nhật lượt thích.");
       }
-
-      await refreshInteractions();
-    } catch (requestError) {
-      setInteractionError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Unexpected error",
-      );
+      await fetchInteractions();
+    } catch (err) {
+      showToast({
+        tone: "error",
+        title: "Thao tác thất bại",
+        description: err instanceof Error ? err.message : "Vui lòng thử lại.",
+      });
     } finally {
       setInteractionBusy(false);
     }
   };
 
-  const handleAddComment = async () => {
-    const trimmed = newComment.trim();
-    if (!post || !currentUserId || !trimmed || interactionBusy) {
+  const handleToggleBookmark = async () => {
+    if (!post) return;
+    if (!currentUserId) {
+      promptLogin("lưu bài viết");
       return;
     }
+    if (interactionBusy) return;
 
     setInteractionBusy(true);
-    setInteractionError(null);
+    try {
+      const response = await fetch("/api/community/posts/interactions", {
+        method: bookmarked ? "DELETE" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          postId: post.post_id,
+          userId: currentUserId,
+          type: "bookmark",
+        }),
+      });
+      if (!response.ok) {
+        const data = (await response.json()) as { error?: string };
+        throw new Error(data.error || "Không thể cập nhật trạng thái lưu.");
+      }
+      await fetchInteractions();
+      showToast({
+        tone: "success",
+        title: bookmarked ? "Đã bỏ lưu bài viết" : "Đã lưu bài viết",
+        description: bookmarked
+          ? "Đã gỡ khỏi danh sách Đã lưu."
+          : "Đã thêm vào danh sách Đã lưu trên Green Creator.",
+      });
+    } catch (err) {
+      showToast({
+        tone: "error",
+        title: "Không thể lưu bài viết",
+        description: err instanceof Error ? err.message : "Vui lòng thử lại.",
+      });
+    } finally {
+      setInteractionBusy(false);
+    }
+  };
 
+  const handleShare = async () => {
+    if (!post) return;
+    const shareUrl = `${window.location.origin}/green-creators/${encodeURIComponent(post.post_id)}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: post.title,
+          text: `${post.title} — ${authorName}`,
+          url: shareUrl,
+        });
+      } else {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast({
+          tone: "success",
+          title: "Đã sao chép liên kết",
+          description: "Bạn có thể chia sẻ ngay bài viết này với bạn bè!",
+        });
+      }
+    } catch {
+      // Cancelled
+    }
+  };
+
+  const handleAddComment = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!post) return;
+    if (!currentUserId) {
+      promptLogin("gửi bình luận");
+      return;
+    }
+    const trimmed = newComment.trim();
+    if (!trimmed || interactionBusy) return;
+
+    setInteractionBusy(true);
     try {
       const response = await fetch("/api/community/posts/interactions", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           postId: post.post_id,
           userId: currentUserId,
@@ -826,326 +475,297 @@ export default function GreenCreatorDetails({
           comment: trimmed,
         }),
       });
-
       if (!response.ok) {
         const data = (await response.json()) as { error?: string };
         throw new Error(data.error || "Không thể gửi bình luận.");
       }
-
       setNewComment("");
-      await refreshInteractions();
-    } catch (requestError) {
-      setInteractionError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Unexpected error",
-      );
+      await fetchInteractions();
+    } catch (err) {
+      showToast({
+        tone: "error",
+        title: "Không thể gửi bình luận",
+        description: err instanceof Error ? err.message : "Vui lòng thử lại.",
+      });
     } finally {
       setInteractionBusy(false);
     }
-  };
-
-  const handleToggleBookmark = async () => {
-    if (!post || !currentUserId || interactionBusy) {
-      return;
-    }
-
-    setInteractionBusy(true);
-    setInteractionError(null);
-
-    try {
-      if (bookmarked) {
-        const response = await fetch("/api/community/posts/interactions", {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            postId: post.post_id,
-            userId: currentUserId,
-            type: "bookmark",
-          }),
-        });
-
-        if (!response.ok) {
-          const data = (await response.json()) as { error?: string };
-          throw new Error(data.error || "Không thể bỏ lưu bài đăng.");
-        }
-      } else {
-        const response = await fetch("/api/community/posts/interactions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            postId: post.post_id,
-            userId: currentUserId,
-            type: "bookmark",
-          }),
-        });
-
-        if (!response.ok) {
-          const data = (await response.json()) as { error?: string };
-          throw new Error(data.error || "Không thể lưu bài đăng.");
-        }
-      }
-
-      await refreshInteractions();
-    } catch (requestError) {
-      setInteractionError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Unexpected error",
-      );
-    } finally {
-      setInteractionBusy(false);
-    }
-  };
-
-  const handleStartEditComment = (comment: CommunityPostInteractionItem) => {
-    setEditingCommentId(comment.interaction_id);
-    setEditingCommentValue(comment.comment ?? "");
   };
 
   const handleSaveCommentEdit = async (
     comment: CommunityPostInteractionItem,
   ) => {
     const trimmed = editingCommentValue.trim();
-    if (!currentUserId || !trimmed || interactionBusy) {
-      return;
-    }
+    if (!currentUserId || !trimmed || interactionBusy) return;
 
     setInteractionBusy(true);
-    setInteractionError(null);
-
     try {
       const response = await fetch("/api/community/posts/interactions", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           interactionId: comment.interaction_id,
           userId: currentUserId,
           comment: trimmed,
         }),
       });
-
       if (!response.ok) {
         const data = (await response.json()) as { error?: string };
-        throw new Error(data.error || "Không thể cập nhật bình luận.");
+        throw new Error(data.error || "Không thể sửa bình luận.");
       }
-
       setEditingCommentId(null);
       setEditingCommentValue("");
-      await refreshInteractions();
-    } catch (requestError) {
-      setInteractionError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Unexpected error",
-      );
+      await fetchInteractions();
+    } catch (err) {
+      showToast({
+        tone: "error",
+        title: "Không thể sửa bình luận",
+        description: err instanceof Error ? err.message : "Vui lòng thử lại.",
+      });
     } finally {
       setInteractionBusy(false);
     }
   };
 
   const handleDeleteComment = async (comment: CommunityPostInteractionItem) => {
-    if (!currentUserId || interactionBusy) {
-      return;
-    }
-
+    if (!currentUserId || interactionBusy) return;
     setInteractionBusy(true);
-    setInteractionError(null);
-
     try {
       const response = await fetch("/api/community/posts/interactions", {
         method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           interactionId: comment.interaction_id,
           userId: currentUserId,
         }),
       });
-
       if (!response.ok) {
         const data = (await response.json()) as { error?: string };
         throw new Error(data.error || "Không thể xóa bình luận.");
       }
-
       if (editingCommentId === comment.interaction_id) {
         setEditingCommentId(null);
         setEditingCommentValue("");
       }
-
-      await refreshInteractions();
-    } catch (requestError) {
-      setInteractionError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Unexpected error",
-      );
+      await fetchInteractions();
+    } catch (err) {
+      showToast({
+        tone: "error",
+        title: "Không thể xóa bình luận",
+        description: err instanceof Error ? err.message : "Vui lòng thử lại.",
+      });
     } finally {
       setInteractionBusy(false);
     }
   };
 
-  const currentUserProfile = currentUserId
-    ? profileByUserId[currentUserId]
-    : null;
+  const handleSavePostEdit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!post || !currentUserId) return;
+    const trimmedContent = editContent.trim();
+    const trimmedTitle = editTitle.trim();
+    if (!trimmedContent) return;
 
-  const getProfileName = (userIdValue: string): string => {
-    const profile = profileByUserId[userIdValue];
-    return (
-      profile?.name ??
-      (userIdValue === currentUserId
-        ? (currentUserProfile?.name ?? "Bạn")
-        : `Creator ${userIdValue.slice(0, 6)}`)
-    );
-  };
+    setPostMutationBusy(true);
+    try {
+      const response = await fetch("/api/community/posts", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: currentUserId,
+          postId: post.post_id,
+          title: trimmedTitle || post.title,
+          content: trimmedContent,
+          type: post.type,
+          mediaType: post.media_type,
+          mediaUrls: mediaItems,
+        }),
+      });
+      const updated = (await response.json()) as
+        CommunityPostItem | { error?: string };
+      if (!response.ok || !("post_id" in updated)) {
+        throw new Error(
+          "error" in updated && updated.error
+            ? updated.error
+            : "Không thể cập nhật bài viết.",
+        );
+      }
 
-  const getProfileAvatar = (userIdValue: string): string => {
-    return profileByUserId[userIdValue]?.image_url ?? "";
-  };
-
-  const getCommentDate = (value: string): string => {
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) {
-      return "";
+      setAllPosts((prev) =>
+        prev.map((item) =>
+          item.post_id === post.post_id
+            ? {
+                ...item,
+                title: updated.title,
+                content: updated.content,
+                media_urls: updated.media_urls,
+                media_url: updated.media_url,
+              }
+            : item,
+        ),
+      );
+      setEditModalOpen(false);
+      showToast({
+        tone: "success",
+        title: "Đã cập nhật bài viết",
+        description: "Thay đổi của bạn đã được lưu lại.",
+      });
+    } catch (err) {
+      showToast({
+        tone: "error",
+        title: "Cập nhật thất bại",
+        description: err instanceof Error ? err.message : "Vui lòng thử lại.",
+      });
+    } finally {
+      setPostMutationBusy(false);
     }
-
-    return parsed.toLocaleString("vi-VN", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
   };
 
-  useEffect(() => {
-    if (mediaItems.length > 0 && activeMediaIndex >= mediaItems.length) {
-      setActiveMediaIndex(0);
+  const handleDeletePost = async () => {
+    if (!post || !currentUserId) return;
+    setPostMutationBusy(true);
+    try {
+      const response = await fetch("/api/community/posts", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: currentUserId,
+          postId: post.post_id,
+        }),
+      });
+      if (!response.ok) {
+        const data = (await response.json()) as { error?: string };
+        throw new Error(data.error || "Không thể xóa bài viết.");
+      }
+      setDeleteModalOpen(false);
+      showToast({
+        tone: "success",
+        title: "Đã xóa bài viết",
+        description: "Bài viết đã được gỡ khỏi Green Creator.",
+      });
+      router.push("/green-creators");
+    } catch (err) {
+      showToast({
+        tone: "error",
+        title: "Xóa thất bại",
+        description: err instanceof Error ? err.message : "Vui lòng thử lại.",
+      });
+    } finally {
+      setPostMutationBusy(false);
     }
-  }, [activeMediaIndex, mediaItems.length]);
-
-  const goToPreviousMedia = () => {
-    if (mediaItems.length <= 1) {
-      return;
-    }
-
-    setActiveMediaIndex((current) =>
-      current === 0 ? mediaItems.length - 1 : current - 1,
-    );
   };
 
-  const goToNextMedia = () => {
-    if (mediaItems.length <= 1) {
-      return;
-    }
-
-    setActiveMediaIndex((current) =>
-      current + 1 >= mediaItems.length ? 0 : current + 1,
-    );
+  const getCommenterName = (item: CommunityPostInteractionItem) => {
+    if (item.author_name?.trim()) return item.author_name.trim();
+    if (item.user_id === currentUserId && currentUserId) return currentUserName;
+    return "Thành viên GreenPlus";
   };
+
+  const getCommenterAvatar = (item: CommunityPostInteractionItem) => {
+    if (item.author_avatar?.trim()) return item.author_avatar.trim();
+    if (item.user_id === currentUserId && currentUserId)
+      return currentUserAvatar;
+    return "";
+  };
+
+  const statusBadge = post ? getStatusBadge(post.status) : null;
 
   return (
-    <main style={styles.page}>
-      <div style={styles.container}>
-        <header style={styles.topNav}>
-          <Link
-            href="/green-creators"
-            style={styles.iconButton}
-            aria-label="Quay lại danh sách bài đăng"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M15 18L9 12L15 6"
-                stroke="#1E1E1E"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </Link>
-          <h1 style={styles.title}>Chi tiết bài đăng</h1>
-          <div style={{ width: "24px" }} />
-        </header>
+    <div className={styles.page}>
+      <div className={styles.container}>
+        <StorefrontPageHeader
+          title="Chi tiết bài viết"
+          description="Khám phá công thức và thảo luận cùng cộng đồng GreenPlus."
+          backHref="/green-creators"
+          backLabel="Quay lại Green Creator"
+        />
 
-        <main style={styles.mainContent}>
+        <main className={styles.main}>
           {loading ? (
-            <p style={styles.helperText}>Đang tải bài đăng...</p>
-          ) : null}
-          {error ? (
-            <p
-              style={{
-                ...styles.helperText,
-                color: "#B91C1C",
-                fontWeight: 700,
-              }}
-            >
-              {error}
-            </p>
-          ) : null}
-
-          {post ? (
-            <article style={styles.card}>
-              <div style={styles.postHeader}>
-                <div style={styles.authorInfo}>
-                  <div style={styles.avatarPlaceholder}>
-                    {authorAvatar ? (
-                      <img
-                        src={authorAvatar}
-                        alt={authorName}
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          borderRadius: "999px",
-                          objectFit: "cover",
-                        }}
-                      />
-                    ) : (
-                      <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 700,
-                          color: "#6B7280",
-                        }}
-                      >
-                        {getInitials(authorName)}
-                      </span>
-                    )}
-                  </div>
-                  <span style={styles.authorName}>{authorName}</span>
-                </div>
-                <span style={toStatusStyle(post.status)}>{post.status}</span>
+            <div className={styles.skeletonShell} aria-busy="true">
+              <div className={styles.skeletonMedia} />
+              <div className={styles.skeletonPanel}>
+                <div className={styles.skeletonLine} />
+                <div
+                  className={`${styles.skeletonLine} ${styles.skeletonMid}`}
+                />
+                <div
+                  className={`${styles.skeletonLine} ${styles.skeletonShort}`}
+                />
               </div>
-
-              {post.type !== "community" ? (
-                <div>
-                  <div style={styles.mediaScroller}>
-                    <div style={styles.mediaViewport}>
-                      <div
-                        style={{
-                          ...styles.mediaTrack,
-                          width: `${Math.max(mediaItems.length, 1) * 100}%`,
-                          transform: `translateX(-${activeMediaIndex * (100 / Math.max(mediaItems.length, 1))}%)`,
-                        }}
-                      >
-                        {mediaItems.length ? (
-                          mediaItems.map((mediaUrl, index) => {
+            </div>
+          ) : error ? (
+            <div className={styles.stateBox} role="alert">
+              <p className={styles.errorText}>{error}</p>
+              <Link href="/green-creators" className={styles.backBtn}>
+                Quay lại bảng tin
+              </Link>
+            </div>
+          ) : !post ? (
+            <div className={styles.stateBox}>
+              <h2>Không tìm thấy bài viết</h2>
+              <p>Bài viết có thể đã bị xóa hoặc liên kết không còn hợp lệ.</p>
+              <Link href="/green-creators" className={styles.backBtn}>
+                Khám phá bài viết khác
+              </Link>
+            </div>
+          ) : (
+            <>
+              <article
+                className={`${styles.detailCard}${hasMedia ? ` ${styles.detailCardSplit}` : ""}`}
+              >
+                {/* Left Visual Media Column (when post has photos/video) */}
+                {hasMedia ? (
+                  <div className={styles.mediaColumn}>
+                    <div
+                      className={styles.mediaStage}
+                      onTouchStart={(event) => {
+                        const touch = event.touches[0];
+                        touchStartRef.current =
+                          event.touches.length === 1 &&
+                          touch &&
+                          !(event.target instanceof HTMLVideoElement)
+                            ? { x: touch.clientX, y: touch.clientY }
+                            : null;
+                      }}
+                      onTouchCancel={() => {
+                        touchStartRef.current = null;
+                      }}
+                      onTouchEnd={(event) => {
+                        const start = touchStartRef.current;
+                        touchStartRef.current = null;
+                        const touch = event.changedTouches[0];
+                        if (!start || !touch || mediaItems.length <= 1) return;
+                        const deltaX = touch.clientX - start.x;
+                        if (
+                          Math.abs(deltaX) < 40 ||
+                          Math.abs(deltaX) <= Math.abs(touch.clientY - start.y)
+                        )
+                          return;
+                        setActiveMediaIndex((prev) =>
+                          deltaX < 0
+                            ? prev + 1 >= mediaItems.length
+                              ? 0
+                              : prev + 1
+                            : prev === 0
+                              ? mediaItems.length - 1
+                              : prev - 1,
+                        );
+                      }}
+                    >
+                      <div className={styles.mediaViewport}>
+                        <div
+                          className={styles.mediaTrack}
+                          style={{
+                            transform: `translateX(-${activeMediaIndex * 100}%)`,
+                          }}
+                        >
+                          {mediaItems.map((mediaUrl, index) => {
                             const video = isVideoUrl(mediaUrl, post.media_type);
-
                             return (
                               <div
-                                key={`${post.post_id}-${index}-${mediaUrl}`}
-                                style={{
-                                  ...styles.mediaSlide,
-                                  flex: `0 0 ${100 / mediaItems.length}%`,
-                                  minWidth: `${100 / mediaItems.length}%`,
-                                }}
+                                key={`${post.post_id}-media-${index}`}
+                                className={styles.mediaSlide}
                               >
                                 {video ? (
                                   <video
@@ -1153,360 +773,648 @@ export default function GreenCreatorDetails({
                                     controls
                                     playsInline
                                     preload="metadata"
-                                    style={styles.mediaVideo}
+                                    className={styles.mediaVideo}
                                   />
                                 ) : (
+                                  // eslint-disable-next-line @next/next/no-img-element
                                   <img
                                     src={mediaUrl}
-                                    alt={`${post.title} ${index + 1}`}
-                                    style={styles.mediaImage}
+                                    alt={`${post.title} (${index + 1})`}
+                                    className={styles.mediaImage}
                                   />
                                 )}
                               </div>
                             );
-                          })
-                        ) : (
-                          <div
-                            style={{
-                              ...styles.mediaSlide,
-                              flex: "0 0 100%",
-                              minWidth: "100%",
-                            }}
-                          >
-                            <div
-                              style={{
-                                ...styles.helperText,
-                                textAlign: "center",
-                              }}
-                            >
-                              Không có media
-                            </div>
-                          </div>
-                        )}
+                          })}
+                        </div>
                       </div>
+
+                      {mediaItems.length > 1 ? (
+                        <>
+                          <span className={styles.mediaCounter}>
+                            {activeMediaIndex + 1}/{mediaItems.length}
+                          </span>
+                          <button
+                            type="button"
+                            className={`${styles.navArrow} ${styles.navArrowLeft}`}
+                            aria-label="Ảnh trước"
+                            onClick={() =>
+                              setActiveMediaIndex((prev) =>
+                                prev === 0 ? mediaItems.length - 1 : prev - 1,
+                              )
+                            }
+                          >
+                            <ChevronLeft size={18} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className={`${styles.navArrow} ${styles.navArrowRight}`}
+                            aria-label="Ảnh tiếp theo"
+                            onClick={() =>
+                              setActiveMediaIndex((prev) =>
+                                prev + 1 >= mediaItems.length ? 0 : prev + 1,
+                              )
+                            }
+                          >
+                            <ChevronRight size={18} aria-hidden="true" />
+                          </button>
+                          <div className={styles.mediaDots} aria-hidden="true">
+                            {mediaItems.map((_, idx) => (
+                              <span
+                                key={`dot-${idx}`}
+                                className={`${styles.mediaDot}${idx === activeMediaIndex ? ` ${styles.mediaDotActive}` : ""}`}
+                              />
+                            ))}
+                          </div>
+                        </>
+                      ) : null}
                     </div>
 
+                    {/* Clickable Thumbnail Strip (Instagram / Xiaohongshu polish) */}
                     {mediaItems.length > 1 ? (
-                      <>
-                        <button
-                          type="button"
-                          style={{
-                            ...styles.mediaArrowButton,
-                            ...styles.mediaArrowLeft,
-                          }}
-                          onClick={goToPreviousMedia}
-                          aria-label="Xem media trước"
-                        >
-                          <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
+                      <div
+                        className={styles.thumbStrip}
+                        role="tablist"
+                        aria-label="Chọn ảnh bài viết"
+                      >
+                        {mediaItems.map((url, idx) => (
+                          <button
+                            key={`thumb-${idx}`}
+                            type="button"
+                            role="tab"
+                            aria-selected={idx === activeMediaIndex}
+                            className={`${styles.thumbBtn}${idx === activeMediaIndex ? ` ${styles.thumbBtnActive}` : ""}`}
+                            onClick={() => setActiveMediaIndex(idx)}
                           >
-                            <path
-                              d="M15 18L9 12L15 6"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-                        </button>
-                        <button
-                          type="button"
-                          style={{
-                            ...styles.mediaArrowButton,
-                            ...styles.mediaArrowRight,
-                          }}
-                          onClick={goToNextMedia}
-                          aria-label="Xem media tiếp theo"
-                        >
-                          <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                          >
-                            <path
-                              d="M9 6L15 12L9 18"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </svg>
-                        </button>
-                      </>
+                            {isVideoUrl(url, post.media_type) ? (
+                              <span className={styles.thumbVideoIcon}>
+                                <Film size={16} aria-hidden="true" />
+                              </span>
+                            ) : (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={url} alt={`Ảnh ${idx + 1}`} />
+                            )}
+                          </button>
+                        ))}
+                      </div>
                     ) : null}
                   </div>
-
-                  {mediaItems.length > 1 ? (
-                    <div style={styles.mediaIndicators}>
-                      {mediaItems.map((_, index) => (
-                        <button
-                          key={`indicator-${index}`}
-                          style={{
-                            ...styles.mediaDot,
-                            ...(index === activeMediaIndex
-                              ? styles.mediaDotActive
-                              : {}),
-                          }}
-                          onClick={() => setActiveMediaIndex(index)}
-                          aria-label={`Xem media ${index + 1}`}
-                          type="button"
-                        />
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              ) : (
-                <div style={styles.textPostBlock}>
-                  <p style={styles.textPostTitle}>
-                    {post.title || "Bài viết cộng đồng"}
-                  </p>
-                  <p style={styles.textPostContent}>
-                    {post.content || "Không có nội dung"}
-                  </p>
-                </div>
-              )}
-
-              <div style={styles.postDetails}>
-                <div style={styles.caption}>
-                  <span style={styles.boldText}>{post.title}</span>
-                </div>
-                <div style={styles.caption}>
-                  {post.content || "Không có nội dung"}
-                </div>
-                <div style={styles.dateText}>{formatDate(post.created_at)}</div>
-              </div>
-
-              <div style={styles.actionRow}>
-                <div style={styles.actionGroupLeft}>
-                  <button
-                    type="button"
-                    style={styles.actionButton}
-                    onClick={() => void handleToggleLike()}
-                    aria-label="Thích bài đăng"
-                  >
-                    <svg
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="#000000"
-                      strokeWidth="2"
-                    >
-                      <path
-                        d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
-                        style={liked ? styles.likedIcon : undefined}
-                      />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    style={styles.actionButton}
-                    onClick={handleShare}
-                    aria-label="Chia sẻ bài đăng"
-                  >
-                    <svg
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="#000000"
-                      strokeWidth="2"
-                    >
-                      <line x1="22" y1="2" x2="11" y2="13"></line>
-                      <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    style={styles.actionButton}
-                    onClick={() => void handleToggleBookmark()}
-                    aria-label="Lưu bài đăng"
-                  >
-                    <svg
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill={bookmarked ? "#11A94D" : "none"}
-                      stroke="#000000"
-                      strokeWidth="2"
-                    >
-                      <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
-                    </svg>
-                  </button>
-                </div>
-                <div style={styles.likeCount}>
-                  {likeCount} lượt thích · {bookmarkCount} đã lưu
-                </div>
-              </div>
-
-              <div style={styles.commentsSection}>
-                {interactionError ? (
-                  <p
-                    style={{
-                      ...styles.helperText,
-                      color: "#B91C1C",
-                      fontWeight: 700,
-                    }}
-                  >
-                    {interactionError}
-                  </p>
                 ) : null}
 
-                {visibleComments.map((comment) => {
-                  const isOwnComment = comment.user_id === currentUserId;
-                  const isEditing = editingCommentId === comment.interaction_id;
-                  const profileName = getProfileName(comment.user_id);
-                  const profileAvatar = getProfileAvatar(comment.user_id);
-
-                  return (
-                    <div
-                      key={comment.interaction_id}
-                      style={styles.commentCard}
-                    >
-                      <div style={styles.commentHeader}>
-                        <div style={styles.commentAuthorWrap}>
-                          <div style={styles.commentAvatar}>
-                            {profileAvatar ? (
-                              <img
-                                src={profileAvatar}
-                                alt={profileName}
-                                style={{
-                                  width: "100%",
-                                  height: "100%",
-                                  objectFit: "cover",
-                                }}
-                              />
-                            ) : (
-                              <span
-                                style={{
-                                  fontSize: "10px",
-                                  fontWeight: 700,
-                                  color: "#6B7280",
-                                }}
-                              >
-                                {getInitials(profileName)}
-                              </span>
-                            )}
-                          </div>
-                          <div style={styles.commentMeta}>
-                            <span style={styles.commentAuthorName}>
-                              {profileName}
-                            </span>
-                            <span style={styles.commentTime}>
-                              {getCommentDate(comment.created_at)}
-                            </span>
-                            {comment.status === "edited" ? (
-                              <span style={styles.commentTextEdited}>
-                                (đã chỉnh sửa)
-                              </span>
-                            ) : null}
-                          </div>
-                        </div>
-
-                        {isOwnComment ? (
-                          <div style={styles.commentActions}>
-                            <button
-                              type="button"
-                              style={styles.commentActionButton}
-                              onClick={() => handleStartEditComment(comment)}
-                            >
-                              Sửa
-                            </button>
-                            <button
-                              type="button"
-                              style={{
-                                ...styles.commentActionButton,
-                                ...styles.commentActionDanger,
-                              }}
-                              onClick={() => void handleDeleteComment(comment)}
-                            >
-                              Xóa
-                            </button>
-                          </div>
-                        ) : null}
+                {/* Right Editorial Story & Community Comments Column */}
+                <div className={styles.storyColumn}>
+                  {/* Author Header + Status + Owner Controls */}
+                  <header className={styles.storyHeader}>
+                    <div className={styles.authorBlock}>
+                      <div className={styles.avatar}>
+                        {authorAvatar ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={authorAvatar} alt={authorName} />
+                        ) : (
+                          <span>{getInitials(authorName)}</span>
+                        )}
                       </div>
-
-                      {isEditing ? (
-                        <div style={styles.commentEditor}>
-                          <textarea
-                            value={editingCommentValue}
-                            onChange={(event) =>
-                              setEditingCommentValue(event.target.value)
-                            }
-                            rows={3}
-                            style={styles.commentInput}
-                          />
-                          <div style={styles.commentInputRow}>
-                            <button
-                              type="button"
-                              style={styles.sendBtn}
-                              onClick={() =>
-                                void handleSaveCommentEdit(comment)
-                              }
-                            >
-                              Lưu
-                            </button>
-                            <button
-                              type="button"
-                              style={{
-                                ...styles.sendBtn,
-                                background: "#E5E7EB",
-                                color: "#111827",
-                              }}
-                              onClick={() => {
-                                setEditingCommentId(null);
-                                setEditingCommentValue("");
-                              }}
-                            >
-                              Hủy
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <p style={styles.commentTextBody}>
-                          {comment.comment ?? ""}
-                        </p>
-                      )}
+                      <div className={styles.authorMeta}>
+                        <strong>{authorName}</strong>
+                        <span>
+                          {formatDateTimeVi(post.created_at)}
+                        </span>
+                      </div>
                     </div>
-                  );
-                })}
 
-                <div style={styles.commentInputRow}>
-                  <input
-                    value={newComment}
-                    onChange={(event) => setNewComment(event.target.value)}
-                    placeholder={
-                      currentUserId
-                        ? "Viết bình luận..."
-                        : "Đăng nhập để bình luận"
-                    }
-                    style={styles.commentInput}
-                    disabled={!currentUserId || interactionBusy}
-                  />
-                  <button
-                    type="button"
-                    style={styles.sendBtn}
-                    onClick={() => void handleAddComment()}
-                    disabled={!currentUserId || interactionBusy}
+                    <div className={styles.headerBadges}>
+                      {statusBadge &&
+                      (post.status !== "approved" || isOwnPost) ? (
+                        <span
+                          className={`${styles.statusPill} ${
+                            statusBadge.tone === "approved"
+                              ? styles.statusApproved
+                              : statusBadge.tone === "rejected"
+                                ? styles.statusRejected
+                                : styles.statusPending
+                          }`}
+                        >
+                          {statusBadge.label}
+                        </span>
+                      ) : null}
+
+                      {isOwnPost ? (
+                        <div className={styles.ownerActions}>
+                          <button
+                            type="button"
+                            className={styles.ownerIconBtn}
+                            aria-label="Chỉnh sửa bài viết"
+                            title="Chỉnh sửa bài viết"
+                            onClick={() => {
+                              setEditTitle(post.title);
+                              setEditContent(cleanContent);
+                              setEditModalOpen(true);
+                            }}
+                          >
+                            <Pencil size={15} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className={`${styles.ownerIconBtn} ${styles.ownerDangerBtn}`}
+                            aria-label="Xóa bài viết"
+                            title="Xóa bài viết"
+                            onClick={() => setDeleteModalOpen(true)}
+                          >
+                            <Trash2 size={15} aria-hidden="true" />
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+                  </header>
+
+                  {/* Story Content (rendered cleanly ONCE — zero duplication!) */}
+                  <div className={styles.storyBody}>
+                    <h1 className={styles.postTitle}>
+                      {post.title?.trim() || "Bài viết cộng đồng"}
+                    </h1>
+
+                    <p className={styles.postBodyText}>
+                      {cleanContent || "Không có nội dung mô tả."}
+                    </p>
+                  </div>
+
+                  {/* Interactive Action Bar */}
+                  <div className={styles.actionRow}>
+                    <div className={styles.actionGroup}>
+                      <button
+                        type="button"
+                        className={`${styles.actionBtn}${liked ? ` ${styles.actionLiked}` : ""}`}
+                        onClick={() => void handleToggleLike()}
+                        disabled={interactionBusy}
+                        aria-label="Thích bài viết"
+                      >
+                        <Heart
+                          size={18}
+                          fill={liked ? "currentColor" : "none"}
+                          aria-hidden="true"
+                        />
+                        <span>{likeCount} thích</span>
+                      </button>
+
+                      <span className={styles.commentCountBadge}>
+                        <MessageCircle size={17} aria-hidden="true" />
+                        <span>{visibleComments.length} bình luận</span>
+                      </span>
+
+                      <button
+                        type="button"
+                        className={styles.actionBtn}
+                        onClick={() => void handleShare()}
+                        aria-label="Chia sẻ bài viết"
+                      >
+                        <Share2 size={17} aria-hidden="true" />
+                        <span>Chia sẻ</span>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      className={`${styles.actionBtn}${bookmarked ? ` ${styles.actionSaved}` : ""}`}
+                      onClick={() => void handleToggleBookmark()}
+                      disabled={interactionBusy}
+                      aria-label="Lưu bài viết"
+                    >
+                      <Bookmark
+                        size={18}
+                        fill={bookmarked ? "currentColor" : "none"}
+                        aria-hidden="true"
+                      />
+                      <span>{bookmarkCount > 0 ? bookmarkCount : "Lưu"}</span>
+                    </button>
+                  </div>
+
+                  {/* Comments Thread */}
+                  <section
+                    id="post-comments"
+                    className={styles.commentsSection}
+                    aria-label="Bình luận"
                   >
-                    Gửi
-                  </button>
+                    <h2 className={styles.commentsTitle}>
+                      Bình luận ({visibleComments.length})
+                    </h2>
+
+                    {visibleComments.length === 0 ? (
+                      <p className={styles.emptyComments}>
+                        Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ cảm
+                        nhận!
+                      </p>
+                    ) : (
+                      <div className={styles.commentList}>
+                        {visibleComments.map((comment) => {
+                          const isOwnComment =
+                            Boolean(currentUserId) &&
+                            comment.user_id === currentUserId;
+                          const isEditing =
+                            editingCommentId === comment.interaction_id;
+                          const commenterName = getCommenterName(comment);
+                          const commenterAvatar = getCommenterAvatar(comment);
+
+                          return (
+                            <div
+                              key={comment.interaction_id}
+                              className={styles.commentItem}
+                            >
+                              <div className={styles.commentTop}>
+                                <div className={styles.commentAuthor}>
+                                  <div className={styles.commentAvatar}>
+                                    {commenterAvatar ? (
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      <img
+                                        src={commenterAvatar}
+                                        alt={commenterName}
+                                      />
+                                    ) : (
+                                      <span>{getInitials(commenterName)}</span>
+                                    )}
+                                  </div>
+                                  <div className={styles.commentAuthorMeta}>
+                                    <strong>{commenterName}</strong>
+                                    <span>
+                                      {formatDateTimeVi(comment.created_at)}
+                                      {comment.status === "edited"
+                                        ? " · đã sửa"
+                                        : ""}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                {isOwnComment && !isEditing ? (
+                                  <div className={styles.commentControls}>
+                                    <button
+                                      type="button"
+                                      className={styles.commentLinkBtn}
+                                      onClick={() => {
+                                        setEditingCommentId(
+                                          comment.interaction_id,
+                                        );
+                                        setEditingCommentValue(
+                                          comment.comment ?? "",
+                                        );
+                                      }}
+                                    >
+                                      Sửa
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className={`${styles.commentLinkBtn} ${styles.commentDeleteBtn}`}
+                                      onClick={() =>
+                                        void handleDeleteComment(comment)
+                                      }
+                                    >
+                                      Xóa
+                                    </button>
+                                  </div>
+                                ) : null}
+                              </div>
+
+                              {isEditing ? (
+                                <div className={styles.commentEditBox}>
+                                  <textarea
+                                    rows={2}
+                                    value={editingCommentValue}
+                                    onChange={(event) =>
+                                      setEditingCommentValue(event.target.value)
+                                    }
+                                    className={styles.commentEditTextarea}
+                                  />
+                                  <div className={styles.commentEditActions}>
+                                    <button
+                                      type="button"
+                                      className={styles.smallCancelBtn}
+                                      onClick={() => {
+                                        setEditingCommentId(null);
+                                        setEditingCommentValue("");
+                                      }}
+                                    >
+                                      Hủy
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className={styles.smallSaveBtn}
+                                      disabled={
+                                        !editingCommentValue.trim() ||
+                                        interactionBusy
+                                      }
+                                      onClick={() =>
+                                        void handleSaveCommentEdit(comment)
+                                      }
+                                    >
+                                      Lưu
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <p className={styles.commentBody}>
+                                  {comment.comment ?? ""}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <form
+                      className={styles.composerRow}
+                      onSubmit={(event) => void handleAddComment(event)}
+                    >
+                      <input
+                        type="text"
+                        className={styles.composerInput}
+                        value={newComment}
+                        onChange={(event) => setNewComment(event.target.value)}
+                        placeholder={
+                          currentUserId
+                            ? "Viết bình luận của bạn…"
+                            : "Đăng nhập để tham gia bình luận…"
+                        }
+                        disabled={interactionBusy}
+                      />
+                      <button
+                        type="submit"
+                        className={styles.composerSendBtn}
+                        disabled={!newComment.trim() || interactionBusy}
+                        aria-label="Gửi bình luận"
+                      >
+                        <Send size={16} aria-hidden="true" />
+                      </button>
+                    </form>
+                  </section>
                 </div>
-              </div>
-            </article>
-          ) : null}
+              </article>
 
-          {!loading && !error && !post ? (
-            <p style={styles.helperText}>Không tìm thấy bài đăng.</p>
-          ) : null}
+              {/* Related Stories Strip */}
+              {relatedPosts.length > 0 ? (
+                <section
+                  className={styles.relatedSection}
+                  aria-label="Bài viết liên quan khác"
+                >
+                  <div className={styles.relatedHead}>
+                    <h2>Khám phá thêm từ Green Creator</h2>
+                    <Link href="/green-creators" className={styles.relatedAll}>
+                      <span>Xem tất cả</span>
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                  </div>
+                  <div className={styles.relatedGrid}>
+                    {relatedPosts.map((rel) => {
+                      const cover = getMediaItems(rel)[0] ?? "";
+                      const relBody = splitPhotoCredits(
+                        rel.content,
+                      ).body.trim();
+                      return (
+                        <Link
+                          key={rel.post_id}
+                          href={`/green-creators/${rel.post_id}`}
+                          className={styles.relatedCard}
+                        >
+                          {cover ? (
+                            <div className={styles.relatedThumb}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={cover} alt={rel.title} />
+                            </div>
+                          ) : null}
+                          <div className={styles.relatedCopy}>
+                            <strong>{rel.title}</strong>
+                            {relBody ? <p>{relBody}</p> : null}
+                            <span>
+                              {rel.author_name?.trim() ||
+                                "Thành viên GreenPlus"}{" "}
+                              · {formatDateShort(rel.created_at)}
+                            </span>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : null}
+            </>
+          )}
         </main>
-
-        <NavigationBar />
       </div>
-    </main>
+
+      {/* Mobile Sticky Xiaohongshu Comment & Interaction Bar (hidden on Desktop >= 768px) */}
+      {!loading && post ? (
+        <div
+          ref={mobileComposerRef}
+          className={styles.mobileStickyBar}
+          role="region"
+          aria-label="Bình luận và tương tác bài viết"
+        >
+          <form
+            className={styles.mobileStickyCommentForm}
+            onSubmit={(event) => void handleAddComment(event)}
+          >
+            <input
+              type="text"
+              className={styles.mobileStickyInput}
+              value={newComment}
+              onChange={(event) => setNewComment(event.target.value)}
+              placeholder={
+                currentUserId ? "Viết bình luận…" : "Đăng nhập để bình luận…"
+              }
+              disabled={interactionBusy}
+              aria-label="Viết bình luận"
+            />
+            {newComment.trim() ? (
+              <button
+                type="submit"
+                className={styles.mobileStickySendBtn}
+                disabled={interactionBusy}
+                aria-label="Gửi bình luận"
+              >
+                <Send size={15} aria-hidden="true" />
+              </button>
+            ) : null}
+          </form>
+
+          <div className={styles.mobileStickyActions}>
+            <button
+              type="button"
+              className={`${styles.mobileStickyIconBtn}${liked ? ` ${styles.mobileStickyLiked}` : ""}`}
+              disabled={interactionBusy}
+              onClick={() => void handleToggleLike()}
+              aria-label="Thích bài viết"
+              aria-pressed={liked}
+            >
+              <Heart
+                size={18}
+                fill={liked ? "currentColor" : "none"}
+                aria-hidden="true"
+              />
+              {likeCount > 0 ? <span>{likeCount}</span> : null}
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.mobileStickyIconBtn}${bookmarked ? ` ${styles.mobileStickySaved}` : ""}`}
+              disabled={interactionBusy}
+              onClick={() => void handleToggleBookmark()}
+              aria-label="Lưu bài viết"
+              aria-pressed={bookmarked}
+            >
+              <Bookmark
+                size={18}
+                fill={bookmarked ? "currentColor" : "none"}
+                aria-hidden="true"
+              />
+              {bookmarkCount > 0 ? <span>{bookmarkCount}</span> : null}
+            </button>
+
+            <button
+              type="button"
+              className={styles.mobileStickyIconBtn}
+              onClick={() =>
+                document
+                  .getElementById("post-comments")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }
+              aria-label={`Xem ${visibleComments.length} bình luận`}
+            >
+              <MessageCircle size={18} aria-hidden="true" />
+              {visibleComments.length > 0 ? (
+                <span>{visibleComments.length}</span>
+              ) : null}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Edit Post Modal */}
+      {editModalOpen && post ? (
+        <div
+          className={styles.modalBackdrop}
+          onClick={() => setEditModalOpen(false)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Chỉnh sửa bài viết"
+            className={styles.modalCard}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className={styles.modalHeader}>
+              <div>
+                <h3>Chỉnh sửa bài viết</h3>
+                <p>Toàn bộ ảnh và video hiện có sẽ được giữ nguyên.</p>
+              </div>
+              <button
+                type="button"
+                className={styles.modalCloseBtn}
+                aria-label="Đóng"
+                onClick={() => setEditModalOpen(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <form
+              className={styles.modalForm}
+              onSubmit={(event) => void handleSavePostEdit(event)}
+            >
+              <label className={styles.modalField}>
+                <div className={styles.modalLabelRow}>
+                  <span>Tiêu đề</span>
+                  <small>{editTitle.length}/200</small>
+                </div>
+                <input
+                  type="text"
+                  maxLength={200}
+                  value={editTitle}
+                  onChange={(event) => setEditTitle(event.target.value)}
+                  className={styles.modalInput}
+                />
+              </label>
+              <label className={styles.modalField}>
+                <div className={styles.modalLabelRow}>
+                  <span>Nội dung *</span>
+                  <small>{editContent.length}/1000</small>
+                </div>
+                <textarea
+                  rows={5}
+                  maxLength={1000}
+                  required
+                  value={editContent}
+                  onChange={(event) => setEditContent(event.target.value)}
+                  className={styles.modalTextarea}
+                />
+              </label>
+              <div className={styles.modalActions}>
+                <button
+                  type="button"
+                  className={styles.modalCancelBtn}
+                  onClick={() => setEditModalOpen(false)}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className={styles.modalSaveBtn}
+                  disabled={!editContent.trim() || postMutationBusy}
+                >
+                  {postMutationBusy ? "Đang lưu…" : "Lưu thay đổi"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      ) : null}
+
+      {/* Delete Confirm Modal */}
+      {deleteModalOpen && post ? (
+        <div
+          className={styles.modalBackdrop}
+          onClick={() => setDeleteModalOpen(false)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Xác nhận xóa bài viết"
+            className={`${styles.modalCard} ${styles.modalCardSmall}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className={styles.modalHeader}>
+              <div>
+                <h3>Xóa bài viết này?</h3>
+                <p>
+                  Bài viết “{post.title}” sẽ bị xóa vĩnh viễn khỏi Green
+                  Creator.
+                </p>
+              </div>
+              <button
+                type="button"
+                className={styles.modalCloseBtn}
+                aria-label="Đóng"
+                onClick={() => setDeleteModalOpen(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                className={styles.modalCancelBtn}
+                onClick={() => setDeleteModalOpen(false)}
+              >
+                Giữ lại
+              </button>
+              <button
+                type="button"
+                className={styles.modalDangerBtn}
+                disabled={postMutationBusy}
+                onClick={() => void handleDeletePost()}
+              >
+                {postMutationBusy ? "Đang xóa…" : "Xóa bài viết"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+    </div>
   );
 }

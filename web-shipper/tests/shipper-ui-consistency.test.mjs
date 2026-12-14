@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { React, render, loadComponent } from './helpers/render-component.mjs';
 
 const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -14,10 +15,17 @@ test('dashboard, profile, and scan use the same shared shell', () => {
 });
 
 test('desktop and mobile navigation share routes and active state', () => {
-  const nav = source('../src/frontend/dashboard/NavigationBar.tsx');
-  for (const page of ['/', '/scan', '/profile']) assert.ok(nav.includes(`href: "${page}"`));
-  assert.match(nav, /aria-current/);
-  assert.match(nav, /"desktop" \| "mobile"/);
+  const destinations = ['/', '/scan', '/ai/chat', '/support', '/profile'];
+  for (const [pathname, active] of [['/', '/'], ['/scan', '/scan'], ['/ai/chat', '/ai/chat'], ['/support/live', '/support'], ['/account-security', '/profile']]) {
+    const Navigation = loadComponent(new URL('../src/frontend/dashboard/NavigationBar.tsx', import.meta.url), { pathname });
+    const html = render(React.createElement(Navigation));
+    const anchors = [...html.matchAll(/<a\b([^>]*)>/g)].map(([, attributes]) => ({
+      href: attributes.match(/href="([^"]*)"/)?.[1],
+      active: attributes.includes('aria-current="page"'),
+    }));
+    assert.deepEqual(anchors.map(a => new URL(a.href, 'https://greenplus.test').pathname), destinations);
+    assert.deepEqual(anchors.filter(a => a.active).map(a => new URL(a.href, 'https://greenplus.test').pathname), [active]);
+  }
 });
 
 test('a fixed scrollbar gutter and scrolling prevent horizontal tab jumps', () => {
@@ -45,5 +53,14 @@ test('search result, map and sign-out confirmation use one modal', () => {
     assert.match(data, /import Modal/);
     assert.match(data, /<Modal\s/);
   }
-  assert.match(source('../src/frontend/shared/Modal.tsx'), /aria-modal="true"/);
+  const Dialog = loadComponent(new URL('../src/frontend/shared/ModalDialog.tsx', import.meta.url));
+  const html = render(React.createElement(Dialog, { title: 'Xác nhận đơn giao', description: 'Kiểm tra đúng người nhận.', icon: () => React.createElement('span', { 'aria-hidden': true }), onClose() {} }, 'Nội dung'));
+  assert.match(html, /<dialog\b/);
+  const titleId = html.match(/aria-labelledby="([^"]+)"/)?.[1];
+  const descriptionId = html.match(/aria-describedby="([^"]+)"/)?.[1];
+  assert.ok(titleId && html.includes(`id="${titleId}"`));
+  assert.ok(descriptionId && html.includes(`id="${descriptionId}"`));
+  assert.ok(html.includes('Xác nhận đơn giao') && html.includes('Kiểm tra đúng người nhận.'));
+  // Opening in the browser uses the native top layer, not an ARIA-only wrapper.
+  assert.match(source('../src/frontend/shared/ModalDialog.tsx'), /dialog\.showModal\(\)/);
 });

@@ -14,6 +14,14 @@ export type PaymentMethod = "cod" | "momo" | "vnpay" | "bank_transfer";
 export type ShippingStatus =
   "assigned" | "picked_up" | "delivering" | "delivered" | "unknown";
 
+export type OrderPreviewItem = {
+  product_id: string;
+  product_name: string | null;
+  image_url: string | null;
+  quantity: number;
+  price: number;
+};
+
 export type OrderSummary = {
   order_id: string;
   order_date: string;
@@ -31,6 +39,8 @@ export type OrderSummary = {
   note: string | null;
   created_at: string;
   preview_images: string[];
+  preview_items?: OrderPreviewItem[];
+  item_count?: number;
 };
 
 export type PaymentHistoryItem = {

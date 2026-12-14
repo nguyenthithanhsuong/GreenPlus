@@ -1,19 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8');
-test('theme controls live inside account settings and wrap at narrow widths',()=>{
- const css=read('packages/support-ui/theme.css');
- assert.doesNotMatch(css,/gp-theme-switcher|gp-theme-trigger/);
- assert.match(css,/\.gp-theme-options\s*\{[^}]*flex-wrap:\s*wrap/);
- for(const p of ['web-admin/frontend/settings/SettingsManagement.tsx','web-client/frontend/profile/components/ProfileMenuPage.tsx','web-shipper/src/frontend/profile/Profile.tsx']) assert.match(read(p),/<ThemeSettings \/>/);
- assert.match(read('packages/support-ui/ThemePreferences.tsx'),/return null;[\s\S]*export function ThemeSettings/);
+
+const root = new URL('../', import.meta.url);
+const read = path => readFileSync(new URL(path, root), 'utf8');
+
+test('appearance control stays in settings with a touch target and visible keyboard focus', () => {
+  const css = read('packages/support-ui/theme.css');
+  assert.match(css, /\.gp-theme-option\s*\{[^}]*min-height:\s*76px/);
+  assert.match(css, /\.gp-theme-option:has\(input:focus-visible\)\s*\{[^}]*outline:/);
+  assert.doesNotMatch(css, /\.gp-theme-switcher\s*\{/);
+  const control = read('packages/support-ui/ThemePreferences.tsx');
+  assert.match(control, /type="radio"/);
+  assert.match(control, /id: "system"/);
 });
-test('public responsive E2E verifies no floating control and persisted theme',()=>{
- const e2e=read('tests/e2e/theme-preferences.spec.ts');
- assert.match(e2e,/\[390,768,1366\]/);
- assert.match(e2e,/data-gp-theme-control/);
- assert.match(e2e,/toHaveCount\(0\)/);
- assert.match(e2e,/greenplus.theme.v1/);
- assert.doesNotMatch(e2e,/force\s*:\s*true/);
+
+test('profile E2E checks rendered colors and an accessible toggle, without force click', () => {
+  const e2e = read('tests/e2e/client-profile-appearance.spec.ts');
+  assert.match(e2e, /expect\(choice\)\.toBeInViewport\(\)/);
+  assert.match(e2e, /toHaveCSS\("background-color"/);
+  assert.match(e2e, /toBeGreaterThanOrEqual\(4\.5\)/);
+  assert.doesNotMatch(e2e, /force\s*:\s*true/);
 });

@@ -1,13 +1,12 @@
 "use client";
 
-import {useState} from "react";
-import Link from "next/link";
+import { useState } from "react";
 import { useAuthStore } from "../../../src/lib/stores/authStore";
-import NavigationBar from "../../dashboard/components/NavigationBar";
+import typography from "./CustomerProfileUtilities.module.css";
+import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
 import {
   SCREEN_BACKGROUND_GRADIENT,
   SCREEN_CONTENT_PADDING_X,
-  SCREEN_HEADER_PADDING_X,
   SCREEN_MAX_WIDTH_PX,
   SCREEN_SIDE_PADDING_PX,
 } from "../../shared/screen.styles";
@@ -22,40 +21,57 @@ const styles: Record<string, React.CSSProperties> = {
     width: "100%",
     maxWidth: SCREEN_MAX_WIDTH_PX,
     minHeight: "100vh",
-    background: "#FFFFFF",
+    background: "var(--gp-canvas)",
+    color: "var(--gp-on-surface)",
     margin: "0 auto",
     boxSizing: "border-box",
     display: "flex",
     flexDirection: "column",
-    boxShadow: "0px 4px 12px rgba(0,0,0,0.1)",
-    fontFamily: "'Inter', sans-serif",
-  },
-  topNav: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: `12px ${SCREEN_HEADER_PADDING_X}`,
-    height: "48px",
-    flexShrink: 0,
-  },
-  title: {
-    margin: 0,
-    fontSize: "20px",
-    fontWeight: 700,
-    color: "#1E1E1E",
-  },
-  backLink: {
-    width: "24px",
-    height: "24px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#1E1E1E",
-    textDecoration: "none",
+    fontFamily: "var(--gp-font-sans)",
   },
   main: {
     flex: 1,
-    padding: `16px ${SCREEN_CONTENT_PADDING_X} 120px`,
+    width: "100%",
+    maxWidth: "560px",
+    marginInline: "auto",
+    padding: `20px ${SCREEN_CONTENT_PADDING_X} 120px`,
+  },
+  card: {
+    borderRadius: "var(--gp-radius-card)",
+    border: "1px solid var(--gp-outline)",
+    background: "var(--gp-surface)",
+    padding: "20px",
+    display: "flex",
+    flexDirection: "column",
+    gap: "14px",
+  },
+  subtitle: {
+    margin: 0,
+    fontSize: "var(--gp-customer-type-size-14)",
+    lineHeight: "20px",
+    color: "var(--gp-muted-text)",
+  },
+  input: {
+    width: "100%",
+    boxSizing: "border-box",
+    minHeight: "46px",
+    borderRadius: "var(--gp-radius-control)",
+    border: "1px solid var(--gp-outline)",
+    background: "var(--gp-surface-muted)",
+    color: "var(--gp-on-surface)",
+    padding: "10px 14px",
+    fontSize: "var(--gp-customer-type-size-14)",
+  },
+  submitButton: {
+    minHeight: "46px",
+    padding: "10px 20px",
+    borderRadius: "12px",
+    border: "none",
+    background: "var(--gp-primary)",
+    color: "var(--gp-on-primary)",
+    fontSize: "var(--gp-customer-type-size-14)",
+    fontWeight: "var(--gp-customer-type-button-weight)",
+    cursor: "pointer",
   },
 };
 
@@ -80,7 +96,7 @@ export default function ProfileChangePassword() {
     }
 
     if (newPassword !== confirmPassword) {
-      setError("New password and confirm password do not match.");
+      setError("Mật khẩu mới và mật khẩu xác nhận không khớp.");
       return;
     }
 
@@ -125,73 +141,61 @@ export default function ProfileChangePassword() {
   };
 
   return (
-    <div style={styles.page}>
+    <div className={typography.page} style={styles.page}>
       <div style={styles.container}>
-        <header style={styles.topNav}>
-          <Link
-            href="/profile"
-            style={styles.backLink}
-            aria-label="Quay lại hồ sơ"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M15 18L9 12L15 6"
-                stroke="#1E1E1E"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </Link>
-          <h1 style={styles.title}>Đổi mật khẩu</h1>
-          <div style={{ width: "24px" }} />
-        </header>
+        <StorefrontPageHeader
+          title="Đổi mật khẩu"
+          backHref="/profile"
+          backLabel="Quay lại hồ sơ"
+        />
 
         <main style={styles.main}>
-          <section className="rounded-xl border border-slate-300 bg-white p-5 shadow-sm">
-            <p className="mb-4 text-sm text-gray-600">
-              Đổi mật khẩu để giữ cho tài khoản của bạn an toàn.
+          <section style={styles.card}>
+            <p style={styles.subtitle}>
+              Đổi mật khẩu định kỳ để giữ an toàn cho tài khoản của bạn.
             </p>
 
-            <div className="flex w-full flex-col gap-4">
-              <div className="flex w-full flex-col gap-4">
-                <input
-                  value={currentPassword}
-                  onChange={(event) => setCurrentPassword(event.target.value)}
-                  placeholder="Mật khẩu hiện tại"
-                  type="password"
-                  className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
-                />
+            <input
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+              placeholder="Mật khẩu hiện tại"
+              type="password"
+              autoComplete="current-password"
+              style={styles.input}
+            />
 
-                <input
-                  value={newPassword}
-                  onChange={(event) => setNewPassword(event.target.value)}
-                  placeholder="Mật khẩu mới"
-                  type="password"
-                  className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
-                />
+            <input
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              placeholder="Mật khẩu mới"
+              type="password"
+              autoComplete="new-password"
+              style={styles.input}
+            />
 
-                <input
-                  value={confirmPassword}
-                  onChange={(event) => setConfirmPassword(event.target.value)}
-                  placeholder="Xác nhận mật khẩu mới"
-                  type="password"
-                  className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
-                />
-              </div>
-            </div>
+            <input
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              placeholder="Xác nhận mật khẩu mới"
+              type="password"
+              autoComplete="new-password"
+              style={styles.input}
+            />
 
             {error && (
-              <p className="mt-3 text-sm font-medium text-red-600">{error}</p>
+              <p role="alert" style={{ margin: 0, fontSize: "var(--gp-customer-type-size-13)", fontWeight: "var(--gp-customer-type-weight-600)", color: "var(--gp-danger)" }}>
+                {error}
+              </p>
             )}
             {result?.updated && (
-              <p className="mt-3 text-sm font-medium text-green-600">
+              <p role="status" style={{ margin: 0, fontSize: "var(--gp-customer-type-size-13)", fontWeight: "var(--gp-customer-type-weight-600)", color: "var(--gp-success)" }}>
                 Mật khẩu đã được thay đổi thành công!
               </p>
             )}
 
-            <div className="mt-5 flex flex-wrap gap-2">
+            <div>
               <button
+                type="button"
                 onClick={() => void changePassword()}
                 disabled={
                   loading ||
@@ -199,15 +203,22 @@ export default function ProfileChangePassword() {
                   !newPassword ||
                   !confirmPassword
                 }
-                className="rounded bg-rose-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-rose-800 disabled:opacity-60"
+                style={{
+                  ...styles.submitButton,
+                  opacity:
+                    loading ||
+                    !currentPassword ||
+                    !newPassword ||
+                    !confirmPassword
+                      ? 0.55
+                      : 1,
+                }}
               >
-                {loading ? "Đang lưu..." : "Đổi mật khẩu"}
+                {loading ? "Đang cập nhật..." : "Đổi mật khẩu"}
               </button>
             </div>
           </section>
         </main>
-
-        <NavigationBar />
       </div>
     </div>
   );

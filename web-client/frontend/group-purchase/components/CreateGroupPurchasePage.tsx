@@ -11,10 +11,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/lib/stores/authStore";
 import NavigationBar from "../../dashboard/components/NavigationBar";
+import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
 import {
   SCREEN_BACKGROUND_GRADIENT,
   SCREEN_CONTENT_PADDING_X,
-  SCREEN_HEADER_PADDING_X,
   SCREEN_MAX_WIDTH_PX,
   SCREEN_SIDE_PADDING_PX,
 } from "../../shared/screen.styles";
@@ -26,140 +26,131 @@ type Product = {
 
 const styles: Record<string, React.CSSProperties> = {
   page: {
-    minHeight: "100vh",
+    minHeight: "100dvh",
     background: SCREEN_BACKGROUND_GRADIENT,
     padding: `0 ${SCREEN_SIDE_PADDING_PX}`,
   },
   container: {
     width: "100%",
     maxWidth: SCREEN_MAX_WIDTH_PX,
-    minHeight: "100vh",
-    background: "#FFFFFF",
+    minHeight: "100dvh",
+    background: "var(--gp-canvas)",
+    color: "var(--gp-on-surface)",
     margin: "0 auto",
     boxSizing: "border-box",
     display: "flex",
     flexDirection: "column",
-    boxShadow: "0px 4px 12px rgba(0,0,0,0.1)",
-  },
-  topNav: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: `12px ${SCREEN_HEADER_PADDING_X}`,
-    height: "48px",
-    flexShrink: 0,
-  },
-  title: {
-    margin: 0,
-    fontSize: "20px",
-    fontWeight: 700,
-    color: "#1E1E1E",
-  },
-  backLink: {
-    width: "24px",
-    height: "24px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#1E1E1E",
-    textDecoration: "none",
+    fontFamily: "var(--gp-font-sans)",
   },
   mainContent: {
     flex: 1,
+    width: "100%",
+    maxWidth: "740px",
+    marginInline: "auto",
     padding: `20px ${SCREEN_CONTENT_PADDING_X} 120px`,
+    boxSizing: "border-box",
     display: "flex",
     flexDirection: "column",
     gap: "16px",
   },
   section: {
-    borderRadius: "16px",
-    border: "1px solid #E5E7EB",
-    background: "#FFFFFF",
-    padding: "16px",
+    borderRadius: "var(--gp-radius-card)",
+    border: "1px solid var(--gp-outline)",
+    background: "var(--gp-surface)",
+    padding: "22px",
     display: "flex",
     flexDirection: "column",
-    gap: "12px",
+    gap: "14px",
   },
   sectionTitle: {
     margin: 0,
-    fontSize: "16px",
-    fontWeight: 700,
-    color: "#1A4331",
+    fontSize: "17px",
+    fontWeight: 750,
+    color: "var(--gp-on-surface)",
   },
   formGroup: {
     display: "flex",
     flexDirection: "column",
     gap: "6px",
+    marginBottom: "14px",
   },
   label: {
     margin: 0,
     fontSize: "13px",
     fontWeight: 600,
-    color: "#374151",
+    color: "var(--gp-on-surface)",
   },
   input: {
     borderRadius: "12px",
-    border: "1px solid #D1D5DB",
-    padding: "10px 12px",
+    border: "1px solid var(--gp-outline)",
+    background: "var(--gp-surface-muted)",
+    padding: "11px 14px",
     fontSize: "14px",
-    color: "#111827",
+    color: "var(--gp-on-surface)",
     outline: "none",
     fontFamily: "inherit",
   },
   select: {
     borderRadius: "12px",
-    border: "1px solid #D1D5DB",
-    padding: "10px 12px",
+    border: "1px solid var(--gp-outline)",
+    background: "var(--gp-surface-muted)",
+    padding: "11px 14px",
     fontSize: "14px",
-    color: "#111827",
+    color: "var(--gp-on-surface)",
     outline: "none",
     fontFamily: "inherit",
   },
   hint: {
     margin: 0,
-    fontSize: "12px",
-    color: "#6B7280",
+    fontSize: "12.5px",
+    color: "var(--gp-muted-text)",
     lineHeight: "18px",
   },
   messageSuccess: {
     margin: 0,
-    padding: "12px",
+    padding: "12px 14px",
     borderRadius: "12px",
-    background: "#ECFDF5",
-    color: "#065F46",
-    fontSize: "14px",
+    border: "1px solid var(--gp-accent-ring, var(--gp-primary))",
+    background: "var(--gp-accent-soft)",
+    color: "var(--gp-accent-text)",
+    fontSize: "13.5px",
+    fontWeight: 600,
   },
   messageError: {
     margin: 0,
-    padding: "12px",
+    padding: "12px 14px",
     borderRadius: "12px",
-    background: "#FEE2E2",
-    color: "#B91C1C",
-    fontSize: "14px",
+    border: "1px solid var(--gp-danger, #dc2626)",
+    background: "var(--gp-danger-soft, rgba(220, 38, 38, 0.1))",
+    color: "var(--gp-danger, #dc2626)",
+    fontSize: "13.5px",
+    fontWeight: 600,
   },
   buttonGroup: {
     display: "flex",
-    gap: "8px",
-    marginTop: "8px",
+    gap: "10px",
+    marginTop: "10px",
   },
   button: {
     flex: 1,
-    padding: "12px 16px",
+    minHeight: "44px",
+    padding: "0 18px",
     borderRadius: "12px",
     border: "none",
-    background: "#51B788",
-    color: "#FFFFFF",
+    background: "var(--gp-primary)",
+    color: "var(--gp-on-primary)",
     fontSize: "14px",
-    fontWeight: 600,
+    fontWeight: 700,
     cursor: "pointer",
   },
   buttonSecondary: {
     flex: 1,
-    padding: "12px 16px",
+    minHeight: "44px",
+    padding: "0 18px",
     borderRadius: "12px",
-    border: "1px solid #D1D5DB",
-    background: "#FFFFFF",
-    color: "#1F2937",
+    border: "1px solid var(--gp-outline)",
+    background: "var(--gp-surface-muted)",
+    color: "var(--gp-on-surface)",
     fontSize: "14px",
     fontWeight: 600,
     cursor: "pointer",
@@ -167,7 +158,7 @@ const styles: Record<string, React.CSSProperties> = {
   loading: {
     margin: 0,
     fontSize: "14px",
-    color: "#6B7280",
+    color: "var(--gp-muted-text)",
     textAlign: "center" as const,
   },
 };
@@ -307,26 +298,12 @@ export default function CreateGroupPurchasePage() {
   return (
     <div style={styles.page}>
       <div style={styles.container}>
-        <header style={styles.topNav}>
-          <button
-            type="button"
-            style={styles.backLink}
-            onClick={handleCancel}
-            aria-label="Quay lại"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M15 18L9 12L15 6"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-          <h1 style={styles.title}>Tạo nhóm mua chung</h1>
-          <div style={{ width: "24px" }} />
-        </header>
+        <StorefrontPageHeader
+          title="Tạo nhóm mua chung"
+          description="Mời bạn bè cùng mua để nhận mức giá ưu đãi hơn."
+          onBack={handleCancel}
+          backLabel="Quay lại"
+        />
 
         <CommerceStorePicker />
 
@@ -337,19 +314,21 @@ export default function CreateGroupPurchasePage() {
                 style={{
                   padding: "16px",
                   borderRadius: "12px",
-                  background: "#FEE2E2",
-                  color: "#B91C1C",
+                  border: "1px solid var(--gp-danger, #dc2626)",
+                  background: "var(--gp-danger-soft, rgba(220, 38, 38, 0.1))",
+                  color: "var(--gp-danger, #dc2626)",
                   textAlign: "center" as const,
                 }}
               >
-                <p style={{ margin: 0, marginBottom: "8px" }}>
+                <p style={{ margin: 0, marginBottom: "8px", fontWeight: 600 }}>
                   Bạn cần đăng nhập để tạo nhóm mua chung
                 </p>
                 <Link
                   href="/login"
                   style={{
-                    color: "#B91C1C",
+                    color: "var(--gp-danger, #dc2626)",
                     textDecoration: "underline",
+                    fontWeight: 700,
                     cursor: "pointer",
                   }}
                 >

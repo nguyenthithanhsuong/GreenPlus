@@ -1,4 +1,5 @@
 import { AppError } from "../../core/errors";
+import { CommunityPostRepository } from "./community-post.repository";
 import {
   CreateCommunityPostInteractionInput,
   DeleteCommunityPostInteractionInput,
@@ -12,6 +13,7 @@ import {
 
 export class CommunityPostInteractionService {
   private readonly repository = new CommunityPostInteractionRepository();
+  private readonly postRepository = new CommunityPostRepository();
 
   async listByPostId(
     postId: string,
@@ -21,7 +23,19 @@ export class CommunityPostInteractionService {
     }
 
     const rows = await this.repository.listByPostId(postId.trim());
-    return rows.map(toCommunityPostInteractionSummary);
+    const summaries = rows.map(toCommunityPostInteractionSummary);
+    const profiles = await this.postRepository
+      .listAuthorProfiles(summaries.map((item) => item.user_id))
+      .catch(() => ({} as Record<string, { name: string | null; image_url: string | null }>));
+
+    return summaries.map((item) => {
+      const profile = profiles[item.user_id];
+      return {
+        ...item,
+        author_name: profile?.name ?? null,
+        author_avatar: profile?.image_url ?? null,
+      };
+    });
   }
 
   async addInteraction(

@@ -1,6 +1,7 @@
 import { readOwnedAddress } from "../../../../../backend/modules/addresses/saved-address.mjs";
 import { getSupabaseServer } from "../../../../../backend/core/supabase";
-import { resolveDeliveryAddress, LocationError } from '../../../../../../packages/location/index.mjs';
+import { LocationError } from '../../../../../../packages/location/index.mjs';
+import { resolveCustomerAddressFallback } from '../../../../../backend/modules/addresses/vn-address-resolver';
 import { requireCustomerIdentity } from '../../../../../backend/core/request-auth';
 import { resolveStoreContext } from '../../../../../backend/core/store-context';
 import { shippingQuote } from '../../../../../backend/modules/shipping/shipping.service';
@@ -15,7 +16,7 @@ export async function POST(request:Request) {
     if(input.deliveryAddressId===undefined&&(typeof input.deliveryAddress!=='string'||input.deliveryAddress.length<12||input.deliveryAddress.length>255))
       return Response.json({error:'Nhập địa chỉ giao hàng hợp lệ'}, {status:400});
     const store=await resolveStoreContext(input.storeId,identity);
-    const location=input.deliveryAddressId===undefined?await resolveDeliveryAddress(input.deliveryAddress):await readOwnedAddress(getSupabaseServer(),identity.userId,input.deliveryAddressId);
+    const location=input.deliveryAddressId===undefined?await resolveCustomerAddressFallback(input.deliveryAddress ?? ''):await readOwnedAddress(getSupabaseServer(),identity.userId,input.deliveryAddressId);
     const quote=await shippingQuote(store.storeId,{latitude:location.latitude,longitude:location.longitude});
     return Response.json({fee:quote.fee,distanceKm:quote.distance_km,distanceKind:quote.distance_kind,currency:'VND'}, {headers:{'Cache-Control':'no-store'}});
   } catch(error) {

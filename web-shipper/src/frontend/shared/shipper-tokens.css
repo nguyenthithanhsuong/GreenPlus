@@ -1,0 +1,37 @@
+/* Shipper-only role tokens. Values follow the approved Customer roles.
+   Declarations alone do not migrate legacy content or other GreenPlus portals. */
+body {
+  --gp-shipper-type-page-size: clamp(18px, 1.6vw, 20px);
+  --gp-shipper-type-heading-weight: 700;
+  --gp-shipper-type-description-size: 13px;
+  --gp-shipper-type-label-size: 12px;
+  --gp-shipper-type-navigation-size: 10.5px;
+  --gp-shipper-type-navigation-wide-size: 14px;
+  --gp-shipper-type-dialog-title-size: 16px;
+  --gp-shipper-type-button-size: 13px;
+  --gp-shipper-type-button-weight: 700;
+  --gp-shipper-type-input-size: 16px;
+  --gp-shipper-touch-target: 44px;
+  --gp-shipper-navigation-height: 68px;
+  /* Batch 2: task list only; earlier shell/dialog roles stay unchanged. */
+  --gp-shipper-type-section-size: 15px;
+  --gp-shipper-type-task-code-size: 14px;
+  --gp-shipper-type-task-name-size: 14.5px;
+  --gp-shipper-type-task-name-wide-size: 15.5px;
+  --gp-shipper-type-task-address-size: 14px;
+  --gp-shipper-type-task-amount-size: 15px;
+  --gp-shipper-type-status-size: 13px;
+  --gp-shipper-picked-up: #7040a0;
+  --gp-shipper-picked-up-soft: #f3ecfa;
+}
+
+:root[data-gp-theme="dark"] body {
+  --gp-shipper-picked-up: #d8b4fe;
+  --gp-shipper-picked-up-soft: #352343;
+}
+
+@media (max-width: 640px) {
+  body {
+    --gp-shipper-type-page-size: 18px;
+  }
+}

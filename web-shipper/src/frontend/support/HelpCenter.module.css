@@ -1,0 +1,88 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  margin-bottom: 12px;
+  color: var(--gp-accent-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.grid {
+  display: grid;
+  gap: 14px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--gp-outline);
+  border-radius: var(--gp-radius-card);
+  background: var(--gp-surface);
+  box-shadow: var(--gp-shadow);
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.title span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  background: var(--gp-accent-soft);
+  color: var(--gp-accent-text);
+}
+.title h2,
+.note h2 {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.4;
+  margin: 0;
+  color: var(--gp-on-surface);
+}
+.card p,
+.note p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--gp-muted-text);
+  margin: 12px 0;
+}
+.card a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: auto;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--gp-accent-soft);
+  color: var(--gp-accent-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.note {
+  padding: 16px;
+  margin-top: 16px;
+  border-inline-start: 3px solid var(--gp-info);
+  background: var(--gp-info-soft);
+  border-radius: 10px;
+}
+.note p {
+  margin-bottom: 0;
+}
+.card a:focus-visible,
+.back:focus-visible {
+  outline: 2px solid var(--gp-accent);
+  outline-offset: 3px;
+}
+@media (min-width: 800px) {
+  .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}

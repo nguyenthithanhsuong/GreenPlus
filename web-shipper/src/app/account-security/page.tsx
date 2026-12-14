@@ -1,4 +1,6 @@
-"use client";
-import AccountSecurity from "../../../../packages/support-ui/AccountSecurity";
-import { useRouter } from "next/navigation";
-export default function Page(){const router=useRouter();return <AccountSecurity onLogin={data=>{void data;router.replace("/");router.refresh();}}/>;}
+import ShipperAccountSecurity from "../../frontend/profile/ShipperAccountSecurity";
+
+// Public entry also handles password reset links and the Google/OTP callback.
+export default function Page() {
+  return <ShipperAccountSecurity />;
+}

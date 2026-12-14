@@ -1,32 +1,45 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
   AlertCircle,
   CalendarCheck2,
   CheckCheck,
   CheckCircle2,
-  ClipboardList,
+  Copy,
   Clock3,
+  Info,
   LoaderCircle,
   MapPin,
+  MessageCircle,
   Navigation2,
   PackageCheck,
   RefreshCw,
   Truck,
-  Wallet,
+  UserRound,
 } from "lucide-react";
 import ShipperShell from "../shared/ShipperShell";
 import Modal from "../shared/Modal";
 import StatusBadge from "../shared/StatusBadge";
 import type { Delivery } from "../../lib/delivery-types";
+import { orderDeliveries } from "../../lib/delivery-order.mjs";
+import { orderSupportHref, supportId } from "../../lib/support-navigation.mjs";
+import styles from "./Dashboard.module.css";
 
 const DeliveryMapPanel = dynamic(() => import("../map/DeliveryMapPanel"), {
   ssr: false,
 });
-
 type Tab = "assigned" | "in_progress" | "delivered";
 const nextStatus: Record<Delivery["status"], Delivery["status"] | null> = {
   assigned: "picked_up",
@@ -34,9 +47,15 @@ const nextStatus: Record<Delivery["status"], Delivery["status"] | null> = {
   delivering: "delivered",
   delivered: null,
 };
+const actionLabel: Record<Delivery["status"], string> = {
+  assigned: "Xác nhận đã lấy hàng",
+  picked_up: "Bắt đầu giao",
+  delivering: "Giao thành công",
+  delivered: "Đã giao",
+};
 const tabs = [
   { key: "assigned", label: "Chờ lấy", icon: Clock3 },
-  { key: "in_progress", label: "Đang giao", icon: Truck },
+  { key: "in_progress", label: "Đang thực hiện", icon: Truck },
   { key: "delivered", label: "Lịch sử", icon: CheckCheck },
 ] as const;
 const money = (value: number) =>
@@ -45,100 +64,273 @@ const money = (value: number) =>
     currency: "VND",
     maximumFractionDigits: 0,
   }).format(value);
+const isTab = (value: string | null): value is Tab =>
+  tabs.some((tab) => tab.key === value);
+const desktopQuery = "(min-width: 1200px)";
+const subscribeDesktop = (callback: () => void) => {
+  const media = window.matchMedia(desktopQuery);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+};
+const desktopSnapshot = () => window.matchMedia(desktopQuery).matches;
+const serverDesktopSnapshot = () => false;
 
 export default function Dashboard() {
+  const desktop = useSyncExternalStore(
+    subscribeDesktop,
+    desktopSnapshot,
+    serverDesktopSnapshot,
+  );
   const router = useRouter();
+  const id = useId();
   const [items, setItems] = useState<Delivery[]>([]);
-  const loadInFlight = useRef(false);
-  const [name, setName] = useState("Shipper");
+  const itemsRef = useRef<Delivery[]>([]);
+  const readController = useRef<AbortController | null>(null);
+  const readVersion = useRef(0);
+  const mounted = useRef(false);
+  const mutationInFlight = useRef(false);
   const [adminPreview, setAdminPreview] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [notice, setNotice] = useState("");
   const [tab, setTab] = useState<Tab>("assigned");
+  const tabButtons = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   const [mapOrder, setMapOrder] = useState<string | null>(null);
+  const mapTrigger = useRef<HTMLButtonElement | null>(null);
   const [confirmDelivery, setConfirmDelivery] = useState<Delivery | null>(null);
+  const [confirmationError, setConfirmationError] = useState("");
+  const [confirmationBlocked, setConfirmationBlocked] = useState(false);
 
   const load = useCallback(
     async (silent = false) => {
-      if (loadInFlight.current) return;
-      loadInFlight.current = true;
+      if (readController.current || mutationInFlight.current) return;
+      const controller = new AbortController();
+      readController.current = controller;
+      const version = ++readVersion.current;
       if (silent) setRefreshing(true);
       else setLoading(true);
       try {
         const [auth, list] = await Promise.all([
-          fetch("/api/auth/me", { cache: "no-store" }),
-          fetch("/api/shipper/deliveries", { cache: "no-store" }),
+          fetch("/api/auth/me", {
+            cache: "no-store",
+            signal: controller.signal,
+          }),
+          fetch("/api/shipper/deliveries", {
+            cache: "no-store",
+            signal: controller.signal,
+          }),
         ]);
+        if (!mounted.current || version !== readVersion.current) return;
         if (auth.status === 401 || list.status === 401) {
           router.replace("/login");
           return;
         }
         const [profile, data] = await Promise.all([auth.json(), list.json()]);
+        if (!mounted.current || version !== readVersion.current) return;
         if (!auth.ok || !list.ok)
           throw new Error(
             data.error || profile.error || "Không tải được danh sách giao hàng",
           );
-        setName(profile.user?.name || "Shipper");
+        if (!Array.isArray(data.items))
+          throw new Error(
+            "Dữ liệu danh sách giao hàng không hợp lệ. Vui lòng tải lại.",
+          );
         setAdminPreview(profile.user?.role_name === "admin");
-        setItems(Array.isArray(data.items) ? data.items : []);
-        setError("");
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Không tải được đơn hàng");
+        itemsRef.current = data.items;
+        setItems(data.items);
+        setHasLoaded(true);
+        setLoadError("");
+      } catch (error) {
+        if (
+          !mounted.current ||
+          controller.signal.aborted ||
+          version !== readVersion.current
+        )
+          return;
+        setLoadError(
+          error instanceof Error ? error.message : "Không tải được đơn hàng",
+        );
       } finally {
-        loadInFlight.current = false;
-        setLoading(false);
-        setRefreshing(false);
+        if (mounted.current && version === readVersion.current) {
+          readController.current = null;
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [router],
   );
 
   useEffect(() => {
+    mounted.current = true;
+    const restoreTab = () => {
+      const params = new URLSearchParams(window.location.search);
+      const saved = params.get("tab");
+      setTab(isTab(saved) ? saved : "assigned");
+      setMapOrder(supportId(params.get("map")) ? params.get("map") : null);
+    };
+    restoreTab();
     void load();
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void load(true);
     }, 20000);
-    const onVisible=()=>{
-      if(document.visibilityState === "visible") void load(true);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load(true);
     };
-    document.addEventListener("visibilitychange",onVisible);
-    return () => {window.clearInterval(timer);document.removeEventListener("visibilitychange",onVisible);};
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("popstate", restoreTab);
+    return () => {
+      mounted.current = false;
+      readVersion.current += 1;
+      readController.current?.abort();
+      readController.current = null;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("popstate", restoreTab);
+    };
   }, [load]);
 
+  function selectTab(key: Tab) {
+    setTab(key);
+    setMapOrder(null);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", key);
+    url.searchParams.delete("map");
+    window.history.replaceState(
+      null,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }
+  async function copyOrderCode(orderId: string) {
+    try {
+      await navigator.clipboard.writeText(orderId);
+      if (mounted.current)
+        setNotice(`Đã sao chép mã đầy đủ của đơn #${orderId.slice(0, 8)}.`);
+    } catch {
+      if (mounted.current)
+        setNotice(`Chưa sao chép tự động được. Mã đơn đầy đủ: ${orderId}`);
+    }
+  }
+  function navigateTabs(
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+    let next = index;
+    if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+    else if (event.key === "ArrowLeft")
+      next = (index + tabs.length - 1) % tabs.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    selectTab(tabs[next].key);
+    tabButtons.current[tabs[next].key]?.focus();
+  }
+
   async function advance(item: Delivery, confirmed = false) {
-    const next = nextStatus[item.status];
-    if (!next || busyId) return;
-    if (next === "delivered" && !confirmed) {
-      setConfirmDelivery(item);
+    if (adminPreview || mutationInFlight.current) return;
+    const current = itemsRef.current.find(
+      (entry) => entry.order_id === item.order_id,
+    );
+    if (!current || current.status !== item.status) {
+      const message =
+        "Trạng thái đơn đã thay đổi. Hãy kiểm tra lại trước khi xác nhận.";
+      if (confirmed) {
+        setConfirmationError(message);
+        setConfirmationBlocked(true);
+      } else setActionError(message);
+      void load(true);
       return;
     }
-    setBusyId(item.order_id);
-    setError("");
+    const next = nextStatus[current.status];
+    if (!next) return;
+    if (next === "delivered" && !confirmed) {
+      setConfirmationError("");
+      setConfirmationBlocked(false);
+      setConfirmDelivery(current);
+      return;
+    }
+    mutationInFlight.current = true;
+    // An older list response must never undo the status returned by this write.
+    readVersion.current += 1;
+    readController.current?.abort();
+    readController.current = null;
+    setRefreshing(false);
+    setBusyId(current.order_id);
+    setActionError("");
+    setConfirmationError("");
+    setNotice("");
+    let failed = false;
     try {
       const response = await fetch(
-        `/api/shipper/deliveries/${encodeURIComponent(item.order_id)}/status`,
+        `/api/shipper/deliveries/${encodeURIComponent(current.order_id)}/status`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ currentStatus: item.status, status: next }),
+          body: JSON.stringify({ currentStatus: current.status, status: next }),
         },
       );
       const data = await response.json();
+      if (!mounted.current) return;
       if (response.status === 401) {
         router.replace("/login");
         return;
       }
-      if (!response.ok) throw new Error(data.error || "Cập nhật thất bại");
-      setItems((old) =>
-        old.map((entry) => (entry.order_id === item.order_id ? data : entry)),
+      if (!response.ok) {
+        if (confirmed && response.status === 409) setConfirmationBlocked(true);
+        throw new Error(
+          data.error || "Không cập nhật được đơn. Vui lòng thử lại.",
+        );
+      }
+      if (
+        data.order_id !== current.order_id ||
+        data.delivery_id !== current.delivery_id ||
+        data.status !== next
+      ) {
+        throw new Error(
+          "Chưa xác minh được kết quả cập nhật. Hãy tải lại danh sách trước khi thao tác tiếp.",
+        );
+      }
+      itemsRef.current = itemsRef.current.map((entry) =>
+        entry.order_id === current.order_id ? data : entry,
       );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Cập nhật thất bại");
-      await load(true);
+      setItems(itemsRef.current);
+      setConfirmDelivery(null);
+      setNotice(
+        `${next === "picked_up" ? "Đã xác nhận lấy hàng" : next === "delivering" ? "Đã bắt đầu giao" : "Đã xác nhận giao thành công"} đơn #${current.order_id.slice(0, 8)} · ${current.customer_name}.`,
+      );
+      // A successful transition may remove the focused card from its current tab.
+      requestAnimationFrame(() => {
+        if (mounted.current && document.activeElement === document.body) {
+          const selected = new URLSearchParams(window.location.search).get(
+            "tab",
+          );
+          tabButtons.current[isTab(selected) ? selected : "assigned"]?.focus({
+            preventScroll: true,
+          });
+        }
+      });
+    } catch (error) {
+      failed = true;
+      if (mounted.current) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : "Cập nhật thất bại. Vui lòng thử lại.";
+        if (confirmed) setConfirmationError(message);
+        else setActionError(message);
+      }
     } finally {
-      setBusyId(null);
+      mutationInFlight.current = false;
+      if (mounted.current) {
+        setBusyId(null);
+        if (failed) void load(true);
+      }
     }
   }
 
@@ -149,226 +341,356 @@ export default function Dashboard() {
     ).length,
     delivered: items.filter((item) => item.status === "delivered").length,
   };
-  const visible = items.filter((item) =>
-    tab === "assigned"
-      ? item.status === "assigned"
-      : tab === "delivered"
-        ? item.status === "delivered"
-        : item.status === "picked_up" || item.status === "delivering",
+  const visible = orderDeliveries(
+    items.filter((item) =>
+      tab === "assigned"
+        ? item.status === "assigned"
+        : tab === "delivered"
+          ? item.status === "delivered"
+          : item.status === "picked_up" || item.status === "delivering",
+    ),
+    tab === "delivered",
   );
+  const initialPending = !hasLoaded && (loading || refreshing);
+  const pendingCount = counts.assigned + counts.in_progress;
+  const latestConfirmation = confirmDelivery
+    ? items.find((item) => item.order_id === confirmDelivery.order_id)
+    : null;
+  const confirmationChanged =
+    !!confirmDelivery && latestConfirmation?.status !== "delivering";
+  const mapDelivery = items.find((item) => item.order_id === mapOrder);
+  useEffect(() => {
+    if (!hasLoaded) return;
+    const id = window.location.hash.slice(1);
+    if (!/^order-[0-9a-f-]{36}$/i.test(id)) return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(id);
+      target?.scrollIntoView({ block: "center" });
+      target?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hasLoaded, tab]);
 
   return (
     <ShipperShell
       title="Đơn giao của tôi"
       description="Theo dõi và xử lý các đơn hàng được phân công"
       icon="orders"
+      summary={<>
+
+                {initialPending ? (
+                  "Đang tải đơn được phân công…"
+                ) : !hasLoaded ? (
+                  "Chưa tải được danh sách"
+                ) : adminPreview ? (
+                  "Chế độ xem Shipper"
+                ) : pendingCount > 0 ? (
+                  <>
+                    <strong>{pendingCount}</strong> đơn cần xử lý
+                  </>
+                ) : (
+                  "Chưa có đơn cần xử lý"
+                )}
+
+      </>}
       action={
+        <>
+            <details className={styles.listInfo}>
+              <summary aria-label="Thông tin hiển thị danh sách" title="Thông tin hiển thị danh sách">
+                <Info size={18} aria-hidden="true" />
+              </summary>
+              <div className={styles.listInfoContent}>
+              <p>Thống kê trong tối đa 100 đơn gần nhất.</p>
+              <p>
+                {tab === "delivered"
+                  ? "Lần giao gần nhất trước."
+                  : "Đơn đặt trước hiển thị trước."}
+              </p>
+              </div>
+            </details>
         <button
           type="button"
-          onClick={() => void load(true)}
-          disabled={loading || refreshing}
-          className="gp-icon-button"
+          onClick={() => {
+            setActionError("");
+            void load(true);
+          }}
+          disabled={loading || refreshing || busyId !== null}
+          className={`gp-icon-button ${styles.refreshButton}`}
           aria-label="Tải lại danh sách"
         >
-          <RefreshCw size={17} className={refreshing ? "animate-spin" : ""} />
+          <RefreshCw
+            size={18}
+            className={refreshing ? "animate-spin" : ""}
+            aria-hidden="true"
+          />
         </button>
+        </>
       }
     >
-      <section
-        className="gp-card relative overflow-hidden p-4"
-        aria-label="Tổng quan giao hàng"
+      <div
+        className={`${styles.workspace} ${desktop && mapOrder ? styles.withMap : ""}`}
       >
-        <div
-          className="absolute -right-8 -top-16 h-44 w-44 rounded-full bg-emerald-50/80"
-          aria-hidden="true"
-        />
-        <div className="relative flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-            <Truck size={23} />
-          </span>
-          <div>
-            <p className="gp-muted">Chào mừng trở lại,</p>
-            <h2 className="text-xl font-extrabold text-slate-800">{name}</h2>
-          </div>
-        </div>
-        {adminPreview && <p role="status" className="gp-muted relative mt-3">Admin đang xem giao diện Shipper. Không có quyền nhận hoặc cập nhật đơn giao hàng.</p>}
-        <p className="gp-muted relative mt-3">
-          Các chỉ số tính từ danh sách đơn được tải (tối đa 100 đơn gần nhất).
-        </p>
-        <div className="relative mt-5 grid grid-cols-3 gap-2 sm:gap-3">
-          {(
-            [
-              {
-                key: "assigned",
-                label: "Chờ lấy",
-                icon: Clock3,
-                color: "bg-amber-50 text-amber-700",
-              },
-              {
-                key: "in_progress",
-                label: "Đang giao",
-                icon: Truck,
-                color: "bg-blue-50 text-blue-700",
-              },
-              {
-                key: "delivered",
-                label: "Đã giao",
-                icon: CheckCircle2,
-                color: "bg-emerald-50 text-emerald-700",
-              },
-            ] as const
-          ).map(({ key, label, icon: Icon, color }) => (
+        <div className={styles.dashboard} data-gp-shipper-tasks>
+          {adminPreview && (
+            <p role="status" className={styles.readOnly}>
+              Admin chỉ xem giao diện; không có quyền nhận hoặc cập nhật đơn
+              giao.
+            </p>
+          )}
+          <section aria-label="Danh sách đơn hàng">
             <div
-              key={key}
-              className={`min-w-0 rounded-2xl p-3.5 sm:p-4 ${color}`}
+              className={styles.tabs}
+              role="tablist"
+              aria-label="Lọc trạng thái đơn"
             >
-              <Icon className="mb-2 opacity-75" size={19} />
-              <p className="text-2xl font-extrabold tabular-nums">
-                {counts[key]}
-              </p>
-              <p className="mt-1 text-xs font-semibold">{label}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-6" aria-label="Danh sách đơn hàng">
-        <div className="mb-4 flex items-end justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-extrabold text-slate-800">
-              Danh sách đơn hàng
-            </h2>
-            {/* <p className="gp-muted mt-1">Cập nhật tự động mỗi 20 giây khi trang đang mở</p> */}
-          </div>
-          <span className="text-xs font-semibold text-slate-500">
-            {loading ? "Đang tải..." : `${visible.length} đơn`}
-          </span>
-        </div>
-        <div className="gp-tabs" role="tablist" aria-label="Lọc trạng thái đơn">
-          {tabs.map(({ key, label, icon: Icon }) => (
-            <button
-              type="button"
-              key={key}
-              role="tab"
-              aria-selected={tab === key}
-              className={`gp-tab ${tab === key ? "gp-tab-active" : ""}`}
-              onClick={() => setTab(key)}
-            >
-              <Icon size={16} />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
-        {error && (
-          <div role="alert" className="gp-alert mt-4">
-            <AlertCircle size={18} />
-            {error}
-          </div>
-        )}
-        <div role="tabpanel" className="mt-4 min-h-[280px]">
-          {loading ? (
-            <div className="gp-card gp-empty-state">
-              <LoaderCircle
-                size={35}
-                className="mb-4 animate-spin text-emerald-600"
-              />
-              <p>Đang tải danh sách giao hàng...</p>
-            </div>
-          ) : visible.length === 0 ? (
-            <div className="gp-card gp-empty-state">
-              <span className="gp-empty-state-icon">
-                <CalendarCheck2 size={29} />
-              </span>
-              <h3>
-                {tab === "delivered"
-                  ? "Chưa có lịch sử giao hàng"
-                  : "Chưa có đơn trong trạng thái này."}
-              </h3>
-              <p>
-                Đơn được phân công hoặc cập nhật trạng thái sẽ hiển thị tại đây.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-5 2xl:grid-cols-3">
-              {visible.map((item) => (
-                <article
-                  key={item.delivery_id}
-                  className="gp-card flex min-w-0 flex-col p-4 transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-lg motion-reduce:transform-none"
+              {tabs.map(({ key, label, icon: Icon }, index) => (
+                <button
+                  key={key}
+                  ref={(element) => {
+                    tabButtons.current[key] = element;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`${id}-${key}`}
+                  aria-selected={tab === key}
+                  aria-controls={`${id}-panel`}
+                  tabIndex={tab === key ? 0 : -1}
+                  className={`${styles.tab} ${tab === key ? styles.activeTab : ""}`}
+                  onClick={() => selectTab(key)}
+                  onKeyDown={(event) => navigateTabs(event, index)}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="gp-kicker">MÃ ĐƠN HÀNG</p>
-                      <h3 className="mt-1 text-lg font-extrabold text-slate-800">
-                        #{item.order_id.slice(0, 8)}
-                      </h3>
-                    </div>
-                    <StatusBadge status={item.status} />
-                  </div>
-                  <div className="mt-4 flex-1 space-y-3 border-t border-slate-100 pt-4">
-                    <p className="flex items-center gap-2 text-sm font-bold">
-                      <PackageCheck size={17} className="text-emerald-600" />
-                      {item.customer_name}
-                    </p>
-                    <p className="flex items-start gap-2 text-sm leading-6 text-slate-600">
-                      <MapPin
-                        size={17}
-                        className="mt-1 shrink-0 text-emerald-600"
-                      />
-                      {item.delivery_address || "Chưa có địa chỉ giao hàng"}
-                    </p>
-                    <p className="flex items-center gap-2 text-sm text-slate-600">
-                      <Wallet size={17} className="text-emerald-600" />
-                      <span>
-                        Giá trị đơn:{" "}
-                        <strong className="text-slate-800">
-                          {money(item.total_amount)}
-                        </strong>
-                      </span>
-                    </p>
-                  </div>
-                  <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-                    <button
-                      type="button"
-                      className="gp-secondary-button"
-                      onClick={() => setMapOrder(item.order_id)}
-                    >
-                      <Navigation2 size={16} /> Bản đồ
-                    </button>
-                    {nextStatus[item.status] && (
-                      <button
-                        type="button"
-                        disabled={busyId !== null}
-                        onClick={() => void advance(item)}
-                        className="gp-primary-button flex-1"
-                      >
-                        {busyId === item.order_id ? (
-                          <LoaderCircle size={16} className="animate-spin" />
-                        ) : item.status === "delivering" ? (
-                          <CheckCircle2 size={16} />
-                        ) : (
-                          <PackageCheck size={16} />
-                        )}
-                        {item.status === "assigned"
-                          ? "Đã lấy hàng"
-                          : item.status === "picked_up"
-                            ? "Bắt đầu giao"
-                            : "Giao thành công"}
-                      </button>
-                    )}
-                  </div>
-                </article>
+                  <Icon
+                    size={16}
+                    className={styles.tabIcon}
+                    aria-hidden="true"
+                  />
+                  <span>{label}</span>
+                  <span className={styles.count}>
+                    {hasLoaded ? counts[key] : "—"}
+                  </span>
+                </button>
               ))}
             </div>
-          )}
+            {loadError && (
+              <div role="alert" className={styles.error}>
+                <AlertCircle size={18} aria-hidden="true" />
+                <div>
+                  <p>{loadError}</p>
+                  {hasLoaded && (
+                    <p className={styles.errorHint}>
+                      Đang giữ dữ liệu lần tải trước; số liệu có thể chưa được
+                      cập nhật.
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className={styles.retry}
+                  disabled={refreshing || busyId !== null}
+                  onClick={() => void load(true)}
+                >
+                  Thử lại
+                </button>
+              </div>
+            )}
+            {actionError && (
+              <div role="alert" className={styles.error}>
+                <AlertCircle size={18} aria-hidden="true" />
+                <p>{actionError}</p>
+              </div>
+            )}
+            {notice && (
+              <p role="status" className={styles.success}>
+                <CheckCircle2 size={18} aria-hidden="true" />
+                {notice}
+              </p>
+            )}
+            <div
+              role="tabpanel"
+              id={`${id}-panel`}
+              aria-labelledby={`${id}-${tab}`}
+              aria-busy={initialPending}
+              className={styles.panel}
+            >
+              {initialPending ? (
+                <div className={styles.loading} role="status">
+                  <div className={styles.skeleton} aria-hidden="true" />
+                  <LoaderCircle
+                    size={20}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                  <p>Đang tải danh sách giao hàng…</p>
+                </div>
+              ) : !hasLoaded ? (
+                <div className={styles.empty}>
+                  <span className={styles.emptyIcon}>
+                    <AlertCircle size={24} aria-hidden="true" />
+                  </span>
+                  <h3>Chưa thể hiển thị đơn giao</h3>
+                  <p>Hãy tải lại để xem các đơn được phân công.</p>
+                </div>
+              ) : visible.length === 0 ? (
+                <div className={styles.empty}>
+                  <span className={styles.emptyIcon}>
+                    <CalendarCheck2 size={24} aria-hidden="true" />
+                  </span>
+                  <h3>
+                    {tab === "delivered"
+                      ? "Chưa có lịch sử giao hàng"
+                      : tab === "assigned"
+                        ? "Chưa có đơn chờ lấy"
+                        : "Chưa có đơn đang giao"}
+                  </h3>
+                  <p>
+                    {tab === "delivered"
+                      ? "Các đơn đã giao trong danh sách được tải sẽ hiển thị tại đây."
+                      : "Đơn được phân công hoặc đổi trạng thái sẽ hiển thị tại đây."}
+                  </p>
+                </div>
+              ) : (
+                <ul className={styles.taskList}>
+                  {visible.map((item) => (
+                    <li key={item.delivery_id}>
+                      <article
+                        id={`order-${item.order_id}`}
+                        tabIndex={-1}
+                        className={`${styles.taskCard} ${mapOrder === item.order_id ? styles.selectedCard : ""}`}
+                        data-status={item.status}
+                        aria-label={`Đơn #${item.order_id.slice(0, 8)} · ${item.customer_name}`}
+                      >
+                        <div className={styles.cardHeader}>
+                          <h3 title={item.order_id}>
+                            <button
+                              type="button"
+                              className={styles.copyCode}
+                              aria-label={`Sao chép mã đầy đủ của đơn #${item.order_id.slice(0, 8)}`}
+                              onClick={() => void copyOrderCode(item.order_id)}
+                            >
+                              Đơn <span>#{item.order_id.slice(0, 8)}</span>
+                              <Copy size={14} aria-hidden="true" />
+                            </button>
+                          </h3>
+                          <StatusBadge status={item.status} />
+                        </div>
+                        <div className={styles.cardBody}>
+                          <p className={styles.recipient}>
+                            <UserRound size={17} aria-hidden="true" />
+                            {item.customer_name}
+                          </p>
+                          <div className={styles.address}>
+                            <span className={styles.addressLabel}>
+                              <MapPin size={15} aria-hidden="true" />
+                              Địa chỉ giao
+                            </span>
+                            <p>
+                              {item.delivery_address ||
+                                "Chưa có địa chỉ giao hàng"}
+                            </p>
+                          </div>
+                          <p className={styles.value}>
+                            Giá trị đơn{" "}
+                            <strong>{money(item.total_amount)}</strong>
+                          </p>
+                        </div>
+                        {!adminPreview && item.store_id && (
+                          <Link
+                            className={styles.contactLink}
+                            prefetch={false}
+                            href={orderSupportHref(
+                              item.order_id,
+                              item.store_id,
+                              `/?tab=${tab}#order-${item.order_id}`,
+                            )}
+                          >
+                            <MessageCircle size={17} aria-hidden="true" />
+                            Nhắn về đơn này
+                          </Link>
+                        )}
+                        <div className={styles.cardActions}>
+                          <button
+                            type="button"
+                            className={styles.mapButton}
+                            disabled={adminPreview}
+                            aria-label={`Bản đồ đơn #${item.order_id.slice(0, 8)}`}
+                            aria-expanded={mapOrder === item.order_id}
+                            onClick={(event) => {
+                              mapTrigger.current = event.currentTarget;
+                              setMapOrder(item.order_id);
+                              const url = new URL(window.location.href);
+                              url.searchParams.set("map", item.order_id);
+                              window.history.replaceState(
+                                null,
+                                "",
+                                url.pathname + url.search + url.hash,
+                              );
+                            }}
+                          >
+                            <Navigation2 size={17} aria-hidden="true" />
+                            Bản đồ
+                          </button>
+                          {nextStatus[item.status] && !adminPreview && (
+                            <button
+                              type="button"
+                              disabled={busyId !== null}
+                              onClick={() => void advance(item)}
+                              className={styles.primaryButton}
+                            >
+                              {busyId === item.order_id ? (
+                                <LoaderCircle
+                                  size={17}
+                                  className="animate-spin"
+                                  aria-hidden="true"
+                                />
+                              ) : item.status === "delivering" ? (
+                                <CheckCircle2 size={17} aria-hidden="true" />
+                              ) : (
+                                <PackageCheck size={17} aria-hidden="true" />
+                              )}
+                              {busyId === item.order_id
+                                ? "Đang cập nhật…"
+                                : actionLabel[item.status]}
+                            </button>
+                          )}
+                        </div>
+                      </article>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
         </div>
-      </section>
+        {mapOrder && mapDelivery && (
+          <DeliveryMapPanel
+            key={mapOrder}
+            orderId={mapOrder}
+            statusVersion={mapDelivery?.status}
+            returnTo={`/?tab=${tab}&map=${mapOrder}#order-${mapOrder}`}
+            inline={desktop}
+            onClose={() => {
+              setMapOrder(null);
+              const url = new URL(window.location.href);
+              url.searchParams.delete("map");
+              window.history.replaceState(
+                null,
+                "",
+                url.pathname + url.search + url.hash,
+              );
+              requestAnimationFrame(() =>
+                mapTrigger.current?.focus({ preventScroll: true }),
+              );
+            }}
+          />
+        )}
+      </div>
       {confirmDelivery && (
         <Modal
           title="Xác nhận giao hàng"
-          description={`Đơn #${confirmDelivery.order_id.slice(0, 8)}`}
+          description="Kiểm tra đúng đơn trước khi hoàn tất"
           icon={CheckCircle2}
           onClose={() => {
-            if (!busyId) setConfirmDelivery(null);
+            if (!mutationInFlight.current) setConfirmDelivery(null);
           }}
           footer={
             <>
@@ -383,29 +705,59 @@ export default function Dashboard() {
               <button
                 type="button"
                 className="gp-primary-button"
-                disabled={busyId !== null}
-                onClick={() => {
-                  const item = confirmDelivery;
-                  setConfirmDelivery(null);
-                  void advance(item, true);
-                }}
+                disabled={
+                  busyId !== null ||
+                  confirmationBlocked ||
+                  confirmationChanged ||
+                  adminPreview
+                }
+                onClick={() => void advance(confirmDelivery, true)}
               >
-                <CheckCircle2 size={16} /> Xác nhận đã giao
+                {busyId !== null ? (
+                  <LoaderCircle
+                    size={16}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                )}
+                {busyId !== null ? "Đang xác nhận…" : "Xác nhận đã giao"}
               </button>
             </>
           }
         >
-          <p className="text-sm leading-6 text-slate-600">
-            Xác nhận bạn đã giao đơn hàng thành công. Ảnh minh chứng và đối soát
-            COD chưa được tích hợp.
+          <div className={styles.confirmSummary}>
+            <span className={styles.confirmCode}>
+              Đơn #{confirmDelivery.order_id}
+            </span>
+            <p className={styles.confirmRecipient}>
+              {confirmDelivery.customer_name}
+            </p>
+            <p className={styles.confirmAddress}>
+              {confirmDelivery.delivery_address || "Chưa có địa chỉ giao hàng"}
+            </p>
+            <p className={styles.value}>
+              Giá trị đơn <strong>{money(confirmDelivery.total_amount)}</strong>
+            </p>
+          </div>
+          <p className={styles.confirmHint}>
+            Chỉ xác nhận khi bạn đã giao đơn hàng thành công cho khách.
           </p>
+          {(confirmationError || confirmationChanged) && (
+            <p role="alert" className={styles.error}>
+              <AlertCircle size={18} aria-hidden="true" />
+              {confirmationError ||
+                "Trạng thái đơn đã thay đổi. Hãy đóng hộp thoại và kiểm tra lại danh sách."}
+            </p>
+          )}
+          {confirmationBlocked && (
+            <p className={styles.confirmHint}>
+              Hãy đóng hộp thoại và kiểm tra lại trạng thái đơn trước khi thao
+              tác tiếp.
+            </p>
+          )}
         </Modal>
-      )}
-      {mapOrder && (
-        <DeliveryMapPanel
-          orderId={mapOrder}
-          onClose={() => setMapOrder(null)}
-        />
       )}
     </ShipperShell>
   );

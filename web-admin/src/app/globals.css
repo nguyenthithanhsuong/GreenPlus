@@ -13,15 +13,66 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--gp-font-sans);
+}
+
+/* Smooth interactive polish and shared dark/accent theming across Admin shell */
+button, a, input, select, textarea {
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s cubic-bezier(.22, 1, .36, 1), color .18s ease;
+}
+button:not(:disabled):active { transform: scale(.98); }
+
+.gp-admin-shell main > div {
+  animation: gpCardReveal .26s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+/* Accent-aware active sidebar link & brand */
+.gp-admin-nav-active {
+  background: var(--gp-accent-soft, #ecfdf5) !important;
+  color: var(--gp-accent-text, #047857) !important;
+  font-weight: 700;
+}
+.gp-admin-brand {
+  color: var(--gp-accent-text, #047857) !important;
+}
+
+/* Scoped dark mode for Admin shell surfaces (preserves charts/images/QR) */
+:root[data-gp-theme="dark"] .gp-admin-shell {
+  background: var(--gp-canvas) !important;
+  color: var(--gp-on-surface) !important;
+}
+:root[data-gp-theme="dark"] .gp-admin-shell aside,
+:root[data-gp-theme="dark"] .gp-admin-shell header,
+:root[data-gp-theme="dark"] .gp-admin-shell details,
+:root[data-gp-theme="dark"] .gp-admin-shell :is(.bg-white, .bg-gray-50, .bg-slate-50) {
+  background-color: var(--gp-surface) !important;
+  border-color: var(--gp-outline) !important;
+  color: var(--gp-on-surface);
+}
+:root[data-gp-theme="dark"] .gp-admin-shell :is(.text-slate-900, .text-slate-800, .text-gray-900, .text-gray-800, .text-emerald-950) {
+  color: var(--gp-on-surface) !important;
+}
+:root[data-gp-theme="dark"] .gp-admin-shell :is(.text-slate-600, .text-slate-500, .text-gray-600, .text-gray-500) {
+  color: var(--gp-muted-text) !important;
+}
+:root[data-gp-theme="dark"] .gp-admin-shell :is(.border-slate-200, .border-gray-200, .border-emerald-100, .border-emerald-50) {
+  border-color: var(--gp-outline) !important;
+}
+:root[data-gp-theme="dark"] .gp-admin-shell a:hover:not(.gp-admin-nav-active) {
+  background-color: var(--gp-surface-muted) !important;
+}
+
+/* Smooth modal entrance for Admin dialogs */
+[role="dialog"] {
+  animation: gpFadeIn .18s ease-out both;
+}
+[role="dialog"] > div {
+  animation: gpModalPop .24s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }

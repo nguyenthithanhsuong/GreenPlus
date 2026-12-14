@@ -1,0 +1,86 @@
+/* Customer-only opt-in; shared auth components keep their portal defaults. */
+.auth :global(.text-sm),
+.install :global(.text-sm),
+.pwa :global(.text-sm) {
+  font-size: var(--gp-customer-type-size-14);
+}
+
+.auth :global(.text-xs),
+.install :global(.text-xs) {
+  font-size: var(--gp-customer-type-size-12);
+}
+
+.auth :global(.text-xl) {
+  font-size: var(--gp-customer-type-size-20);
+}
+
+.auth :global(.font-medium),
+.pwa :global(.font-medium) {
+  font-weight: var(--gp-customer-type-weight-500);
+}
+
+.auth :global(.font-semibold),
+.pwa :global(.font-semibold) {
+  font-weight: var(--gp-customer-type-label-weight);
+}
+
+.auth :global(.font-bold),
+.install :global(.font-bold),
+.pwa :global(.font-bold) {
+  font-weight: var(--gp-customer-type-heading-weight);
+}
+
+.auth h1 {
+  font-size: var(--gp-customer-type-auth-panel-size);
+}
+
+.auth h2 {
+  font-size: var(--gp-customer-type-auth-page-size);
+}
+
+.auth h3 {
+  font-size: var(--gp-customer-type-auth-dialog-size);
+}
+
+.auth p:global(.uppercase),
+.auth span:global(.uppercase) {
+  font-weight: var(--gp-customer-type-label-weight);
+}
+
+.auth span:global(.uppercase) {
+  font-size: var(--gp-customer-type-size-11);
+}
+
+.auth :global(#gp-otp) {
+  font-size: var(--gp-customer-type-auth-otp-size);
+}
+
+.install h1 {
+  font-size: var(--gp-customer-type-install-page-size);
+}
+
+.install h2 {
+  font-size: var(--gp-customer-type-install-section-size);
+}
+
+.install strong {
+  font-weight: var(--gp-customer-type-heading-weight);
+}
+
+.pwa {
+  font-size: var(--gp-customer-type-size-14);
+}
+
+.pwa h2 {
+  font-size: var(--gp-customer-type-pwa-dialog-size);
+}
+
+@media (max-width: 640px) {
+  .auth h2 {
+    font-size: var(--gp-customer-type-auth-page-compact-size);
+  }
+
+  .install h1 {
+    font-size: var(--gp-customer-type-install-page-compact-size);
+  }
+}

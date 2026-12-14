@@ -1,0 +1,242 @@
+/*
+ * Customer typography, adopted one reviewed batch at a time.
+ * Declaring tokens does not style elements; only explicit consumers opt in.
+ * Adopted: dashboard, catalog, product detail, purchase dialogs, cart, orders,
+ * subscription management, Green Creator, profile/address-book pages and
+ * profile utilities/security, AI/assistant, support, auth/install and shared UI.
+ * Page-heading overrides are scoped to adopted pages; other routes and portals
+ * keep their current styles. Existing approved token values stay unchanged.
+ *
+ * Keep approved values stable when migrating later batches. Review every
+ * consumer before changing a token; use a role-specific exception if needed.
+ * Keep font family, line height, breakpoints, colours and layout unchanged.
+ * Existing --gp-font-sans remains the source for the Customer font family.
+ */
+body {
+  /* Size scale preserves the values already used by the approved dashboard. */
+  --gp-customer-type-size-7-5: 7.5px;
+  --gp-customer-type-size-8-5: 8.5px;
+  --gp-customer-type-size-9: 9px;
+  --gp-customer-type-size-9-5: 9.5px;
+  --gp-customer-type-size-10: 10px;
+  --gp-customer-type-size-10-5: 10.5px;
+  --gp-customer-type-size-11: 11px;
+  --gp-customer-type-size-11-5: 11.5px;
+  --gp-customer-type-size-12: 12px;
+  --gp-customer-type-size-12-5: 12.5px;
+  --gp-customer-type-size-13: 13px;
+  --gp-customer-type-size-13-5: 13.5px;
+  --gp-customer-type-size-14: 14px;
+  --gp-customer-type-size-14-5: 14.5px;
+  --gp-customer-type-size-15: 15px;
+  --gp-customer-type-size-15-5: 15.5px;
+  --gp-customer-type-size-16: 16px;
+  --gp-customer-type-size-17: 17px;
+  --gp-customer-type-size-18: 18px;
+
+  --gp-customer-type-weight-600: 600;
+  --gp-customer-type-weight-650: 650;
+  --gp-customer-type-weight-700: 700;
+  --gp-customer-type-weight-750: 750;
+  --gp-customer-type-weight-800: 800;
+  --gp-customer-type-weight-900: 900;
+
+  /* Roles can diverge without changing unrelated elements on the same scale. */
+  --gp-customer-type-heading-weight: var(--gp-customer-type-weight-700);
+  --gp-customer-type-hero-weight: var(--gp-customer-type-weight-750);
+  --gp-customer-type-button-weight: var(--gp-customer-type-weight-700);
+  --gp-customer-type-label-weight: var(--gp-customer-type-weight-600);
+  --gp-customer-type-price-weight: var(--gp-customer-type-weight-750);
+  --gp-customer-type-sale-price-weight: var(--gp-customer-type-weight-800);
+
+  /* Keep responsive selection in the component's existing media queries. */
+  --gp-customer-type-home-hero-size: clamp(22px, 2.4vw, 30px);
+  --gp-customer-type-home-hero-compact-size: clamp(16px, 4vw, 18px);
+  --gp-customer-type-home-flash-name-size: clamp(18px, 2vw, 22px);
+  --gp-customer-type-home-flash-name-compact-size: var(--gp-customer-type-size-15);
+  --gp-customer-type-home-flash-price-size: clamp(22px, 2.4vw, 26px);
+  --gp-customer-type-home-flash-price-compact-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-home-section-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-home-section-compact-size: var(--gp-customer-type-size-15);
+  --gp-customer-type-home-shelf-size: var(--gp-customer-type-size-17);
+  --gp-customer-type-home-shelf-compact-size: var(--gp-customer-type-size-15-5);
+  --gp-customer-type-home-flash-title-size: var(--gp-customer-type-size-17);
+  --gp-customer-type-home-flash-title-compact-size: var(--gp-customer-type-size-14);
+
+  /* Batch 2: catalog pages. These do not override shared header defaults. */
+  --gp-customer-type-catalog-page-size: clamp(18px, 1.6vw, 20px);
+  --gp-customer-type-catalog-page-compact-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-catalog-section-size: var(--gp-customer-type-size-17);
+  --gp-customer-type-catalog-section-compact-size: var(--gp-customer-type-size-15-5);
+  --gp-customer-type-catalog-category-size: var(--gp-customer-type-size-12);
+  --gp-customer-type-catalog-category-wide-size: var(--gp-customer-type-size-13);
+  --gp-customer-type-catalog-control-size: var(--gp-customer-type-size-12);
+  --gp-customer-type-catalog-count-size: var(--gp-customer-type-size-12);
+
+  /* Shared product card: dashboard and catalog use the same approved values. */
+  --gp-customer-type-weight-500: 500;
+  --gp-customer-type-product-name-size: var(--gp-customer-type-size-14-5);
+  --gp-customer-type-product-name-wide-size: var(--gp-customer-type-size-15-5);
+  --gp-customer-type-product-name-weight: var(--gp-customer-type-heading-weight);
+  --gp-customer-type-product-price-size: clamp(15.5px, 2.6vw, 18.5px);
+  --gp-customer-type-product-description-size: var(--gp-customer-type-size-12);
+  --gp-customer-type-product-description-wide-size: var(--gp-customer-type-size-12-5);
+  --gp-customer-type-product-availability-size: var(--gp-customer-type-size-11-5);
+  --gp-customer-type-product-availability-wide-size: var(--gp-customer-type-size-12);
+  --gp-customer-type-product-label-size: var(--gp-customer-type-size-10-5);
+  --gp-customer-type-product-label-compact-size: var(--gp-customer-type-size-9-5);
+  --gp-customer-type-product-stock-size: var(--gp-customer-type-size-10);
+  --gp-customer-type-product-promotion-size: var(--gp-customer-type-size-11);
+  --gp-customer-type-product-unit-size: var(--gp-customer-type-size-11);
+  --gp-customer-type-product-price-unit-size: var(--gp-customer-type-size-11-5);
+  --gp-customer-type-product-original-price-size: var(--gp-customer-type-size-11-5);
+  --gp-customer-type-product-button-size: var(--gp-customer-type-size-12-5);
+  --gp-customer-type-product-button-compact-size: var(--gp-customer-type-size-11-5);
+  --gp-customer-type-product-button-wide-size: var(--gp-customer-type-size-13);
+  --gp-customer-type-product-add-button-size: var(--gp-customer-type-size-13);
+
+  /* Batch 3: product detail and purchase dialogs; no earlier tokens changed. */
+  --gp-customer-type-size-20: 20px;
+  --gp-customer-type-size-16-5: 16.5px;
+  --gp-customer-type-detail-page-size: clamp(18px, 1.6vw, 20px);
+  --gp-customer-type-detail-page-compact-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-detail-name-size: clamp(20px, 2.2vw, 24px);
+  --gp-customer-type-detail-name-weight: var(--gp-customer-type-heading-weight);
+  --gp-customer-type-detail-price-size: clamp(22px, 2.6vw, 28px);
+  --gp-customer-type-detail-price-weight: var(--gp-customer-type-price-weight);
+  --gp-customer-type-detail-section-size: clamp(16px, 1.6vw, 18px);
+  --gp-customer-type-detail-panel-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-detail-rating-size: 30px;
+  --gp-customer-type-detail-similar-price-size: var(--gp-customer-type-size-16-5);
+  --gp-customer-type-dialog-title-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-dialog-title-weight: var(--gp-customer-type-heading-weight);
+  --gp-customer-type-dialog-product-name-size: var(--gp-customer-type-size-14-5);
+  --gp-customer-type-dialog-total-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-dialog-total-weight: var(--gp-customer-type-price-weight);
+
+  /* Batch 4: cart only; all earlier approved tokens stay unchanged. */
+  --gp-customer-type-cart-page-size: clamp(18px, 1.6vw, 20px);
+  --gp-customer-type-cart-page-compact-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-cart-name-size: var(--gp-customer-type-size-14-5);
+  --gp-customer-type-cart-name-compact-size: var(--gp-customer-type-size-13-5);
+  --gp-customer-type-cart-price-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-cart-price-compact-size: var(--gp-customer-type-size-14-5);
+  --gp-customer-type-cart-section-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-cart-section-compact-size: var(--gp-customer-type-size-15);
+  --gp-customer-type-cart-total-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-cart-suggestions-size: var(--gp-customer-type-size-15-5);
+  --gp-customer-type-cart-suggestions-compact-size: var(--gp-customer-type-size-14);
+  --gp-customer-type-cart-sheet-title-size: var(--gp-customer-type-size-15);
+
+  /* Batch 5: order list/detail; do not change earlier approved values. */
+  --gp-customer-type-size-26: 26px;
+  --gp-customer-type-orders-page-size: clamp(18px, 1.6vw, 20px);
+  --gp-customer-type-orders-page-compact-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-orders-count-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-orders-code-size: var(--gp-customer-type-size-14);
+  --gp-customer-type-orders-reminder-title-size: var(--gp-customer-type-size-14);
+  --gp-customer-type-orders-empty-title-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-orders-amount-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-orders-amount-compact-size: var(--gp-customer-type-size-15);
+  --gp-customer-type-order-banner-title-size: var(--gp-customer-type-size-14-5);
+  --gp-customer-type-order-section-size: var(--gp-customer-type-size-15);
+  --gp-customer-type-order-total-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-order-dialog-title-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-order-sheet-title-size: var(--gp-customer-type-size-15);
+  --gp-customer-type-order-sticky-price-size: var(--gp-customer-type-size-16);
+
+  /* Batch 6: subscription management; earlier approved values stay unchanged. */
+  --gp-customer-type-subscriptions-page-size: clamp(18px, 1.6vw, 20px);
+  --gp-customer-type-subscriptions-page-compact-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-subscriptions-section-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-subscriptions-name-size: var(--gp-customer-type-size-14-5);
+  --gp-customer-type-subscriptions-empty-title-size: var(--gp-customer-type-size-15);
+
+  /* Batch 7: Green Creator feed/detail/upload; earlier values stay unchanged. */
+  --gp-customer-type-creator-page-size: clamp(18px, 1.6vw, 20px);
+  --gp-customer-type-creator-page-compact-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-creator-feed-title-size: var(--gp-customer-type-size-15-5);
+  --gp-customer-type-creator-feed-title-compact-size: var(--gp-customer-type-size-13);
+  --gp-customer-type-creator-quote-title-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-creator-quote-title-compact-size: var(--gp-customer-type-size-13-5);
+  --gp-customer-type-creator-section-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-creator-sidebar-title-size: var(--gp-customer-type-size-14-5);
+  --gp-customer-type-creator-stat-size: var(--gp-customer-type-size-17);
+  --gp-customer-type-creator-stat-weight: var(--gp-customer-type-weight-750);
+  --gp-customer-type-creator-dialog-title-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-creator-detail-title-size: clamp(18px, 2vw, 22px);
+  --gp-customer-type-creator-detail-title-compact-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-creator-author-size: var(--gp-customer-type-size-14);
+  --gp-customer-type-creator-related-title-size: var(--gp-customer-type-size-14);
+  --gp-customer-type-creator-related-title-compact-size: var(--gp-customer-type-size-13);
+  --gp-customer-type-creator-upload-title-size: var(--gp-customer-type-size-14-5);
+  --gp-customer-type-creator-upload-title-compact-size: var(--gp-customer-type-size-14);
+  --gp-customer-type-creator-upload-media-title-size: var(--gp-customer-type-size-14);
+
+  /* Batch 8: profile and address book; earlier approved values stay unchanged. */
+  --gp-customer-type-profile-page-size: clamp(18px, 1.6vw, 20px);
+  --gp-customer-type-profile-page-compact-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-profile-menu-name-size: var(--gp-customer-type-size-17);
+  --gp-customer-type-profile-hero-name-size: var(--gp-customer-type-size-20);
+  --gp-customer-type-profile-value-size: var(--gp-customer-type-size-14-5);
+  --gp-customer-type-profile-field-section-size: var(--gp-customer-type-size-14-5);
+  --gp-customer-type-address-book-name-size: var(--gp-customer-type-size-14-5);
+  --gp-customer-type-address-book-form-title-size: var(--gp-customer-type-size-16);
+  /* Shared address form adopts equivalent values to preserve purchase popups. */
+  --gp-customer-type-address-form-label-weight: var(--gp-customer-type-weight-700);
+
+  /* Batch 9: remaining profile utilities; earlier values stay unchanged. */
+  --gp-customer-type-account-page-size: clamp(18px, 1.6vw, 20px);
+  --gp-customer-type-account-page-compact-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-account-section-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-transactions-count-size: var(--gp-customer-type-size-20);
+  --gp-customer-type-transactions-count-weight: var(--gp-customer-type-weight-750);
+  --gp-customer-type-transactions-order-size: var(--gp-customer-type-size-14);
+  --gp-customer-type-transactions-amount-size: var(--gp-customer-type-size-15);
+  --gp-customer-type-trace-product-name-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-lock-headline-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-lock-user-name-size: var(--gp-customer-type-size-14-5);
+
+  /* Batch 10: AI pages and assistant; earlier approved values stay unchanged. */
+  --gp-customer-type-ai-page-size: clamp(18px, 1.6vw, 20px);
+  --gp-customer-type-ai-page-compact-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-ai-section-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-ai-recipe-name-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-ai-promotion-name-size: var(--gp-customer-type-product-name-size);
+  --gp-customer-type-ai-chat-greeting-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-ai-assistant-title-size: var(--gp-customer-type-size-16);
+
+  /* Batch 11: customer help/support only; earlier values stay unchanged. */
+  --gp-customer-type-support-page-size: clamp(18px, 1.6vw, 20px);
+  --gp-customer-type-support-page-compact-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-support-section-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-support-thread-size: var(--gp-customer-type-size-14);
+  --gp-customer-type-support-body-size: var(--gp-customer-type-size-14);
+  --gp-customer-type-support-meta-size: var(--gp-customer-type-size-12);
+
+  /* Batch 12: customer auth, installation and PWA prompts only. */
+  --gp-customer-type-auth-page-size: clamp(18px, 1.6vw, 20px);
+  --gp-customer-type-auth-page-compact-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-auth-panel-size: 24px;
+  --gp-customer-type-auth-dialog-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-auth-otp-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-install-page-size: clamp(18px, 1.6vw, 20px);
+  --gp-customer-type-install-page-compact-size: var(--gp-customer-type-size-18);
+  --gp-customer-type-install-section-size: var(--gp-customer-type-size-16);
+  --gp-customer-type-pwa-dialog-size: var(--gp-customer-type-size-16);
+
+  /* Batch 13: shared Customer UI; preserve previously reviewed page values. */
+  --gp-customer-type-weight-400: 400;
+  --gp-customer-type-weight-450: 450;
+  --gp-customer-type-header-brand-size: var(--gp-customer-type-size-20);
+  --gp-customer-type-header-brand-wide-size: 23px;
+  --gp-customer-type-header-brand-compact-size: 17.5px;
+  --gp-customer-type-shared-page-default-size: clamp(20px, 2vw, 25px);
+  --gp-customer-type-shared-section-default-size: clamp(18px, 2.5vw, 22px);
+  --gp-customer-type-nav-mobile-size: clamp(9px, 2.7vw, 12px);
+  --gp-customer-type-nav-desktop-size: var(--gp-customer-type-size-15);
+  --gp-customer-type-store-name-size: var(--gp-customer-type-size-14);
+  --gp-customer-type-toast-title-size: var(--gp-customer-type-size-13-5);
+  --gp-customer-type-not-found-page-size: clamp(18px, 1.6vw, 20px);
+  --gp-customer-type-not-found-page-compact-size: var(--gp-customer-type-size-18);
+}

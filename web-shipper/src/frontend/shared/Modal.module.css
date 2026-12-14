@@ -1,0 +1,171 @@
+.dialog {
+  position: fixed;
+  inset: auto 0 var(--gp-shipper-keyboard-offset, 0px);
+  width: 100%;
+  max-width: none;
+  max-height: min(90dvh, calc(var(--gp-shipper-visible-height, 100dvh) - 12px));
+  margin: 0 auto;
+  padding: 0 0 env(safe-area-inset-bottom, 0px);
+  overflow: hidden;
+  border: 1px solid var(--gp-outline);
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--gp-surface);
+  color: var(--gp-on-surface);
+  box-shadow: 0 16px 60px #0003;
+  font-family: var(--gp-font-sans);
+}
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: appear 160ms ease-out;
+}
+.dialog::backdrop {
+  background: #0b201878;
+  backdrop-filter: blur(3px);
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--gp-outline);
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.heading h2 {
+  margin: 0;
+  font-size: var(--gp-shipper-type-dialog-title-size);
+  font-weight: var(--gp-shipper-type-heading-weight);
+  line-height: 1.35;
+}
+.heading p {
+  margin: 3px 0 0;
+  color: var(--gp-muted-text);
+  font-size: var(--gp-shipper-type-label-size);
+  line-height: 1.45;
+}
+.icon {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--gp-radius-control);
+  color: var(--gp-accent-text);
+  background: var(--gp-accent-soft);
+}
+.close {
+  display: inline-grid;
+  place-items: center;
+  width: var(--gp-shipper-touch-target);
+  height: var(--gp-shipper-touch-target);
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--gp-outline);
+  border-radius: var(--gp-radius-control);
+  background: var(--gp-surface-muted);
+  color: var(--gp-muted-text);
+}
+.close:hover {
+  background: var(--gp-accent-soft);
+  color: var(--gp-accent-text);
+}
+.body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+}
+.footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--gp-outline);
+  background: var(--gp-surface);
+}
+.dialog :global(.gp-primary-button),
+.dialog :global(.gp-secondary-button),
+.dialog :global(.gp-danger-button) {
+  min-height: var(--gp-shipper-touch-target);
+  border-radius: var(--gp-radius-control);
+  font-size: var(--gp-shipper-type-button-size);
+  font-weight: var(--gp-shipper-type-button-weight);
+}
+.dialog :global(.gp-input) {
+  min-height: var(--gp-shipper-touch-target);
+  border-radius: var(--gp-radius-control);
+  font-size: var(--gp-shipper-type-input-size);
+}
+.dialog :global(.gp-label) {
+  font-size: var(--gp-shipper-type-description-size);
+  font-weight: 600;
+}
+@media (min-width: 641px) {
+  .dialog {
+    inset: 0 0 var(--gp-shipper-keyboard-offset, 0px);
+    width: min(calc(100% - 48px), 476px);
+    max-height: min(
+      88dvh,
+      760px,
+      calc(var(--gp-shipper-visible-height, 100dvh) - 32px)
+    );
+    margin: auto;
+    padding: 0;
+    border-bottom: 1px solid var(--gp-outline);
+    border-radius: var(--gp-radius-card);
+  }
+  .wide {
+    width: min(calc(100% - 48px), 850px);
+  }
+  .header,
+  .body {
+    padding: 18px 20px;
+  }
+  .footer {
+    padding: 14px 20px;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.dialog.map {
+  height: var(--gp-shipper-visible-height, 100dvh);
+  max-height: var(--gp-shipper-visible-height, 100dvh);
+  border-radius: 0;
+}
+.map .body {
+  padding: 0;
+}
+.map .footer {
+  display: block;
+  padding: 10px 16px;
+}
+@media (min-width: 641px) {
+  .dialog.map {
+    width: min(calc(100% - 48px), 1000px);
+    height: min(88dvh, 850px);
+    max-height: calc(var(--gp-shipper-visible-height, 100dvh) - 32px);
+    border-radius: var(--gp-radius-card);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialog[open] {
+    animation: none;
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { CalendarClock } from "lucide-react";
 
 type PurchaseMode = "cart" | "subscription" | "group";
 
@@ -10,33 +11,90 @@ type PurchaseModeSelectorProps = {
 };
 
 const styles: Record<string, React.CSSProperties> = {
-  container: {
+  toggleCard: {
     display: "flex",
-    gap: "8px",
-    marginBottom: "12px",
-  },
-  modeButton: {
-    flex: 1,
-    padding: "10px 8px",
-    borderRadius: "12px",
-    border: "1px solid #D1D5DB",
-    background: "#FFFFFF",
-    color: "#6B7280",
-    fontSize: "13px",
-    fontWeight: 600,
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "12px",
+    width: "100%",
+    padding: "12px 14px",
+    borderRadius: "14px",
+    borderWidth: "1px",
+    borderStyle: "solid",
+    borderColor: "var(--gp-outline)",
+    background: "var(--gp-surface-muted)",
+    textAlign: "left",
     cursor: "pointer",
-    transition: "all 0.2s ease",
-    whiteSpace: "nowrap",
+    transition:
+      "background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease",
   },
-  modeButtonActive: {
-    background: "#51B788",
-    color: "#FFFFFF",
-    borderColor: "#51B788",
-    boxShadow: "0 2px 8px rgba(81, 183, 136, 0.2)",
+  toggleCardActive: {
+    background: "var(--gp-accent-soft)",
+    borderColor: "var(--gp-accent-ring)",
   },
-  modeIcon: {
-    marginRight: "4px",
-    fontSize: "14px",
+  left: {
+    display: "flex",
+    alignItems: "center",
+    gap: "10px",
+    minWidth: 0,
+  },
+  iconBox: {
+    width: "34px",
+    height: "34px",
+    borderRadius: "10px",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    background: "var(--gp-surface)",
+    color: "var(--gp-accent-text)",
+  },
+  copy: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "2px",
+    minWidth: 0,
+  },
+  title: {
+    fontSize: "var(--gp-customer-type-size-13-5)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
+    lineHeight: 1.25,
+    color: "var(--gp-on-surface)",
+  },
+  titleActive: {
+    color: "var(--gp-accent-text)",
+  },
+  subtitle: {
+    fontSize: "var(--gp-customer-type-size-12)",
+    fontWeight: "var(--gp-customer-type-weight-500)",
+    lineHeight: 1.35,
+    color: "var(--gp-muted-text)",
+  },
+  switchTrack: {
+    position: "relative",
+    width: "44px",
+    height: "24px",
+    borderRadius: "999px",
+    background: "var(--gp-outline)",
+    flexShrink: 0,
+    transition: "background-color 0.18s ease",
+  },
+  switchTrackActive: {
+    background: "var(--gp-primary)",
+  },
+  switchThumb: {
+    position: "absolute",
+    top: "3px",
+    left: "3px",
+    width: "18px",
+    height: "18px",
+    borderRadius: "999px",
+    background: "#ffffff",
+    boxShadow: "0 1px 3px rgba(0, 0, 0, 0.2)",
+    transition: "transform 0.18s cubic-bezier(0.22, 1, 0.36, 1)",
+  },
+  switchThumbActive: {
+    transform: "translateX(20px)",
   },
 };
 
@@ -44,27 +102,55 @@ export default function PurchaseModeSelector({
   currentMode,
   onModeChange,
 }: PurchaseModeSelectorProps) {
-  const modes: { id: PurchaseMode; label: string; icon: string }[] = [
-    { id: "cart", label: "Mua thường", icon: "🛒" },
-    { id: "subscription", label: "Mua định kỳ", icon: "⏰" },
-  ];
+  const isSubscription = currentMode === "subscription";
 
   return (
-    <div style={styles.container}>
-      {modes.map((mode) => (
-        <button
-          key={mode.id}
-          type="button"
-          onClick={() => onModeChange(mode.id)}
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isSubscription}
+      aria-label="Đặt giao định kỳ sản phẩm này"
+      onClick={() => onModeChange(isSubscription ? "cart" : "subscription")}
+      style={{
+        ...styles.toggleCard,
+        ...(isSubscription ? styles.toggleCardActive : {}),
+      }}
+    >
+      <span style={styles.left}>
+        <span style={styles.iconBox} aria-hidden="true">
+          <CalendarClock size={17} strokeWidth={2.1} />
+        </span>
+        <span style={styles.copy}>
+          <span
+            style={{
+              ...styles.title,
+              ...(isSubscription ? styles.titleActive : {}),
+            }}
+          >
+            Đặt giao định kỳ sản phẩm này
+          </span>
+          <span style={styles.subtitle}>
+            {isSubscription
+              ? "Đang chọn giao định kỳ · Bấm nút bên dưới để chọn lịch"
+              : "Tự động giao hàng tuần, 2 tuần hoặc hàng tháng"}
+          </span>
+        </span>
+      </span>
+
+      <span
+        style={{
+          ...styles.switchTrack,
+          ...(isSubscription ? styles.switchTrackActive : {}),
+        }}
+        aria-hidden="true"
+      >
+        <span
           style={{
-            ...styles.modeButton,
-            ...(currentMode === mode.id ? styles.modeButtonActive : {}),
+            ...styles.switchThumb,
+            ...(isSubscription ? styles.switchThumbActive : {}),
           }}
-        >
-          <span style={styles.modeIcon}>{mode.icon}</span>
-          {mode.label}
-        </button>
-      ))}
-    </div>
+        />
+      </span>
+    </button>
   );
 }

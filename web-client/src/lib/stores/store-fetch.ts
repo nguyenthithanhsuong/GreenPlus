@@ -1,8 +1,9 @@
 import { selectedStoreId } from "./store-selection";
+import { notifyCustomerCommerceChanged } from "../commerce/commerce-events";
 /** Explicit fetch adapter for same-origin tenant-scoped commerce endpoints. */
-export function storeFetch(input: string, init: RequestInit = {}) {
+export function storeFetch(input: string, init: RequestInit = {}, explicitStoreId?: string | null) {
   if (!input.startsWith("/api/")) return fetch(input, init);
-  const storeId = selectedStoreId();
+  const storeId = explicitStoreId === undefined ? selectedStoreId() : explicitStoreId;
   if (!storeId) {
     return Promise.reject(
       new Error(
@@ -23,5 +24,12 @@ export function storeFetch(input: string, init: RequestInit = {}) {
       /* multipart and text requests are passed through without alteration */
     }
   }
-  return fetch(url.pathname + url.search, nextInit);
+  return fetch(url.pathname + url.search, nextInit).then((response) => {
+    const method = (nextInit.method ?? "GET").toUpperCase();
+    if (response.ok && ["POST", "PUT", "PATCH", "DELETE"].includes(method) &&
+      (url.pathname === "/api/cart" || url.pathname === "/api/orders" || url.pathname.startsWith("/api/orders/"))) {
+      notifyCustomerCommerceChanged();
+    }
+    return response;
+  });
 }

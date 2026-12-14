@@ -18,8 +18,8 @@ const styles: Record<string, React.CSSProperties> = {
   backdrop: {
     position: "fixed",
     inset: 0,
-    background: "rgba(15, 23, 42, 0.45)",
-    backdropFilter: "blur(2px)",
+    background: "rgba(15, 23, 42, 0.48)",
+    backdropFilter: "blur(4px)",
     zIndex: 70,
     display: "flex",
     alignItems: "center",
@@ -30,29 +30,29 @@ const styles: Record<string, React.CSSProperties> = {
     width: "100%",
     maxWidth: "360px",
     borderRadius: "20px",
-    background: "#FFFFFF",
-    border: "1px solid #E5E7EB",
-    boxShadow: "0px 24px 48px rgba(15, 23, 42, 0.18)",
-    padding: "18px",
+    background: "var(--gp-surface, #FFFFFF)",
+    border: "1px solid var(--gp-outline, #E5E7EB)",
+    boxShadow: "0px 24px 48px rgba(15, 23, 42, 0.24)",
+    padding: "20px",
     display: "flex",
     flexDirection: "column",
     gap: "12px",
   },
   title: {
     margin: 0,
-    color: "#111827",
-    fontSize: "16px",
+    color: "var(--gp-on-surface, #111827)",
+    fontSize: "var(--gp-customer-type-size-16)",
     lineHeight: "24px",
-    fontWeight: 700,
+    fontWeight: "var(--gp-customer-type-weight-700)",
   },
   message: {
     margin: 0,
-    color: "#4B5563",
-    fontSize: "13px",
+    color: "var(--gp-muted-text, #4B5563)",
+    fontSize: "var(--gp-customer-type-size-13)",
     lineHeight: "20px",
   },
   actions: {
-    marginTop: "2px",
+    marginTop: "4px",
     display: "flex",
     gap: "10px",
   },
@@ -60,19 +60,19 @@ const styles: Record<string, React.CSSProperties> = {
     flex: 1,
     height: "42px",
     borderRadius: "12px",
-    border: "1px solid #D1D5DB",
-    background: "#FFFFFF",
-    color: "#374151",
-    fontSize: "14px",
+    border: "1px solid var(--gp-outline, #D1D5DB)",
+    background: "var(--gp-surface-muted, #FFFFFF)",
+    color: "var(--gp-on-surface, #374151)",
+    fontSize: "var(--gp-customer-type-size-14)",
     lineHeight: "20px",
-    fontWeight: 700,
+    fontWeight: "var(--gp-customer-type-weight-700)",
     cursor: "pointer",
   },
   confirmPrimary: {
-    border: "1px solid #4EA96A",
-    background: "#4EA96A",
+    border: "1px solid var(--gp-accent, #087d49)",
+    background: "var(--gp-accent, #087d49)",
     color: "#FFFFFF",
-    boxShadow: "0px 6px 14px -4px rgba(78, 169, 106, 0.45)",
+    boxShadow: "0px 6px 14px -4px rgba(8, 125, 73, 0.45)",
   },
   confirmDanger: {
     border: "1px solid #DC2626",
@@ -99,12 +99,13 @@ export default function ConfirmationDialog({
 
   return (
     <div
+      className="gp-animate-backdrop"
       style={styles.backdrop}
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      <div style={styles.panel}>
+      <div className="gp-animate-modal" style={styles.panel}>
         <h3 style={styles.title}>{title}</h3>
         <p style={styles.message}>{message}</p>
 

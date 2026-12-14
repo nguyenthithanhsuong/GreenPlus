@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "../../../packages/support-ui/theme.css";
 import ThemePreferences from "../../../packages/support-ui/ThemePreferences";
+import ThemeBootstrap from "../../../packages/support-ui/ThemeBootstrap";
 import { AppProviders } from "./providers";
 
 const geistSans = Geist({
@@ -26,12 +27,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi">
+    <html lang="vi" suppressHydrationWarning>
+      <head><ThemeBootstrap /></head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <AppProviders>{children}</AppProviders>
-        <ThemePreferences />
+        <ThemePreferences control={false} />
       </body>
     </html>
   );

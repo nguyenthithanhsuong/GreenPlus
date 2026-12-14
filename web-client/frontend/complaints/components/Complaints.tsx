@@ -1,20 +1,17 @@
 "use client";
 
-import { storeFetch } from "@/lib/stores/store-fetch";
-import {
-  useSelectedStoreId,
-  useResetOnStoreChange,
-} from "@/lib/stores/use-selected-store";
+import { useCurrentStore } from "../../stores/useCurrentStore";
+import { commerceHref } from "@/lib/stores/commerce-selection";
 import CommerceStorePicker from "../../stores/CommerceStorePicker";
-import Link from "next/link";
+import typography from "../../profile/components/CustomerProfileUtilities.module.css";
+import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
 import { useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import NavigationBar from "../../dashboard/components/NavigationBar";
 import { useAuthStore } from "@/lib/stores/authStore";
 import {
   SCREEN_BACKGROUND_GRADIENT,
   SCREEN_CONTENT_PADDING_X,
-  SCREEN_HEADER_PADDING_X,
   SCREEN_MAX_WIDTH_PX,
   SCREEN_SIDE_PADDING_PX,
 } from "../../shared/screen.styles";
@@ -69,151 +66,142 @@ const COMPLAINT_OPTIONS: Array<{ value: ComplaintType; label: string }> = [
 
 const styles: Record<string, React.CSSProperties> = {
   page: {
-    minHeight: "100vh",
+    minHeight: "100dvh",
     background: SCREEN_BACKGROUND_GRADIENT,
     padding: `0 ${SCREEN_SIDE_PADDING_PX}`,
   },
   container: {
     width: "100%",
     maxWidth: SCREEN_MAX_WIDTH_PX,
-    minHeight: "100vh",
-    background: "#FFFFFF",
+    minHeight: "100dvh",
+    background: "var(--gp-canvas)",
+    color: "var(--gp-on-surface)",
     margin: "0 auto",
     boxSizing: "border-box",
     display: "flex",
     flexDirection: "column",
-    boxShadow: "0px 4px 12px rgba(0,0,0,0.1)",
-    fontFamily: "'Inter', sans-serif",
-  },
-  topHeader: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: `16px ${SCREEN_HEADER_PADDING_X}`,
-    minHeight: "72px",
-    borderBottom: "1px solid #E5E7EB",
-    background: "#FFFFFF",
-  },
-  backLink: {
-    width: "24px",
-    height: "24px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#1F2937",
-    textDecoration: "none",
-  },
-  headerTitle: {
-    margin: 0,
-    fontSize: "18px",
-    lineHeight: "22px",
-    fontWeight: 700,
-    color: "#111827",
-  },
-  headerSub: {
-    margin: 0,
-    fontSize: "12px",
-    lineHeight: "16px",
-    color: "#6B7280",
+    fontFamily: "var(--gp-font-sans)",
   },
   mainContent: {
     flex: 1,
-    padding: `16px ${SCREEN_CONTENT_PADDING_X} 120px`,
+    padding: `20px ${SCREEN_CONTENT_PADDING_X} 120px`,
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+    gap: "20px",
+    alignItems: "start",
+  },
+  card: {
+    borderRadius: "var(--gp-radius-card)",
+    background: "var(--gp-surface)",
+    border: "1px solid var(--gp-outline)",
+    padding: "20px",
     display: "flex",
     flexDirection: "column",
     gap: "14px",
-    overflowY: "auto",
-    background: "#F9FAFB",
   },
-  card: {
-    borderRadius: "16px",
-    background: "#FFFFFF",
-    border: "1px solid #E5E7EB",
+  sectionTitle: {
+    margin: 0,
+    fontSize: "var(--gp-customer-type-account-section-size)",
+    lineHeight: "22px",
+    fontWeight: "var(--gp-customer-type-heading-weight)",
+    color: "var(--gp-on-surface)",
+  },
+  helperText: {
+    margin: 0,
+    fontSize: "var(--gp-customer-type-size-13)",
+    lineHeight: "19px",
+    color: "var(--gp-muted-text)",
+  },
+  label: {
+    margin: "0 0 6px",
+    fontSize: "var(--gp-customer-type-size-13)",
+    lineHeight: "18px",
+    color: "var(--gp-on-surface)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
+  },
+  select: {
+    width: "100%",
+    minHeight: "44px",
+    borderRadius: "12px",
+    border: "1px solid var(--gp-outline)",
+    padding: "0 12px",
+    fontSize: "var(--gp-customer-type-size-14)",
+    color: "var(--gp-on-surface)",
+    background: "var(--gp-surface-muted)",
+  },
+  textarea: {
+    width: "100%",
+    minHeight: "136px",
+    borderRadius: "12px",
+    border: "1px solid var(--gp-outline)",
+    padding: "12px 14px",
+    fontSize: "var(--gp-customer-type-size-14)",
+    color: "var(--gp-on-surface)",
+    background: "var(--gp-surface-muted)",
+    resize: "vertical" as const,
+    boxSizing: "border-box",
+    fontFamily: "inherit",
+  },
+  submitBtn: {
+    minHeight: "44px",
+    borderRadius: "12px",
+    border: "none",
+    background: "var(--gp-primary)",
+    color: "var(--gp-on-primary)",
+    fontSize: "var(--gp-customer-type-size-14)",
+    lineHeight: "20px",
+    fontWeight: "var(--gp-customer-type-button-weight)",
+    cursor: "pointer",
+    padding: "0 18px",
+  },
+  secondaryBtn: {
+    minHeight: "34px",
+    borderRadius: "10px",
+    border: "1px solid var(--gp-outline)",
+    background: "var(--gp-surface)",
+    color: "var(--gp-on-surface)",
+    fontSize: "var(--gp-customer-type-size-12-5)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
+    cursor: "pointer",
+    padding: "0 12px",
+  },
+  errorText: {
+    margin: 0,
+    fontSize: "var(--gp-customer-type-size-13)",
+    lineHeight: "18px",
+    fontWeight: "var(--gp-customer-type-weight-600)",
+    color: "var(--gp-danger, #dc2626)",
+  },
+  successText: {
+    margin: 0,
+    fontSize: "var(--gp-customer-type-size-13)",
+    lineHeight: "18px",
+    fontWeight: "var(--gp-customer-type-weight-600)",
+    color: "var(--gp-accent-text, #059669)",
+  },
+  orderMeta: {
+    margin: 0,
+    fontSize: "var(--gp-customer-type-size-12-5)",
+    lineHeight: "18px",
+    color: "var(--gp-muted-text)",
+  },
+  complaintItem: {
+    border: "1px solid var(--gp-outline)",
+    background: "var(--gp-surface-muted)",
+    borderRadius: "14px",
     padding: "14px",
     display: "flex",
     flexDirection: "column",
     gap: "10px",
   },
-  sectionTitle: {
-    margin: 0,
-    fontSize: "14px",
-    lineHeight: "20px",
-    fontWeight: 700,
-    color: "#111827",
-  },
-  helperText: {
-    margin: 0,
-    fontSize: "12px",
-    lineHeight: "16px",
-    color: "#6B7280",
-  },
-  label: {
-    margin: 0,
-    fontSize: "12px",
-    lineHeight: "16px",
-    color: "#4B5563",
-    fontWeight: 600,
-  },
-  select: {
-    width: "100%",
-    height: "42px",
-    borderRadius: "10px",
-    border: "1px solid #D1D5DB",
-    padding: "0 10px",
-    fontSize: "14px",
-    color: "#111827",
-    background: "#FFFFFF",
-  },
-  textarea: {
-    width: "100%",
-    minHeight: "120px",
-    borderRadius: "10px",
-    border: "1px solid #D1D5DB",
-    padding: "10px",
-    fontSize: "14px",
-    color: "#111827",
-    resize: "vertical" as const,
-    boxSizing: "border-box",
-    textDecoration: "none",
-  },
-  submitBtn: {
-    height: "44px",
-    borderRadius: "12px",
-    border: "1px solid #4EA96A",
-    background: "#4EA96A",
-    color: "#FFFFFF",
-    fontSize: "14px",
-    lineHeight: "20px",
-    fontWeight: 700,
-    cursor: "pointer",
-  },
-  errorText: {
-    margin: 0,
-    fontSize: "13px",
-    lineHeight: "18px",
-    color: "#B91C1C",
-  },
-  successText: {
-    margin: 0,
-    fontSize: "13px",
-    lineHeight: "18px",
-    color: "#047857",
-  },
-  orderMeta: {
-    margin: 0,
-    fontSize: "13px",
-    lineHeight: "18px",
-    color: "#111827",
-  },
-  infoList: {
-    margin: 0,
-    paddingLeft: "18px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "6px",
-    fontSize: "12px",
-    lineHeight: "16px",
-    color: "#4B5563",
+  emptyState: {
+    borderRadius: "14px",
+    border: "1px dashed var(--gp-outline)",
+    background: "var(--gp-surface-muted)",
+    padding: "28px 16px",
+    textAlign: "center",
+    color: "var(--gp-muted-text)",
+    fontSize: "var(--gp-customer-type-size-13-5)",
   },
 };
 
@@ -244,12 +232,14 @@ function getComplaintStatusLabel(status: ComplaintResponse["status"]) {
 }
 
 export default function Complaints() {
+  const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const fromProfile = pathname.startsWith("/profile");
   const initialized = useAuthStore((state) => state.initialized);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
-  const storeId = useSelectedStoreId();
+  const { storeId, storeFetch, scope } = useCurrentStore();
 
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -264,14 +254,8 @@ export default function Complaints() {
   const [selectedComplaintId, setSelectedComplaintId] = useState<string | null>(
     null,
   );
-  const [createOpen, setCreateOpen] = useState<boolean>(false);
+  const [createOpen, setCreateOpen] = useState<boolean>(true);
 
-  useResetOnStoreChange(() => {
-    setOrders([]);
-    setOrderId("");
-    setLoadingOrders(false);
-    setError(null);
-  });
 
   useEffect(() => {
     if (!initialized) {
@@ -287,6 +271,8 @@ export default function Complaints() {
     const controller = new AbortController();
 
     const loadOrders = async () => {
+      setOrders([]);
+      setOrderId("");
       setLoadingOrders(true);
       setError(null);
 
@@ -356,6 +342,7 @@ export default function Complaints() {
     searchParams,
     user?.user_id,
     storeId,
+    storeFetch,
   ]);
 
   useEffect(() => {
@@ -468,32 +455,14 @@ export default function Complaints() {
   };
 
   return (
-    <div style={styles.page}>
+    <div className={typography.page} style={styles.page}>
       <div style={styles.container}>
-        <header style={styles.topHeader}>
-          <Link
-            href="/orders"
-            style={styles.backLink}
-            aria-label="Quay lại đơn hàng"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M15 18L9 12L15 6"
-                stroke="#1F2937"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </Link>
-
-          <div style={{ textAlign: "center" }}>
-            <h1 style={styles.headerTitle}>Khiếu nại đơn hàng</h1>
-            <p style={styles.headerSub}>Gửi yêu cầu hỗ trợ cho mọi đơn hàng</p>
-          </div>
-
-          <div style={{ width: "24px" }} />
-        </header>
+        <StorefrontPageHeader
+          title="Phản hồi & Khiếu nại"
+          description="Gửi yêu cầu hỗ trợ cho đơn hàng đã nhận và theo dõi tiến độ xử lý."
+          backHref={fromProfile ? "/profile" : scope ? commerceHref("/orders", storeId, "orders") : "/orders"}
+          backLabel={fromProfile ? "Quay lại Hồ sơ" : "Quay lại Đơn hàng"}
+        />
 
         <CommerceStorePicker />
 
@@ -504,30 +473,24 @@ export default function Complaints() {
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
+                gap: "12px",
               }}
             >
-              <h2 style={styles.sectionTitle}>Tạo khiếu nại</h2>
+              <h2 style={styles.sectionTitle}>Gửi khiếu nại mới</h2>
               <button
                 type="button"
                 aria-expanded={createOpen}
                 onClick={() => setCreateOpen((v) => !v)}
-                style={{
-                  ...styles.submitBtn,
-                  height: 32,
-                  borderRadius: 8,
-                  padding: "0 10px",
-                  fontSize: 13,
-                }}
+                style={styles.secondaryBtn}
               >
-                {createOpen ? "Đóng" : "Mở tạo"}
+                {createOpen ? "Thu gọn" : "Mở biểu mẫu"}
               </button>
             </div>
 
             {createOpen ? (
               <>
                 <p style={styles.helperText}>
-                  Chúng tôi sẽ phản hồi theo trạng thái: pending, resolved hoặc
-                  rejected.
+                  Chọn đơn hàng hoàn thành và mô tả chi tiết vấn đề để đội ngũ hỗ trợ xử lý nhanh nhất.
                 </p>
 
                 {loadingOrders ? (
@@ -560,8 +523,8 @@ export default function Complaints() {
 
                 {selectedOrder ? (
                   <p style={styles.orderMeta}>
-                    Đơn đã đặt:{" "}
-                    {new Date(selectedOrder.order_date).toLocaleString("vi-VN")}
+                    Đặt lúc:{" "}
+                    {new Date(selectedOrder.order_date).toLocaleDateString("vi-VN")}
                   </p>
                 ) : null}
 
@@ -589,7 +552,7 @@ export default function Complaints() {
                     style={styles.textarea}
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
-                    placeholder="Mô tả vấn đề bạn gặp phải để bộ phận CSKH hỗ trợ nhanh hơn..."
+                    placeholder="Mô tả vấn đề bạn gặp phải để bộ phận chăm sóc khách hàng hỗ trợ nhanh hơn..."
                     disabled={submitting}
                   />
                 </label>
@@ -599,7 +562,12 @@ export default function Complaints() {
 
                 <button
                   type="button"
-                  style={styles.submitBtn}
+                  style={{
+                    ...styles.submitBtn,
+                    ...(submitting || loadingOrders || orders.length === 0
+                      ? { opacity: 0.55, cursor: "not-allowed" }
+                      : {}),
+                  }}
                   onClick={() => void handleSubmit()}
                   disabled={submitting || loadingOrders || orders.length === 0}
                 >
@@ -607,71 +575,79 @@ export default function Complaints() {
                 </button>
               </>
             ) : (
-              <p style={styles.helperText}>Mở phần tạo khiếu nại để bắt đầu.</p>
+              <p style={styles.helperText}>
+                Nhấn &ldquo;Mở biểu mẫu&rdquo; khi bạn cần gửi yêu cầu hỗ trợ mới.
+              </p>
             )}
           </section>
 
           <section style={styles.card}>
-            <h2 style={styles.sectionTitle}>Các khiếu nại của bạn</h2>
+            <h2 style={styles.sectionTitle}>Khiếu nại của bạn</h2>
             {loadingComplaints ? (
-              <p style={styles.helperText}>Đang tải các khiếu nại...</p>
+              <p style={styles.helperText}>Đang tải danh sách khiếu nại...</p>
             ) : complaints.length === 0 ? (
-              <p style={styles.helperText}>Bạn chưa gửi khiếu nại nào.</p>
+              <div style={styles.emptyState}>
+                Bạn chưa gửi khiếu nại nào.
+              </div>
             ) : (
               <div
-                style={{ display: "flex", flexDirection: "column", gap: "8px" }}
+                style={{ display: "flex", flexDirection: "column", gap: "10px" }}
               >
                 {complaints.map((c) => (
-                  <div
-                    key={c.complaintId}
-                    style={{
-                      border: "1px solid #E5E7EB",
-                      borderRadius: 10,
-                      padding: 10,
-                    }}
-                  >
+                  <div key={c.complaintId} style={styles.complaintItem}>
                     <div
                       style={{
                         display: "flex",
                         justifyContent: "space-between",
-                        alignItems: "center",
+                        alignItems: "flex-start",
+                        gap: "10px",
                       }}
                     >
                       <div>
-                        <strong>
+                        <strong style={{ fontSize: "var(--gp-customer-type-size-14)", color: "var(--gp-on-surface)" }}>
                           #{c.complaintId.slice(0, 8).toUpperCase()}
                         </strong>
-                        <div style={{ fontSize: 12, color: "#6B7280" }}>
+                        <div style={{ fontSize: "var(--gp-customer-type-size-12)", color: "var(--gp-muted-text)", marginTop: "2px" }}>
                           Đơn:{" "}
                           {c.orderId
                             ? `#${c.orderId.slice(0, 8).toUpperCase()}`
                             : "-"}{" "}
-                          • {new Date(c.createdAt).toLocaleString("vi-VN")}
+                          · {new Date(c.createdAt).toLocaleDateString("vi-VN")}
                         </div>
                       </div>
 
                       <div
                         style={{
                           display: "flex",
-                          gap: 8,
+                          gap: "8px",
                           alignItems: "center",
+                          flexShrink: 0,
                         }}
                       >
-                        <div
+                        <span
                           style={{
-                            fontSize: 13,
-                            fontWeight: 700,
+                            borderRadius: "999px",
+                            padding: "4px 10px",
+                            fontSize: "var(--gp-customer-type-size-11)",
+                            fontWeight: "var(--gp-customer-type-label-weight)",
+                            background:
+                              c.status === "pending"
+                                ? "rgba(245, 158, 11, 0.16)"
+                                : c.status === "resolved"
+                                  ? "rgba(16, 185, 129, 0.16)"
+                                  : "rgba(239, 68, 68, 0.14)",
                             color:
                               c.status === "pending"
-                                ? "#D97706"
+                                ? "#d97706"
                                 : c.status === "resolved"
-                                  ? "#047857"
-                                  : "#B91C1C",
+                                  ? "#059669"
+                                  : "#dc2626",
                           }}
                         >
                           {getComplaintStatusLabel(c.status)}
-                        </div>
+                        </span>
                         <button
+                          type="button"
                           onClick={() =>
                             setSelectedComplaintId(
                               selectedComplaintId === c.complaintId
@@ -679,39 +655,42 @@ export default function Complaints() {
                                 : c.complaintId,
                             )
                           }
-                          style={{
-                            ...styles.submitBtn,
-                            height: 32,
-                            borderRadius: 8,
-                            padding: "0 12px",
-                            fontSize: 13,
-                          }}
+                          style={styles.secondaryBtn}
                         >
                           {selectedComplaintId === c.complaintId
                             ? "Thu gọn"
-                            : "Xem"}
+                            : "Chi tiết"}
                         </button>
                       </div>
                     </div>
 
                     {selectedComplaintId === c.complaintId ? (
-                      <div style={{ marginTop: 8 }}>
-                        <p style={{ margin: 0, fontWeight: 600 }}>
+                      <div
+                        style={{
+                          paddingTop: "10px",
+                          borderTop: "1px solid var(--gp-outline)",
+                          fontSize: "var(--gp-customer-type-size-13-5)",
+                          lineHeight: "1.55",
+                        }}
+                      >
+                        <p style={{ margin: 0, fontWeight: "var(--gp-customer-type-weight-600)", color: "var(--gp-on-surface)" }}>
                           Loại:{" "}
                           {COMPLAINT_OPTIONS.find(
                             (option) => option.value === c.type,
                           )?.label ?? c.type}
                         </p>
-                        <p style={{ marginTop: 8 }}>{c.description}</p>
+                        <p style={{ margin: "6px 0 0", color: "var(--gp-muted-text)", whiteSpace: "pre-wrap" }}>
+                          {c.description}
+                        </p>
                         {c.status === "rejected" && c.rejectReason ? (
-                          <p style={{ marginTop: 8, color: "#B91C1C" }}>
+                          <p style={{ margin: "8px 0 0", color: "var(--gp-danger, #dc2626)", fontWeight: "var(--gp-customer-type-weight-600)" }}>
                             Lý do từ chối: {c.rejectReason}
                           </p>
                         ) : null}
                         {c.resolvedAt ? (
-                          <p style={{ marginTop: 8, color: "#047857" }}>
-                            Đã xử lý:{" "}
-                            {new Date(c.resolvedAt).toLocaleString("vi-VN")}
+                          <p style={{ margin: "8px 0 0", color: "var(--gp-accent-text, #059669)", fontWeight: "var(--gp-customer-type-weight-600)" }}>
+                            Đã xử lý ngày{" "}
+                            {new Date(c.resolvedAt).toLocaleDateString("vi-VN")}
                           </p>
                         ) : null}
                       </div>

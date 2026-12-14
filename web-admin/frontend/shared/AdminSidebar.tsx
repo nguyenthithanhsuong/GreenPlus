@@ -73,7 +73,7 @@ const isActive = (path: string, href: string) => {
 function SidebarLink({ item, active }: { item: MenuLink; active: boolean }) {
   const Icon = item.icon;
   return <Link href={item.href} aria-current={active ? "page" : undefined}
-    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${active ? "bg-emerald-50 font-bold text-emerald-700" : "text-slate-600 hover:bg-slate-50"}`}>
+    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${active ? "gp-admin-nav-active bg-emerald-50 font-bold text-emerald-700" : "text-slate-600 hover:bg-slate-50"}`}>
     <Icon size={19} aria-hidden="true" /><span>{item.label}</span>
   </Link>;
 }
@@ -85,9 +85,9 @@ export default function AdminSidebar() {
   );
 
   return (
-    <aside className="flex h-screen w-[260px] shrink-0 flex-col border-r border-emerald-100 bg-white">
+    <aside className="gp-surface flex h-screen w-[260px] shrink-0 flex-col border-r">
       <div className="border-b border-emerald-50 px-6 py-5">
-        <Link href="/dashboard" className="text-2xl font-black tracking-tight text-emerald-700">
+        <Link href="/dashboard" className="gp-admin-brand text-2xl font-black tracking-tight text-emerald-700">
           Green<span className="text-lime-500">Plus</span>
         </Link>
         <p className="text-xs capitalize text-slate-500">Cổng {role ?? "quản trị"}</p>

@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
-import {
-  geocodeAddress,
-  LocationError,
-} from "../../../../../packages/location/index.mjs";
+import { LocationError } from "../../../../../packages/location/index.mjs";
+import { geocodeCustomerAddress } from "../../../../backend/modules/addresses/vn-address-resolver";
 
 export const runtime = "nodejs";
+
 export async function GET(request: Request) {
   try {
-    const q = new URL(request.url).searchParams.get("q") ?? "";
-    const items = await geocodeAddress(q);
+    const params = new URL(request.url).searchParams;
+    const q = params.get("q") ?? "";
+    const province = params.get("province") ?? undefined;
+    const ward = params.get("ward") ?? undefined;
+    const items = await geocodeCustomerAddress(q, { province, ward });
     return NextResponse.json(
       { items },
       { headers: { "Cache-Control": "private, no-store" } },

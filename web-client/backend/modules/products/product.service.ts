@@ -12,24 +12,31 @@ export class ProductService {
   async getActiveBrowseItems(storeId: string): Promise<ProductBrowseItem[]> {
     const products = await this.repository.listActiveProducts(storeId);
     const productIds = products.map((product) => product.product_id);
-    const [latestPriceMap, supplierMap, sellableStockMap] = await Promise.all([
-      this.repository.getLatestPriceMap(productIds, storeId),
-      this.repository.getProductSupplierMap(productIds, storeId),
-      this.repository.getSellableStockMap(productIds, storeId),
-    ]);
+    const [latestPriceMap, supplierMap, sellableSummaryMap, reviewSummaryMap] =
+      await Promise.all([
+        this.repository.getLatestPriceMap(productIds, storeId),
+        this.repository.getProductSupplierMap(productIds, storeId),
+        this.repository.getSellableStockSummaryMap(productIds, storeId),
+        this.repository.getReviewSummaryMap(productIds),
+      ]);
 
     return products
       .filter((product) => createProductState(product.status).canView())
       .map((product) => {
-        const availableQuantity = sellableStockMap.get(product.product_id) ?? 0;
+        const sellableSummary = sellableSummaryMap.get(product.product_id);
+        const availableQuantity = sellableSummary?.availableQuantity ?? 0;
+        const nearestExpireDate = sellableSummary?.nearestExpireDate ?? null;
         const price = latestPriceMap.get(product.product_id) ?? null;
         const isAvailable = availableQuantity > 0;
         const canPurchase =
           isAvailable && price !== null && Number.isFinite(price) && price > 0;
+        const reviewSummary = reviewSummaryMap.get(product.product_id);
 
         return {
           productId: product.product_id,
           name: product.name,
+          unit: product.unit?.trim() || null,
+          description: product.description ?? null,
           imageUrl: product.image_url,
           categoryId: product.category_id,
           categoryName: getRelationValue<string>(product.categories, "name"),
@@ -37,9 +44,12 @@ export class ProductService {
             supplierMap.get(product.product_id)?.certification ?? null,
           price,
           availableQuantity,
+          nearestExpireDate,
           // Stock and pricing are different facts. Never label stocked items "Tạm hết" just because pricing is missing.
           isAvailable,
           canPurchase,
+          ratingAverage: reviewSummary?.average ?? null,
+          reviewCount: reviewSummary?.count ?? 0,
           createdAt: product.created_at,
         };
       });

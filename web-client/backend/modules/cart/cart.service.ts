@@ -50,6 +50,7 @@ export class CartService {
     try {
       existing = await this.repository.findCartByUserId(userId, storeId);
     } catch (error) {
+      console.error("[CartService] findCartByUserId failed:", error);
       throw new AppError(
         error instanceof Error ? error.message : "Failed to load cart",
         500,
@@ -63,6 +64,7 @@ export class CartService {
     try {
       return await this.repository.createCart(userId, storeId);
     } catch (error) {
+      console.error("[CartService] createCart failed:", error);
       throw new AppError(
         error instanceof Error ? error.message : "Failed to create cart",
         500,
@@ -193,11 +195,46 @@ export class CartService {
     }
 
     const productIds = items.map((item) => item.product_id);
-    const latestPriceMap = await this.getLatestPriceMap(productIds, storeId);
+    const [latestPriceMap, primaryBatchMap, activePromotions] =
+      await Promise.all([
+        this.getLatestPriceMap(productIds, storeId),
+        this.repository.listPrimarySellableBatchMap(productIds, storeId),
+        this.repository.listActivePercentagePromotions(productIds, storeId),
+      ]);
+
+    // Mirror checkout_cart RPC (0017_checkout_approved_promotions.sql):
+    // apply max active percentage discount for product scope or primary sellable batch scope.
+    const maxDiscountByProduct = new Map<string, number>();
+    for (const promo of activePromotions) {
+      const value = Number(promo.discount_value);
+      if (!Number.isFinite(value) || value <= 0 || value > 100) continue;
+      const primaryBatchId = primaryBatchMap.get(promo.product_id) ?? null;
+      const matchesScope =
+        promo.scope === "product" ||
+        (promo.scope === "batch" &&
+          primaryBatchId !== null &&
+          promo.batch_id === primaryBatchId);
+      if (!matchesScope) continue;
+      const prev = maxDiscountByProduct.get(promo.product_id) ?? 0;
+      if (value > prev) {
+        maxDiscountByProduct.set(promo.product_id, value);
+      }
+    }
 
     const viewItems: CartItemView[] = items.map((item) => {
-      const price = latestPriceMap.get(item.product_id) ?? null;
-      const subtotal = price === null ? 0 : price * Number(item.quantity);
+      const originalPrice = latestPriceMap.get(item.product_id) ?? null;
+      const discountPercent = maxDiscountByProduct.get(item.product_id) ?? 0;
+      const effectivePrice =
+        originalPrice === null
+          ? null
+          : discountPercent > 0
+            ? Math.round(originalPrice * (1 - discountPercent / 100) * 100) /
+              100
+            : originalPrice;
+      const quantity = Number(item.quantity);
+      const subtotal =
+        effectivePrice === null ? 0 : effectivePrice * quantity;
+      const rawUnit = readRelValue<string>(item.products, "unit");
 
       return {
         cart_item_id: item.cart_item_id,
@@ -205,20 +242,37 @@ export class CartService {
         product_id: item.product_id,
         product_name:
           readRelValue<string>(item.products, "name") ?? "Unknown product",
+        product_unit: rawUnit?.trim() || null,
         product_image_url: readRelValue<string>(item.products, "image_url"),
-        quantity: Number(item.quantity),
+        quantity,
         note: item.note,
-        product_price: price,
+        original_price: originalPrice,
+        discount_percent: discountPercent,
+        product_price: effectivePrice,
         subtotal,
       };
     });
 
     const cartTotal = viewItems.reduce((sum, item) => sum + item.subtotal, 0);
+    const originalCartTotal = viewItems.reduce(
+      (sum, item) =>
+        sum +
+        (item.original_price === null
+          ? item.subtotal
+          : item.original_price * item.quantity),
+      0,
+    );
+    const discountTotal = Math.max(
+      0,
+      Math.round((originalCartTotal - cartTotal) * 100) / 100,
+    );
 
     return {
       user_id: cart.user_id,
       cart_id: cart.cart_id,
       items: viewItems,
+      original_cart_total: originalCartTotal,
+      discount_total: discountTotal,
       cart_total: cartTotal,
     };
   }

@@ -1,69 +1,76 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useId, useSyncExternalStore } from "react";
+import { Monitor, Moon, Sun } from "lucide-react";
+import {
+  accentSnapshot, applyAppearance, chooseAccent, chooseTheme, colorSchemeSnapshot,
+  preferenceSnapshot, serverColorScheme, serverPreference, subscribeColorScheme, subscribePreference,
+  type AccentPreference, type ThemePreference,
+} from "./theme-preference";
 
-export type ThemePreference = "light" | "dark" | "system";
-const STORAGE_KEY = "greenplus.theme.v1";
+export { normalizeAccent, normalizeTheme, type AccentPreference, type ThemePreference } from "./theme-preference";
 
-export function normalizeTheme(value: unknown): ThemePreference {
-  return value === "light" || value === "dark" ? value : "system";
-}
+export const ACCENT_OPTIONS: ReadonlyArray<{ id: AccentPreference; label: string; swatch: string }> = [
+  { id: "emerald", label: "GreenPlus", swatch: "#13875e" },
+  { id: "forest", label: "Rừng xanh", swatch: "#1b5e3a" },
+  { id: "ocean", label: "Đại dương", swatch: "#0f766e" },
+  { id: "amber", label: "Thu hoạch", swatch: "#b45309" },
+  { id: "berry", label: "Mận chín", swatch: "#7e22ce" },
+];
 
-function applyTheme(value: ThemePreference) {
-  const dark = value === "dark" || (value === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.dataset.gpTheme = dark ? "dark" : "light";
-  document.documentElement.style.colorScheme = dark ? "dark" : "light";
-}
+const THEME_OPTIONS = [
+  { id: "light", label: "Sáng", Icon: Sun },
+  { id: "dark", label: "Tối", Icon: Moon },
+  { id: "system", label: "Hệ thống", Icon: Monitor },
+] satisfies Array<{ id: ThemePreference; label: string; Icon: typeof Sun }>;
 
-/**
- * Shared preference UI for every GreenPlus web portal.
- * The theme is a local appearance preference only. It never touches auth,
- * cookies, server data, or creates a cross-tenant identifier.
- */
-function preferenceSnapshot(): ThemePreference {
-  try { return normalizeTheme(localStorage.getItem(STORAGE_KEY)); }
-  catch { return "system"; }
-}
-function subscribePreference(onChange: () => void) {
-  const storage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY) onChange();
-  };
-  window.addEventListener("storage", storage);
-  window.addEventListener("greenplus-theme-change", onChange);
-  return () => {
-    window.removeEventListener("storage", storage);
-    window.removeEventListener("greenplus-theme-change", onChange);
-  };
-}
-const serverPreference = (): ThemePreference => "system";
-
-export default function ThemePreferences() {
+/** Preference state is shared by the app controller and account settings. */
+export default function ThemePreferences({ control = false }: { control?: boolean }) {
+  const id = useId();
   const preference = useSyncExternalStore(subscribePreference, preferenceSnapshot, serverPreference);
+  const accent = useSyncExternalStore(subscribePreference, accentSnapshot, serverPreference);
+  const systemDark = useSyncExternalStore(subscribeColorScheme, colorSchemeSnapshot, serverColorScheme);
 
   useEffect(() => {
-    applyTheme(preference);
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onSchemeChange = () => { if (preference === "system") applyTheme(preference); };
-    media.addEventListener("change", onSchemeChange);
-    return () => media.removeEventListener("change", onSchemeChange);
-  }, [preference]);
+    if (preference !== null && accent !== null) applyAppearance(preference, accent, systemDark);
+  }, [preference, accent, systemDark]);
 
-  return null;
+  if (!control) return null;
+
+  return <section className="gp-theme-preferences" data-gp-theme-control aria-labelledby={`${id}-title`}>
+    <div className="gp-theme-preferences-copy">
+      <h2 id={`${id}-title`} className="gp-theme-preferences-title">Giao diện</h2>
+      <p className="gp-theme-preferences-description">
+        Áp dụng cho toàn bộ trang trong ứng dụng, tự động lưu trên trình duyệt này.
+      </p>
+    </div>
+    <fieldset className="gp-theme-fieldset" disabled={preference === null}>
+      <legend>Chế độ hiển thị</legend>
+      <div className="gp-theme-options">
+        {THEME_OPTIONS.map(({ id: value, label, Icon }) => <label className="gp-theme-option" key={value}>
+          <input type="radio" name={`${id}-theme`} value={value} aria-label={label}
+            checked={preference === value} onChange={() => chooseTheme(value)} />
+          <Icon size={20} aria-hidden="true" />
+          <span>{label}</span>
+        </label>)}
+      </div>
+      <p className="gp-theme-preferences-description">Hệ thống tự chuyển theo cài đặt sáng/tối của thiết bị.</p>
+    </fieldset>
+    <div className="gp-accent-picker" role="radiogroup" aria-label="Chọn tông màu chủ đạo">
+      <span className="gp-accent-label">Màu chủ đạo</span>
+      <div className="gp-accent-swatches">
+        {ACCENT_OPTIONS.map(option => <button key={option.id} type="button" role="radio"
+          aria-checked={accent === option.id} disabled={accent === null}
+          className={`gp-accent-chip${accent === option.id ? " gp-accent-chip-active" : ""}`}
+          onClick={() => chooseAccent(option.id)}>
+          <span className="gp-accent-dot" style={{ backgroundColor: option.swatch }} aria-hidden="true" />
+          <span>{option.label}</span>
+        </button>)}
+      </div>
+    </div>
+  </section>;
 }
 
 export function ThemeSettings() {
-  const preference = useSyncExternalStore(subscribePreference, preferenceSnapshot, serverPreference);
-  function choose(next: ThemePreference) {
-    try { localStorage.setItem(STORAGE_KEY, next); } catch { /* local storage disabled */ }
-    window.dispatchEvent(new Event("greenplus-theme-change"));
-    applyTheme(next);
-  }
-  return <section className="gp-theme-settings" data-gp-theme-control aria-label="Cài đặt giao diện">
-    <h2>Giao diện</h2>
-    <p>Chọn chế độ hiển thị trên thiết bị này.</p>
-    <div role="group" aria-label="Chọn chế độ giao diện" className="gp-theme-options">
-      {([ ["light", "Sáng"], ["dark", "Tối"], ["system", "Theo thiết bị"] ] as const).map(([value, label]) =>
-        <button key={value} type="button" aria-pressed={preference === value} onClick={() => choose(value)}>{label}</button>)}
-    </div>
-  </section>;
+  return <ThemePreferences control />;
 }
