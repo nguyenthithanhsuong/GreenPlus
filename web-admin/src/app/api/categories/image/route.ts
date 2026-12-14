@@ -1,3 +1,4 @@
+import { storageFor } from "../../../../../../packages/supabase-shared/src/storage-provider.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
@@ -49,7 +50,7 @@ export const POST = withSentry(async (request: Request) => {
   const objectPath = `categories/${new Date().getFullYear()}/${randomUUID()}.${ext}`;
 
   const client = createServiceRoleSupabaseClient();
-  const { error: uploadError } = await client.storage
+  const { error: uploadError } = await storageFor(client)
     .from(BUCKET)
     .upload(objectPath, file, { contentType: file.type, upsert: false });
 
@@ -60,7 +61,7 @@ export const POST = withSentry(async (request: Request) => {
     return NextResponse.json({ error: uploadError.message }, { status: 400 });
   }
 
-  const { data: publicUrlData } = client.storage
+  const { data: publicUrlData } = storageFor(client)
     .from(BUCKET)
     .getPublicUrl(objectPath);
 

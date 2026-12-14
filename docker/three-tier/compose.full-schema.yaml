@@ -2,6 +2,7 @@
 # existing PostgreSQL 16 sandbox volumes and have no published host ports.
 services:
   full-shared-db:
+    networks: [canonical-plane]
     image: postgres:17-alpine
     profiles: [full-schema]
     mem_limit: 768m
@@ -22,6 +23,7 @@ services:
       driver: json-file
       options: { max-size: '10m', max-file: '3' }
   full-enterprise-a-db:
+    networks: [canonical-plane]
     image: postgres:17-alpine
     profiles: [full-schema]
     mem_limit: 512m
@@ -42,6 +44,7 @@ services:
       driver: json-file
       options: { max-size: '10m', max-file: '3' }
   full-enterprise-b-db:
+    networks: [canonical-plane]
     image: postgres:17-alpine
     profiles: [full-schema]
     mem_limit: 512m

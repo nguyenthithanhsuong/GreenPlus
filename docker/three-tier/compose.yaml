@@ -162,7 +162,7 @@ services:
     depends_on:
       enterprise-b-rest-auth: { condition: service_completed_successfully }
   catalog-db:
-    networks: [data-plane]
+    networks: [data-plane, canonical-plane]
     image: postgres:16-alpine
     mem_limit: 256m
     logging: *greenplus-logging
@@ -251,4 +251,6 @@ volumes:
   enterprise_b_data:
 networks:
   data-plane:
+    internal: true
+  canonical-plane:
     internal: true

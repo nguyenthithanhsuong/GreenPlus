@@ -1,5 +1,5 @@
 import { cookieToken, revokeSession } from "../../../../../../packages/supabase-shared/src/account-security.mjs";
-import { supabaseServer } from "../../../../../backend/core/supabase";
+import { identityDb as supabaseServer } from "../../../../../backend/core/identity-db";
 import { NextResponse } from "next/server";
 
 export async function DELETE(request: Request) {

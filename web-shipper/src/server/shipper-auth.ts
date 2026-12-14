@@ -4,7 +4,7 @@ import * as Sentry from "@sentry/nextjs";
 import { logger } from "../lib/logger";
 // Server-only: imported exclusively by Next.js route handlers.
 import { cookies } from "next/headers";
-import { shipperDb } from "./shipper-db";
+import { shipperIdentityDb as shipperDb } from "./identity-db";
 import { SESSION_COOKIE } from "../lib/shipper-session";
 import {
   verifyPassword,

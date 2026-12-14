@@ -1,6 +1,6 @@
 # GreenPlus
 
-A Full-Stack Smart E-Grocery Platform for Organic Produce, with three web applications: Web Admin, Web Client, and Web Shipper. Frontend built with Next.js, Tailwind CSS, Zustand, and TanStack Query. Backend powered by Supabase (PostgreSQL · Auth · Realtime · Storage). DevOps via Docker, Nginx, and GitHub Actions · Monitoring via Sentry + BetterStack.
+A Full-Stack Smart E-Grocery Platform for Organic Produce, with three web applications: Web Admin, Web Client, and Web Shipper. Frontend built with Next.js, Tailwind CSS, Zustand, and TanStack Query. Current working backend: Supabase Online (PostgreSQL · custom GreenPlus sessions · Realtime · Storage). Docker Multi-tenant is the intended independent alternative; its canonical data plane is under staged verification. Supabase Local is development/testing only. DevOps via Docker, Nginx, and GitHub Actions · Monitoring via Sentry + BetterStack.
 
 [![CI](https://github.com/nguyenthithanhsuong/GreenPlus/actions/workflows/ci.yml/badge.svg)](https://github.com/nguyenthithanhsuong/GreenPlus/actions/workflows/ci.yml)
 
@@ -16,11 +16,11 @@ A Full-Stack Smart E-Grocery Platform for Organic Produce, with three web applic
 | **Styling**          | Tailwind CSS                         |
 | **State**            | Zustand, TanStack Query v5           |
 | **API**              | Next.js App Router, REST             |
-| **Authentication**   | Supabase Auth (JWT)                  |
+| **Authentication**   | GreenPlus gpc1 sessions, RBAC, MFA   |
 | **Database**         | Supabase PostgreSQL + RLS            |
 | **Realtime**         | Supabase Realtime (postgres_changes) |
 | **Storage**          | Supabase Storage (signed uploads)    |
-| **Gateway**          | Nginx with path-based routing        |
+| **Gateway**          | Nginx portal-specific virtual hosts |
 | **Containerization** | Docker, Docker Compose               |
 | **Monorepo**         | Turborepo                            |
 | **CI/CD**            | GitHub Actions                       |
@@ -65,6 +65,18 @@ npm run lint        # ESLint
 npm run typecheck   # TypeScript
 npm run build       # Full production build
 ```
+
+## Backend selection — 2026-12-10
+
+Set `GREENPLUS_BACKEND` explicitly in root `.env.local` (do not combine with the old `GREENPLUS_DOCKER=true` except for `supabase-local`).
+
+| Mode | Status | Command |
+|---|---|---|
+| `supabase-online` | Existing functional backend; no Docker dependency in explicit mode | `npm run dev` / `npm run web` |
+| `docker-multitenant` | Canonical PG17 data plane staging; full portal cutover blocked | `npm run update` or `npm run docker -- canonical up` |
+| `supabase-local` | Independent developer/testing environment | `npm run update`, `npm run dev` |
+
+See [Docker Multi-tenant swap](docs/DOCKER_MULTITENANT_SWAP.md) for topology, fixed tenant scope bindings, test commands, compatibility gaps and release criteria. The new canonical gateway runs on `127.0.0.1:4200`; the PG16 demo gateway remains `4100` for legacy testing only. No automatic online data transfer or remote migration is performed. The upgraded checkout code requires migration `0026` before deploying the new app version to an existing online backend; the currently deployed online application is unchanged.
 
 ## Project Structure
 
@@ -330,7 +342,7 @@ docker-compose build --no-cache
 ### Deployment notes (November 2026)
 
 - Development: Admin `http://localhost:3000`, Client `http://localhost:3002`, Shipper `http://localhost:3001`, three-tier gateway `http://127.0.0.1:4100`.
-- The **full** `docker-compose.yml` uses Admin `3000`, Shipper `3001`, Client `3002` for both internal and default host ports. Never run it alongside the Next.js development servers on the same host ports.
+- The **full** `docker-compose.yml` publishes Admin `3100`, Shipper `3101`, Client `3102` (internal ports remain `3000/3001/3002`). Host development retains `3000/3001/3002`. See [Docker layout](docs/DOCKER_LAYOUT.md).
 - `npm run dev` starts existing local Docker database and support services, not the full production web Docker Compose stack, before launching the ordered GreenPlus TUI. Use `npm run update` to prepare them first.
 - To deploy to Vercel, configure three projects with Root Directories `web-admin`, `web-client`, and `web-shipper`. Configure their respective environment variables without exposing service-role/session secrets as `NEXT_PUBLIC_*`.
 - Client and Shipper are installable PWAs; Android TWA setup requires deployed HTTPS origins and signing certificate fingerprints. See `docs/VERCEL_MOBILE_RELEASE.md`.
@@ -370,3 +382,15 @@ For the isolated FastAPI AI service, five-role assistants, manager-governed prom
 ### Kho tri thức AI — review & bulk operations
 
 Xem `GREENPLUS_AI_KNOWLEDGE_BULK_PATCH_GUIDE_20261117.md` để biết cách dùng FAQ có `audience`, migration `0020`, duyệt/từ chối/xóa mềm theo lô và yêu cầu đồng bộ Supabase/Docker trước khi triển khai.
+
+### Canonical Docker swap continuation (staging, not production cutover)
+
+Supabase Online remains the existing functional backend; Supabase Local is optional development/testing. Docker canonical uses separate PG17 tenant data and a `gp_control` identity schema. See [Docker multi-tenant swap](docs/DOCKER_MULTITENANT_SWAP.md) for dynamic tenant provisioning/resume, identity gateway, scoped business pilot, SeaweedFS (8340), transactional events, snapshots/restore drills and runtime gate commands. Full application startup for `docker-multitenant` is intentionally blocked until all application routing, live tests and data portability gates pass.
+
+### Docker Multi-tenant swap — next integration
+
+Docker is the intended independent replacement for functional Supabase Online; Supabase Local is for development/testing only. The latest canonical work connects identity repositories, selected existing portal APIs and Admin SSE, and adds explicit read-only Online database export and non-overwriting public media copy. See [Docker Multi-tenant Swap](docs/DOCKER_MULTITENANT_SWAP.md#next-integration-round--existing-portal-apis-admin-sse-online-export-2026-12-10) for `canonical source plan` and `canonical media plan`, security requirements and remaining gates. **Full swap is still blocked.** Never run export with production credentials unless authorized and using a protected local disk.
+
+### Docker Multi-tenant — catalog integration and source rehearsal
+
+The existing Admin Product/Category API now has a session-scoped canonical branch for list/create/update and Product status changes. Docker DELETE remains blocked; full portal startup remains blocked until parity. Run `npm run docker -- canonical rehearsal plan` to inspect the isolated 54-table source snapshot restore verification; see `docs/DOCKER_MULTITENANT_SWAP.md`. No remote data or live tenant data is modified by a rehearsal. The source-derived SRS package is delivered separately with method/file inventory and acceptance matrix.

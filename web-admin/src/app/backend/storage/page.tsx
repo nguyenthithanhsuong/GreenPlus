@@ -7,6 +7,7 @@ type SignedUploadResponse = {
   bucket: string;
   path: string;
   token: string;
+  uploadUrl?: string;
 };
 
 export default function BackendStoragePage() {
@@ -68,16 +69,16 @@ export default function BackendStoragePage() {
         throw new Error(message);
       }
 
-      const { data, error: uploadError } = await supabase.storage
-        .from(bucket.trim())
-        .uploadToSignedUrl(
-          generatedPath,
-          (signedData as SignedUploadResponse).token,
-          file,
-        );
-
-      if (uploadError) {
-        throw new Error(uploadError.message);
+      const signed = signedData as SignedUploadResponse;
+      let data: unknown;
+      if (signed.uploadUrl) {
+        const upload = await fetch(signed.uploadUrl, {method:"PUT", headers:{"Content-Type":file.type}, body:file, redirect:"error"});
+        if (!upload.ok) throw new Error("Docker Storage upload failed");
+        data = await upload.json();
+      } else {
+        const result = await supabase.storage.from(bucket.trim()).uploadToSignedUrl(generatedPath, signed.token, file);
+        if (result.error) throw new Error(result.error.message);
+        data = result.data;
       }
 
       setResult({

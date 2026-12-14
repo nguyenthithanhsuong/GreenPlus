@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { AuthService } from "../../../../../backend/modules/auth/auth.service";
-import { createServiceRoleSupabaseClient } from "../../../../../backend/core/supabase";
+import { getIdentityDb as createServiceRoleSupabaseClient } from "../../../../../backend/core/identity-db";
 import { asPortalRole } from "../../../../lib/portal-access";
 
 export const runtime = "nodejs";

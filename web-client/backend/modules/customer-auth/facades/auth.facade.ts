@@ -1,7 +1,7 @@
 import { canUseClientPortal } from "../../../../../packages/supabase-shared/src/client-portal-policy.mjs";
 import { enforceTotp } from "../../../../../packages/supabase-shared/src/account-actions.mjs";
 import { consumeLoginAttempt, registerSession } from "../../../../../packages/supabase-shared/src/account-security.mjs";
-import { supabaseServer } from "../../../core/supabase";
+import { identityDb as supabaseServer } from "../../../core/identity-db";
 import { createHmac, randomUUID } from "crypto";
 import { AppError } from "../../../core/errors";
 import { AuthAuditObserver, AuthSubject } from "../observers/auth.observer";

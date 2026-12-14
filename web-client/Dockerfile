@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Next standalone runtime: no source tree or devDependencies in the published image.
-FROM node:22-alpine AS deps
+FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json turbo.json ./
 COPY web-admin/package.json ./web-admin/package.json
@@ -10,7 +10,7 @@ COPY packages/supabase-shared/package.json ./packages/supabase-shared/package.js
 COPY packages/tenant-routing/package.json ./packages/tenant-routing/package.json
 RUN npm ci --no-audit --no-fund
 
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 ARG NEXT_PUBLIC_SUPABASE_URL
@@ -32,13 +32,19 @@ ENV SENTRY_PROJECT_CLIENT=$SENTRY_PROJECT_CLIENT
 ENV GITHUB_SHA=$GITHUB_SHA
 ENV NEXT_PUBLIC_GITHUB_SHA=$NEXT_PUBLIC_GITHUB_SHA
 
+ARG NEXT_PUBLIC_WEB_ADMIN_URL
+ARG NEXT_PUBLIC_WEB_CLIENT_URL
+ARG NEXT_PUBLIC_WEB_SHIPPER_URL
+ENV NEXT_PUBLIC_WEB_ADMIN_URL=$NEXT_PUBLIC_WEB_ADMIN_URL
+ENV NEXT_PUBLIC_WEB_CLIENT_URL=$NEXT_PUBLIC_WEB_CLIENT_URL
+ENV NEXT_PUBLIC_WEB_SHIPPER_URL=$NEXT_PUBLIC_WEB_SHIPPER_URL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # The dummy key is never baked into the runtime image.
 RUN SUPABASE_SERVICE_ROLE_KEY=ci-build-only-not-a-real-key npm run build -w web-client \
     && test -f web-client/.next/standalone/web-client/server.js
 
-FROM node:22-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -53,5 +59,5 @@ USER greenplus
 WORKDIR /app/web-client
 EXPOSE 3002
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:3002/',{redirect:'manual'}).then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:3002/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "server.js"]

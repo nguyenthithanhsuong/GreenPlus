@@ -1,3 +1,5 @@
+import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { canonicalCatalogRoute } from "../../../../../../packages/supabase-shared/src/canonical-catalog.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { productManagementFacade } from "../../../../../backend/modules/products/facades/product-management.facade";
@@ -13,7 +15,7 @@ type DeleteProductBody = {
   force?: boolean;
 };
 
-export const PUT = withSentry(async (request: Request, context: Context) => {
+const legacyPUT = withSentry(async (request: Request, context: Context) => {
   const { productId } = await context.params;
 
   const body = (await request.json()) as {
@@ -52,7 +54,7 @@ export const PUT = withSentry(async (request: Request, context: Context) => {
   return NextResponse.json(updated, { status: 200 });
 });
 
-export const PATCH = withSentry(async (request: Request, context: Context) => {
+const legacyPATCH = withSentry(async (request: Request, context: Context) => {
   const { productId } = await context.params;
 
   const body = (await request.json()) as {
@@ -97,7 +99,7 @@ export const PATCH = withSentry(async (request: Request, context: Context) => {
   return NextResponse.json(updated, { status: 200 });
 });
 
-export const DELETE = withSentry(async (request: Request, context: Context) => {
+const legacyDELETE = withSentry(async (request: Request, context: Context) => {
   const { productId } = await context.params;
 
   const body = (await request
@@ -120,3 +122,18 @@ export const DELETE = withSentry(async (request: Request, context: Context) => {
 
   return NextResponse.json({ deleted: true }, { status: 200 });
 });
+
+export async function PUT(request: Request, context: Context) {
+  if (selectBackend() === "docker-multitenant") return canonicalCatalogRoute(request, "products", { id: (await context.params).productId });
+  return legacyPUT(request, context);
+}
+
+export async function PATCH(request: Request, context: Context) {
+  if (selectBackend() === "docker-multitenant") return canonicalCatalogRoute(request, "products", { id: (await context.params).productId });
+  return legacyPATCH(request, context);
+}
+
+export async function DELETE(request: Request, context: Context) {
+  if (selectBackend() === "docker-multitenant") return canonicalCatalogRoute(request, "products", { id: (await context.params).productId });
+  return legacyDELETE(request, context);
+}

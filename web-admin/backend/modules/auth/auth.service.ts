@@ -1,6 +1,6 @@
 import { sessionIsActive } from "../../../../packages/supabase-shared/src/account-security.mjs";
 import { createHmac, timingSafeEqual } from "crypto";
-import { supabaseServer } from "../../core/supabase";
+import { identityDb as supabaseServer } from "../../core/identity-db";
 
 type VerifiedUser = {
   id: string;

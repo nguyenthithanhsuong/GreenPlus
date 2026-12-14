@@ -1,3 +1,9 @@
+import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { canonicalSession } from "../../../../../../packages/supabase-shared/src/canonical-request.mjs";
+import { createCanonicalAdminClient } from "../../../../../../packages/supabase-shared/src/canonical-client.mjs";
+import { canonicalEventStream } from "../../../../../../packages/supabase-shared/src/canonical-sse.mjs";
+import { uuid } from "../../../../../../packages/supabase-shared/src/business-api.mjs";
+import { getIdentityDb } from "../../../../../backend/core/identity-db";
 import { createServiceRoleSupabaseClient } from "../../../../../backend/core/supabase";
 import { AuthService } from "../../../../../backend/modules/auth/auth.service";
 import { managerStoreIds } from "../../../../../backend/core/manager-scope";
@@ -8,7 +14,35 @@ export const maxDuration = 60;
 
 // Audited changes are pushed to the browser over SSE (8s database cursor fallback).
 // This is near-real-time, NOT a claim of Supabase postgres_changes subscriptions.
+async function dockerStream(request: Request) {
+  try {
+    const session = canonicalSession(request, "admin");
+    const identity = await new AuthService().verifySession(session);
+    const db = getIdentityDb();
+    const { data: user, error } = await db.from("users").select("user_id,store_id,status").eq("user_id", identity.id).maybeSingle();
+    if (error) return new Response(null, { status: 503 });
+    if (!user || user.status !== "active") return new Response(null, { status: 403 });
+    const explicit = new URL(request.url).searchParams.get("storeId") ?? request.headers.get("x-greenplus-store-id");
+    const cookie = request.headers.get("cookie")?.match(/(?:^|;\s*)gp_current_store=([^;]+)/)?.[1];
+    let store = explicit ?? cookie ?? user.store_id;
+    if (!store) {
+      const { data: memberships, error: membershipError } = await db.from("store_members").select("store_id").eq("user_id", identity.id).eq("status", "active");
+      if (membershipError) return new Response(null, { status: 503 });
+      if (memberships?.length === 1) store = memberships[0].store_id;
+    }
+    if (!store) return new Response(null, { status: 400 });
+    const storeId = uuid(store);
+    const call = createCanonicalAdminClient({ session, storeId });
+    // The gateway checks session, membership, and entity grants on head and every poll.
+    return await canonicalEventStream({ request, storeId, read: query => call("events", { query }) });
+  } catch (error) {
+    const status = Number((error as { status?: number })?.status);
+    return new Response(null, { status: [400, 401, 403, 404, 503].includes(status) ? status : 401 });
+  }
+}
+
 export async function GET(request: Request) {
+  if (selectBackend() === "docker-multitenant") return dockerStream(request);
   const token = request.headers.get("cookie")?.match(/(?:^|;\s*)gp_admin_auth=([^;]+)/)?.[1];
   if (!token) return new Response(null, { status: 401 });
   const db = createServiceRoleSupabaseClient();

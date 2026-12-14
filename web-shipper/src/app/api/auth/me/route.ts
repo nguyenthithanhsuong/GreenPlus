@@ -9,7 +9,7 @@ import {
   shipperApiError,
   ShipperError,
 } from "../../../../server/shipper-auth";
-import { shipperDb } from "../../../../server/shipper-db";
+import { shipperIdentityDb as shipperDb } from "../../../../server/identity-db";
 import { normalizeShipperProfile } from "../../../../lib/shipper-profile.mjs";
 
 export const runtime = "nodejs";

@@ -1,3 +1,4 @@
+import { supabaseWireUrl } from "../../../packages/supabase-shared/src/server-transport.mjs";
 import { activeTenantScope } from "./tenant-store";
 import { createServiceRoleSupabaseClient } from "./supabase";
 import { AppError } from "./errors";
@@ -31,7 +32,7 @@ function configuredTargets(): Record<string, StorageTarget> {
       tier: "regular",
       databaseKey: "primary",
       schema: "public",
-      url: new URL("/rest/v1/", supabaseUrl).toString(),
+      url: supabaseWireUrl(new URL("/rest/v1/", supabaseUrl)).toString(),
     },
   };
   const raw = process.env.GREENPLUS_TENANT_POSTGREST_TARGETS_JSON;
@@ -97,17 +98,14 @@ export async function tenantDataForActiveStore(): Promise<TenantPostgrestAdapter
       throw new AppError("Store data is not available for this tenant", 503);
     throw cause;
   }
-  const token =
-    route.kind === "supabase"
-      ? process.env.SUPABASE_SERVICE_ROLE_KEY
-      : process.env.GREENPLUS_TENANT_POSTGREST_BEARER;
+  // These are production repository read paths; writes still use Supabase.
+  // Fail closed rather than display external rows and mutate a different database.
+  if (route.kind !== "supabase") throw new AppError("External tenant data cutover is not supported", 503);
+  const token = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!token)
     throw new AppError("Tenant data credentials are not configured", 503);
   return createTenantPostgrestAdapter({
     route,
-    headers:
-      route.kind === "supabase"
-        ? { apikey: token, Authorization: `Bearer ${token}` }
-        : { Authorization: `Bearer ${token}` },
+    headers: { apikey: token, Authorization: `Bearer ${token}` },
   });
 }

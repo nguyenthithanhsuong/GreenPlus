@@ -1,0 +1,3 @@
+export function createCanonicalIdentityFetch(env?: Record<string,string|undefined>, fetcher?: typeof fetch): typeof fetch;
+export function createCanonicalAdminClient(config: {session:string;storeId:string;env?:Record<string,string|undefined>;fetcher?:typeof fetch}): (collection:'products'|'categories'|'events',options?:{method?:'GET'|'POST'|'PATCH'|'DELETE';id?:string;query?:Record<string,string>;body?:unknown})=>Promise<unknown>;
+export function createCanonicalBusinessClient(config:{session:string;storeId:string;portal:'client'|'shipper';env?:Record<string,string|undefined>;fetcher?:typeof fetch}):(action:'checkout'|'delivery-read'|'shipper-availability'|'delivery-publish',payload:unknown)=>Promise<unknown>;

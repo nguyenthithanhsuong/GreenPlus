@@ -11,7 +11,7 @@ const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status
 const roleOf=u=>String((Array.isArray(u?.roles)?u.roles[0]:u?.roles)?.role_name||'').toLowerCase();
 const googleAllowed=role=>['customer','manager','shipper'].includes(role);
 function secret(){const s=process.env.AUTH_HANDOFF_SECRET||process.env.AUTH_SESSION_SECRET;if(!s||Buffer.byteLength(s)<32)fail('Authentication unavailable',503);return s;}
-function origin(){const raw=process.env.GREENPLUS_ACCOUNT_ORIGIN;if(!raw)fail('Account origin is not configured',503);const u=new URL(raw);if(u.origin!==raw|| (u.protocol!=='https:' && !(u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname))))fail('Invalid account origin',503);return u.origin;}
+function origin(){const raw=process.env.GREENPLUS_ACCOUNT_ORIGIN;if(!raw)fail('Account origin is not configured',503);const u=new URL(raw);if(u.origin!==raw|| (u.protocol!=='https:' && !(u.protocol==='http:'&&(['localhost','127.0.0.1'].includes(u.hostname)||(['admin.localhost','client.localhost','shipper.localhost'].includes(u.hostname)&&u.port==='8080')))))fail('Invalid account origin',503);return u.origin;}
 function cookie(name,value,age){return `${name}=${encodeURIComponent(value)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${age}${origin().startsWith('https:')?'; Secure':''}`;}
 function json(data,status=200,extra={}){return Response.json(data,{status,headers:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer',...extra}});}
 function redirect(path,values=[]){const h=new Headers({'Location':origin()+path,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});for(const c of values)h.append('Set-Cookie',c);return new Response(null,{status:303,headers:h});}

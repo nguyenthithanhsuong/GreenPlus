@@ -1,5 +1,5 @@
 import { cookieToken, revokeSession } from "../../../../../../packages/supabase-shared/src/account-security.mjs";
-import { shipperDb } from "../../../../server/shipper-db";
+import { shipperIdentityDb as shipperDb } from "../../../../server/identity-db";
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE } from "../../../../lib/shipper-session";
 export async function POST(request: Request) {
