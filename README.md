@@ -390,3 +390,7 @@ Supabase Online remains the existing functional backend; Supabase Local is optio
 ### Docker Multi-tenant swap — next integration
 
 Docker is the intended independent replacement for functional Supabase Online; Supabase Local is for development/testing only. The latest canonical work connects identity repositories, selected existing portal APIs and Admin SSE, and adds explicit read-only Online database export and non-overwriting public media copy. See [Docker Multi-tenant Swap](docs/DOCKER_MULTITENANT_SWAP.md#next-integration-round--existing-portal-apis-admin-sse-online-export-2026-12-10) for `canonical source plan` and `canonical media plan`, security requirements and remaining gates. **Full swap is still blocked.** Never run export with production credentials unless authorized and using a protected local disk.
+
+### Docker Multi-tenant — catalog integration and source rehearsal
+
+The existing Admin Product/Category API now has a session-scoped canonical branch for list/create/update and Product status changes. Docker DELETE remains blocked; full portal startup remains blocked until parity. Run `npm run docker -- canonical rehearsal plan` to inspect the isolated 54-table source snapshot restore verification; see `docs/DOCKER_MULTITENANT_SWAP.md`. No remote data or live tenant data is modified by a rehearsal. The source-derived SRS package is delivered separately with method/file inventory and acceptance matrix.

@@ -466,3 +466,16 @@ tests/canonical-portal-transfer.test.mjs
 ```
 
 The existing Admin activity stream and four Client/Shipper business route methods have explicit canonical branches. Data projection, other portal repositories, browser/full container runtime and reverse transfer are pending. See the latest continuation in `docs/DOCKER_MULTITENANT_SWAP.md`.
+
+### Canonical Admin catalog and isolated source rehearsal (2026-12-10)
+
+| File | Responsibility |
+|---|---|
+| `packages/supabase-shared/src/canonical-catalog.mjs` + `.d.mts` | Server-only session-scoped catalog route adapter, explicit store, bounded pagination, DTO mapping, Product/Category validation; no fallback; DELETE blocked. |
+| `web-admin/src/app/api/products/route.ts`, `products/[productId]/route.ts` | Select canonical GET/POST/PUT/PATCH or unchanged Online/Local handler. Docker DELETE blocked. |
+| `web-admin/src/app/api/categories/route.ts`, `categories/[categoryId]/route.ts` | Select canonical GET/POST/PUT or unchanged Online/Local handler. Docker DELETE blocked. |
+| `scripts/three-tier-canonical-source-rehearsal.mjs` | Verify source export, scratch PG17 migration/import, constraint/FK and row multiset verification, rollback, no live writes. |
+| `scripts/three-tier-canonical.mjs` | Dispatch `canonical rehearsal plan/run`. |
+| `tests/canonical-final-round.test.mjs` | 10 Node tests for DTO, scope, fail-closed delete, category counts, gateway mock and SQL generator. |
+
+Full application gate is unchanged. Category counts require products.read, category name check is not certified atomic, scratch database runtime and projection into tenant scopes remain unverified.

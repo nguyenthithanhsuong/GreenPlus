@@ -1,3 +1,5 @@
+import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { canonicalCatalogRoute } from "../../../../../packages/supabase-shared/src/canonical-catalog.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { ProductService } from "../../../../backend/modules/products/product.service";
@@ -18,7 +20,7 @@ function readAccessToken(request: Request): string {
   return cookieMatch ? decodeURIComponent(cookieMatch[1]).trim() : "";
 }
 
-export const GET = withSentry(async () => {
+const legacyGET = withSentry(async () => {
   logger.info("List products attempt");
 
   const start = Date.now();
@@ -40,7 +42,7 @@ export const GET = withSentry(async () => {
   );
 });
 
-export const POST = withSentry(async (request: Request) => {
+const legacyPOST = withSentry(async (request: Request) => {
   const accessToken = readAccessToken(request);
 
   if (!accessToken) {
@@ -92,3 +94,13 @@ export const POST = withSentry(async (request: Request) => {
     status: 201,
   });
 });
+
+export async function GET(request: Request, context: { params: Promise<Record<string, string>> }) {
+  if (selectBackend() === "docker-multitenant") return canonicalCatalogRoute(request, "products");
+  return legacyGET(request, context);
+}
+
+export async function POST(request: Request, context: { params: Promise<Record<string, string>> }) {
+  if (selectBackend() === "docker-multitenant") return canonicalCatalogRoute(request, "products");
+  return legacyPOST(request, context);
+}
