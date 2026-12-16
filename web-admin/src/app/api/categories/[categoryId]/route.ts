@@ -1,5 +1,7 @@
 import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { canonicalCatalogRoute } from "../../../../../../packages/supabase-shared/src/canonical-catalog.mjs";
+import { businessResponse } from "../../../../../../packages/supabase-shared/src/business-api.mjs";
+import { resolveSelectedStoreId } from "../../../../../backend/modules/delivery-tracking/canonical-delivery-api";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { categoryManagementFacade } from "../../../../../backend/modules/categories/facades/category-management.facade";
@@ -49,12 +51,21 @@ const legacyDELETE = withSentry(async (request: Request, context: Context) => {
   return NextResponse.json({ deleted: true }, { status: 200 });
 });
 
+async function dockerCatalog(request: Request, context: Context) {
+  try {
+    const id = (await context.params).categoryId;
+    return await canonicalCatalogRoute(request, "categories", { id, storeId: await resolveSelectedStoreId(request) });
+  } catch (error) {
+    return businessResponse(request, error);
+  }
+}
+
 export async function PUT(request: Request, context: Context) {
-  if (selectBackend() === "docker-multitenant") return canonicalCatalogRoute(request, "categories", { id: (await context.params).categoryId });
+  if (selectBackend() === "docker-multitenant") return dockerCatalog(request, context);
   return legacyPUT(request, context);
 }
 
 export async function DELETE(request: Request, context: Context) {
-  if (selectBackend() === "docker-multitenant") return canonicalCatalogRoute(request, "categories", { id: (await context.params).categoryId });
+  if (selectBackend() === "docker-multitenant") return dockerCatalog(request, context);
   return legacyDELETE(request, context);
 }

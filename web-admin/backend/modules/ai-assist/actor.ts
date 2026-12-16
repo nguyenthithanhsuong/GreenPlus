@@ -1,10 +1,14 @@
 import { resolveTenantScope } from "../../core/tenant-request";
 import { portalActor } from "../../core/manager-scope";
+import { ensurePortalState } from "../../core/tenant-store";
+import { extractAdminToken } from "../../core/portal-tenant-db";
+import { selectBackend } from "../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { AiError } from "./errors";
 import type { AiActor, AiRole } from "./types";
 import { validUuid, canAi } from "../../../../packages/ai-core/policy.mjs";
 
 export async function requireAiActor(request: Request, ability: string, requestedStore?: string | null): Promise<AiActor> {
+  const state = selectBackend() === "docker-multitenant" ? ensurePortalState() : null;
   const selected = requestedStore?.trim() || null;
   if (selected && !validUuid(selected)) throw new AiError("Mã cửa hàng không hợp lệ", 400);
   const headers = new Headers(request.headers);
@@ -26,5 +30,12 @@ export async function requireAiActor(request: Request, ability: string, requeste
   }
   if (!canAi(role, ability)) throw new AiError("Vai trò không được phép sử dụng chức năng này", 403);
   if (!validUuid(storeId)) throw new AiError("Vui lòng chọn cửa hàng hợp lệ", 400);
+  if (state) {
+    state.portal = {
+      sessionToken: extractAdminToken(request),
+      storeId: storeId.toLowerCase(),
+      isPlatformAdmin: role === "admin",
+    };
+  }
   return { id, role, storeId };
 }

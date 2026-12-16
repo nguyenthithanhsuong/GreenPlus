@@ -64,7 +64,7 @@ export default function ShipperLogin() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), password, otp }),
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(60000),
       });
       const data = await response.json();
       if (!mounted.current) return;

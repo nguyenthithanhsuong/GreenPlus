@@ -36,7 +36,7 @@ export const POST = withSentry(async (request: Request) => {
     ? await new AuthService().verifySession(accessToken)
     : null;
 
-  if (!verifiedUser || verifiedUser.role !== "admin") {
+  if (!verifiedUser || verifiedUser.role.toLowerCase() !== "admin") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/nextjs";
 import { NextResponse } from "next/server";
 import { resolveTenantScope } from "../../backend/core/tenant-request";
 import { runTenantScope } from "../../backend/core/tenant-store";
+import { extractAdminToken, extractExplicitStoreId } from "../../backend/core/portal-tenant-db";
 import { AppError } from "../../backend/core/errors";
 
 type Handler<TRequest extends Request, TContext> = (
@@ -33,7 +34,16 @@ export function withSentry<
       // request-local tenant boundary. The DB receives store_id filters.
       if (options.publicRoute) return sanitizeResponse(await handler(request, context));
       const scope = await resolveTenantScope(request);
-      return sanitizeResponse(await runTenantScope(scope, () => handler(request, context)));
+      const sessionToken = extractAdminToken(request);
+      const explicitStore = extractExplicitStoreId(request);
+      const storeId = scope ? scope.storeIds[0] : explicitStore;
+      return sanitizeResponse(
+        await runTenantScope(scope, () => handler(request, context), {
+          sessionToken,
+          storeId,
+          isPlatformAdmin: scope === null,
+        }),
+      );
     } catch (error) {
       if (!(error instanceof AppError) || error.statusCode >= 500) {
         // Do not attach database/provider exception text (may contain PII).

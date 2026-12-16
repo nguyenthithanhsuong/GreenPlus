@@ -4,6 +4,8 @@ import { categoryFacade } from "../../../../backend/modules/categories/facades/c
 import { CategorySort } from "../../../../backend/modules/categories/category.types";
 import { logger } from "@/lib/logger";
 import { resolveStoreContext } from "../../../../backend/core/store-context";
+import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { createCanonicalCatalogClient } from "../../../../../packages/supabase-shared/src/canonical-client.mjs";
 
 const ALLOWED_SORT: CategorySort[] = ["name_asc", "name_desc", "newest"];
 
@@ -29,6 +31,26 @@ export const GET = withSentry(async (request: Request) => {
   logger.info("Browse categories attempt", { sort });
 
   const start = Date.now();
+
+  if (selectBackend() === "docker-multitenant") {
+    try {
+      const result = await createCanonicalCatalogClient({ storeId: store.storeId })(
+        "categories",
+        { query: { sort } },
+      );
+      return NextResponse.json(result, { status: 200 });
+    } catch (error) {
+      const status =
+        typeof error === "object" && error !== null && "status" in error &&
+        typeof (error as { status?: unknown }).status === "number"
+          ? (error as { status: number }).status
+          : 503;
+      return NextResponse.json(
+        { error: "Không thể tải danh mục Docker." },
+        { status },
+      );
+    }
+  }
 
   const result = await categoryFacade.browseCategories(sort, store.storeId);
 

@@ -1,5 +1,8 @@
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
+import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { canonicalAction } from "../../../../../../packages/supabase-shared/src/canonical-request.mjs";
+import { businessResponse } from "../../../../../../packages/supabase-shared/src/business-api.mjs";
 import { AppError } from "../../../../../backend/core/errors";
 import { orderFacade } from "../../../../../backend/modules/orders/facades/order.facade";
 import {
@@ -58,6 +61,14 @@ export const GET = withSentry(async (request: Request, context: Context) => {
         { error: "userId is required" },
         { status: 400 },
       );
+    }
+    if (selectBackend() === "docker-multitenant") {
+      try {
+        const detail = await canonicalAction(request, "client", store.storeId)("client-order-detail", { orderId });
+        return NextResponse.json(detail, { status: 200 });
+      } catch (error) {
+        return businessResponse(request, error);
+      }
     }
 
     const start = Date.now();

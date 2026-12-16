@@ -1,4 +1,4 @@
-import { createServiceRoleSupabaseClient } from "./supabase";
+import { controlPlaneDb } from "./identity-db";
 import { AppError } from "./errors";
 
 type RoleRow = Record<string, unknown> & {
@@ -70,6 +70,8 @@ const PERMISSION_KEYS = [
   "reports.business_view",
   "reports.customer_analytics",
   "reports.finance",
+
+  "audit.read",
 ];
 
 const FLAG_TO_PERMISSIONS: Record<string, string[]> = {
@@ -125,6 +127,8 @@ const FLAG_TO_PERMISSIONS: Record<string, string[]> = {
     "reports.business_view",
     "reports.customer_analytics",
     "reports.finance",
+
+    "audit.read",
   ],
   is_employee: [
     "auth.login",
@@ -150,7 +154,7 @@ export async function getRoleRow(
   roleId: string | null,
 ): Promise<RoleRow | null> {
   if (!roleId) return null;
-  const supabase = createServiceRoleSupabaseClient();
+  const supabase = controlPlaneDb();
   const { data, error } = await supabase
     .from("roles")
     .select("*")
@@ -174,7 +178,7 @@ export async function getPermissionsForRole(roleRow: RoleRow | null) {
   }
 
   try {
-    const supabase = createServiceRoleSupabaseClient();
+    const supabase = controlPlaneDb();
     const { data, error } = await supabase
       .from("role_permissions")
       .select("permissions(key)")
@@ -197,7 +201,7 @@ export async function getPermissionsForRole(roleRow: RoleRow | null) {
 }
 
 export async function getPermissionsForUser(userId: string) {
-  const supabase = createServiceRoleSupabaseClient();
+  const supabase = controlPlaneDb();
   const { data, error } = await supabase
     .from("users")
     .select("role_id")
@@ -215,7 +219,7 @@ export async function hasPermissionForUser(
   permissionKey: string,
 ) {
   if (!userId) return false;
-  const supabase = createServiceRoleSupabaseClient();
+  const supabase = controlPlaneDb();
   const { data, error } = await supabase
     .from("users")
     .select("role_id")
@@ -245,7 +249,7 @@ export async function requireStorePermissionForUser(
   storeId: string,
   permissionKey: string,
 ) {
-  const supabase = createServiceRoleSupabaseClient();
+  const supabase = controlPlaneDb();
   const { data: membership, error } = await supabase
     .from("store_members")
     .select("role_id")

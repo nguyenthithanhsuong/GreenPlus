@@ -10,7 +10,7 @@ export default function StoreSwitcher() {
   const [stores, setStores] = useState<Store[]>([]);
   const [selected, setSelected] = useState("");
   useEffect(() => {
-    if (role !== "manager") return;
+    if (role !== "manager" && role !== "employee") return;
     let mounted = true;
     void fetch("/api/stores", { cache: "no-store" })
       .then(async (response) => {
@@ -25,13 +25,16 @@ export default function StoreSwitcher() {
           /(?:^|;\s*)gp_current_store=([^;]+)/,
         )?.[1];
         const allowed = items.find((i) => i.store_id === saved);
-        setSelected(
+        const chosen =
           allowed?.store_id ??
-            items.find((i) => i.store_id === defaultStore)?.store_id ??
-            [...items].sort((a, b) => a.store_id.localeCompare(b.store_id))[0]
-              ?.store_id ??
-            "",
-        );
+          items.find((i) => i.store_id === defaultStore)?.store_id ??
+          [...items].sort((a, b) => a.store_id.localeCompare(b.store_id))[0]
+            ?.store_id ??
+          "";
+        if (chosen && saved !== chosen) {
+          document.cookie = `gp_current_store=${chosen}; Path=/; SameSite=Lax; Max-Age=2592000`;
+        }
+        setSelected(chosen);
       })
       .catch(() => {
         if (mounted) setStores([]);

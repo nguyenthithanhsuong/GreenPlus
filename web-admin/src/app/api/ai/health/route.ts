@@ -1,6 +1,8 @@
 import { portalActor } from "../../../../../backend/core/manager-scope";
 import { aiServiceEndpoint, callAiService, isServerlessAiRuntime } from "../../../../../../packages/ai-core/ai-client.mjs";
 import { aiDb } from "../../../../../backend/modules/ai-assist/db";
+import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { activeControlStores, extractAdminToken, portalTenantDb } from "../../../../../backend/core/portal-tenant-db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,8 +49,22 @@ export async function GET(request: Request) {
   }
   // The AI process may be healthy while Supabase-backed AI tables are unavailable.
   try {
-    const { error } = await aiDb().from("ai_knowledge").select("id").limit(1);
-    if (error) return reply("database_error", "AI service đã kết nối, nhưng không đọc được ai_knowledge. Kiểm tra migration 0016–0019 và Supabase service-role.");
+    if (selectBackend() === "docker-multitenant") {
+      const stores = await activeControlStores();
+      if (stores.length > 0) {
+        const { error } = await portalTenantDb(
+          extractAdminToken(request),
+          stores[0].store_id,
+        )
+          .from("ai_knowledge")
+          .select("id")
+          .limit(1);
+        if (error) return reply("database_error", "AI service đã kết nối, nhưng không đọc được ai_knowledge. Kiểm tra migration 0016–0019 và Supabase service-role.");
+      }
+    } else {
+      const { error } = await aiDb().from("ai_knowledge").select("id").limit(1);
+      if (error) return reply("database_error", "AI service đã kết nối, nhưng không đọc được ai_knowledge. Kiểm tra migration 0016–0019 và Supabase service-role.");
+    }
   } catch {
     return reply("database_error", "AI service hoạt động, nhưng kết nối dữ liệu AI trong Supabase chưa sẵn sàng.");
   }

@@ -13,3 +13,7 @@ export declare function checkedStorePickup(
   store: { store_id: string; address?: string | null; ward?: string | null; district?: string | null; city?: string | null; latitude: number | string | null; longitude: number | string | null } | null,
   otherStoresAtPoint?: Array<{ store_id: string; address?: string | null; ward?: string | null; district?: string | null; city?: string | null }>,
 ): {pickup: GeoPoint | null; warning: string | null};
+export declare function checkedStorePickupConflict(
+  store: {store_id: string; latitude: number | string | null; longitude: number | string | null},
+  conflict: boolean,
+): {pickup: GeoPoint | null; warning: string | null};

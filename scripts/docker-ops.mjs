@@ -68,6 +68,7 @@ export function retireLegacyServices(keys,{runDocker=docker}={}){
 export function startExtras(){const env=localServiceEnv();retireLegacyServices(['db-admin','storage']);docker(['volume','create','greenplus-three-tier_db_admin_data']);docker([...extrasArgs,'up','-d','--build','db-admin','storage','storage-gateway'],{env});console.log('pgAdmin http://127.0.0.1:5055 | S3 http://127.0.0.1:8333 | Media http://127.0.0.1:8340. Credentials: GREENPLUS_LOCAL_DATA_DIR/local-services/credentials.json (not printed).');if(aiConfigured())prepareAI();else console.log('AI Docker not started: configure private AI key or use serverless.');}
 
 const fullArgs=[...labArgs,'-f',resolve(lab,'compose.full-schema.yaml'),'--profile','full-schema'];
+export const canonicalArgs=[...fullArgs,'-f',resolve(lab,'compose.canonical.yaml'),'--profile','canonical','--profile','identity'];
 export const aiArgs=['compose','--project-name','greenplus-services','--env-file','.env.local','-f','docker-compose.ai.yml'];
 const baseStages=[
  ['catalog-db','shared-db','enterprise-a-db','enterprise-b-db','full-shared-db','full-enterprise-a-db','full-enterprise-b-db'],
@@ -75,12 +76,22 @@ const baseStages=[
  ['gateway'],
 ];
 export function existingServicePlan(withAI=false,withExtras=true){return [{args:fullArgs,stages:baseStages},...(withExtras?[{args:extrasArgs,stages:[['db-admin','storage'],['storage-gateway']]}]:[]),...(withAI?[{args:aiArgs,stages:[['ai-assist']]}]:[])];}
+export function canonicalExistingServicePlan(withAI=false,withExtras=true){return [
+ {args:canonicalArgs,stages:[
+  ['catalog-db','full-shared-db','full-enterprise-a-db','full-enterprise-b-db'],
+  ['canonical-catalog-rest','canonical-shared-rest','canonical-enterprise-a-rest','canonical-enterprise-b-rest','canonical-identity-rest'],
+  ['canonical-gateway'],
+ ]},
+ ...(withExtras?[{args:extrasArgs,stages:[['db-admin','storage'],['storage-gateway']]}]:[]),
+ ...(withAI?[{args:aiArgs,stages:[['ai-assist']]}]:[]),
+];}
 export function resolveExistingServices(output,services,{onMissing='Run the appropriate Docker prepare command.'}={}){
  const lines=output.trim();const rows=!lines?[]:lines.startsWith('[')?JSON.parse(lines):lines.split(/\r?\n/).map(line=>JSON.parse(line));
  return services.map(service=>{const matches=rows.filter(r=>r.Service===service);if(matches.length!==1||! /^[a-f0-9]{12,64}$/i.test(matches[0].ID??''))throw Error(`Missing or ambiguous existing service: ${service}. ${onMissing}`);return {service,id:matches[0].ID};});
 }
-export async function startExisting({runDocker=docker,withAI=aiConfigured(),withExtras=true,env,waitMs=150000,delay=ms=>new Promise(r=>setTimeout(r,ms))}={}){
- const plans=existingServicePlan(withAI,withExtras).map(({args,stages})=>{
+export async function startExisting({runDocker=docker,withAI=aiConfigured(),withExtras=true,canonical=false,env,waitMs=150000,delay=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+ const servicePlan=canonical?canonicalExistingServicePlan(withAI,withExtras):existingServicePlan(withAI,withExtras);
+ const plans=servicePlan.map(({args,stages})=>{
   const planEnv=args===aiArgs?aiComposeEnvironment():args===extrasArgs?(env??localServiceEnv({create:false})):env;
   const capture={...(planEnv?{env:planEnv}:{}),encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:30000};
   const output=runDocker([...args,'ps','--all','--format','json',...stages.flat()],capture);

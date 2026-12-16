@@ -6,13 +6,13 @@ import {
 import { getShipperMapDetails } from "../../../../../../server/shipper-deliveries";
 export const runtime = "nodejs";
 export async function GET(
-  _request: Request,
+  request: Request,
   ctx: { params: Promise<{ orderId: string }> },
 ) {
   try {
     const user = await requireShipper();
     const { orderId } = await ctx.params;
-    const result = await getShipperMapDetails(user, orderId);
+    const result = await getShipperMapDetails(user, orderId, request);
     return NextResponse.json(result, {
       headers: { "Cache-Control": "no-store" },
     });

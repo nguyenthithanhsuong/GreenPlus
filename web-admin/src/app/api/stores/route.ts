@@ -9,13 +9,16 @@ import {
 import { NextResponse } from "next/server";
 import { AppError, toErrorMessage } from "../../../../backend/core/errors";
 import { storesManagementFacade } from "../../../../backend/modules/stores/facades/stores-management.facade";
+import { controlPlaneDb } from "../../../../backend/core/identity-db";
+import { syncCanonicalControl } from "../../../../backend/core/canonical-control-sync";
+import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { logger } from "@/lib/logger";
 
 export async function GET(request: Request) {
-  const actor = await portalActor(request);
   logger.info("List stores attempt");
 
   try {
+    const actor = await portalActor(request);
     const start = Date.now();
     let items = await storesManagementFacade.listStores();
     if (actor.role === "manager") {
@@ -105,6 +108,35 @@ export async function POST(request: Request) {
       openingTime: body.openingTime,
       closingTime: body.closingTime,
     });
+
+    if (selectBackend() === "docker-multitenant" && created.manager_id) {
+      const { data: mgr } = await controlPlaneDb()
+        .from("users")
+        .select("role_id")
+        .eq("user_id", created.manager_id)
+        .maybeSingle();
+      if (mgr?.role_id) {
+        const { error: memberError } = await controlPlaneDb()
+          .from("store_members")
+          .upsert(
+            {
+              store_id: created.store_id,
+              user_id: created.manager_id,
+              role_id: mgr.role_id,
+              status: "active",
+            },
+            { onConflict: "store_id,user_id" },
+          );
+        if (memberError) {
+          throw new AppError("Store created but manager membership failed", 503);
+        }
+      }
+      await syncCanonicalControl(request, {
+        storeId: created.store_id,
+        userId: created.manager_id,
+        storeStatus: created.status,
+      });
+    }
 
     logger.info("Create store success", {
       storeId: created.store_id,

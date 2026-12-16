@@ -48,6 +48,14 @@ export const GET = withSentry(async (request: Request) => {
       searchParams.get("userId") ?? searchParams.get("user_id") ?? undefined,
       identity.userId,
     );
+    if (selectBackend() === "docker-multitenant") {
+      try {
+        const items = await canonicalAction(request, "client", store.storeId)("client-orders", {});
+        return NextResponse.json({ items }, { status: 200 });
+      } catch (error) {
+        return businessResponse(request, error);
+      }
+    }
 
     logger.info("Track orders attempt", { userId });
 

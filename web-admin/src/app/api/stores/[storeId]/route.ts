@@ -6,6 +6,9 @@ import { portalActor } from "../../../../../backend/core/manager-scope";
 import { NextResponse } from "next/server";
 import { AppError, toErrorMessage } from "../../../../../backend/core/errors";
 import { storesManagementFacade } from "../../../../../backend/modules/stores/facades/stores-management.facade";
+import { controlPlaneDb } from "../../../../../backend/core/identity-db";
+import { syncCanonicalControl } from "../../../../../backend/core/canonical-control-sync";
+import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { logger } from "@/lib/logger";
 
 type Context = {
@@ -15,12 +18,12 @@ type Context = {
 };
 
 export async function PUT(request: Request, context: Context) {
-  const actor = await portalActor(request);
-  if (actor.role !== "admin")
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const { storeId } = await context.params;
-
+  let storeId = "";
   try {
+    const actor = await portalActor(request);
+    if (actor.role !== "admin")
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    ({ storeId } = await context.params);
     const body = (await request.json()) as {
       name?: string;
       description?: string | null;
@@ -86,6 +89,34 @@ export async function PUT(request: Request, context: Context) {
       closingTime: body.closingTime,
     });
 
+    if (selectBackend() === "docker-multitenant") {
+      if (updated.manager_id) {
+        const { data: mgr } = await controlPlaneDb()
+          .from("users")
+          .select("role_id")
+          .eq("user_id", updated.manager_id)
+          .maybeSingle();
+        if (mgr?.role_id) {
+          await controlPlaneDb()
+            .from("store_members")
+            .upsert(
+              {
+                store_id: updated.store_id,
+                user_id: updated.manager_id,
+                role_id: mgr.role_id,
+                status: "active",
+              },
+              { onConflict: "store_id,user_id" },
+            );
+        }
+      }
+      await syncCanonicalControl(request, {
+        storeId: updated.store_id,
+        userId: updated.manager_id ?? undefined,
+        storeStatus: updated.status,
+      });
+    }
+
     logger.info("Update store success", {
       storeId,
       duration_ms: Date.now() - start,
@@ -110,12 +141,12 @@ export async function PUT(request: Request, context: Context) {
 }
 
 export async function PATCH(request: Request, context: Context) {
-  const actor = await portalActor(request);
-  if (actor.role !== "admin")
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const { storeId } = await context.params;
-
+  let storeId = "";
   try {
+    const actor = await portalActor(request);
+    if (actor.role !== "admin")
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    ({ storeId } = await context.params);
     const body = (await request.json()) as {
       status?: "active" | "inactive" | "closed";
     };
@@ -138,6 +169,10 @@ export async function PATCH(request: Request, context: Context) {
       storeId,
       body.status,
     );
+    await syncCanonicalControl(request, {
+      storeId: updated.store_id,
+      storeStatus: updated.status,
+    });
 
     logger.info("Change store status success", {
       storeId,
@@ -167,16 +202,20 @@ export async function PATCH(request: Request, context: Context) {
 }
 
 export async function DELETE(request: Request, context: Context) {
-  const actor = await portalActor(request);
-  if (actor.role !== "admin")
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const { storeId } = await context.params;
-
-  logger.info("Delete store attempt", { storeId });
-
+  let storeId = "";
   try {
+    const actor = await portalActor(request);
+    if (actor.role !== "admin")
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    ({ storeId } = await context.params);
+    logger.info("Delete store attempt", { storeId });
+
     const start = Date.now();
+    if (selectBackend() === "docker-multitenant") {
+      await controlPlaneDb().from("store_members").delete().eq("store_id", storeId);
+    }
     await storesManagementFacade.deleteStore(storeId);
+    await syncCanonicalControl(request, { deletedStoreId: storeId });
 
     logger.info("Delete store success", {
       storeId,

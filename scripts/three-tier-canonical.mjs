@@ -24,7 +24,10 @@ export function ensureCanonicalSecrets(path,create=false){
 }
 function run(command,args,{input,capture=false,env=process.env,timeout=240000}={}){
   const r=spawnSync(command,args,{cwd:root,encoding:'utf8',input,env,timeout,windowsHide:true,maxBuffer:16*1024*1024,stdio:capture?['pipe','pipe','pipe']:[input===undefined?'ignore':'pipe','inherit','inherit']});
-  if(r.error||r.status!==0)throw Error(`${command} ${args[0]} failed (${r.error?.code??r.status}); inspect local service logs. No volumes removed.`);
+  if(r.error||r.status!==0){
+    const detail=capture?r.stderr?.match(/(?:ERROR|FATAL):\s*([^\r\n]{1,200})/)?.[1]?.replace(/[a-f0-9]{64}/gi,'[redacted]'):undefined;
+    throw Error(`${command} ${args[0]} failed (${r.error?.code??r.status})${detail?`: ${detail}`:''}; inspect local service logs. No volumes removed.`);
+  }
   return r.stdout?.trim()??'';
 }
 let secrets;

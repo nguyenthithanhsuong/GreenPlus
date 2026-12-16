@@ -1,5 +1,6 @@
 /** Docker-only permissions; canonical Supabase migration files remain immutable. */
 import { businessSql,BUSINESS_ROLE } from './business.mjs';
+import { PORTAL_ROLE, portalSql } from './portal.mjs';
 import { realtimeSql } from './realtime.mjs';
 import { READ_TABLES, WRITE_TABLES, TARGETS, UUID, validScope } from './contract.mjs';
 const literal=s=>`'${String(s).replaceAll("'","''")}'`;
@@ -9,8 +10,9 @@ function roleSql(name,login=false){return `DO $role$ BEGIN IF NOT EXISTS(SELECT 
 export function catalogSql(){return `BEGIN;
 ${roleSql('greenplus_canonical_catalog',true)}
 ${roleSql('greenplus_canonical_catalog_reader')}
+${roleSql('greenplus_canonical_catalog_writer')}
 ALTER ROLE greenplus_canonical_catalog PASSWORD :'rest_password';
-GRANT greenplus_canonical_catalog_reader TO greenplus_canonical_catalog;
+GRANT greenplus_canonical_catalog_reader,greenplus_canonical_catalog_writer TO greenplus_canonical_catalog;
 CREATE SCHEMA IF NOT EXISTS canonical_catalog;
 REVOKE ALL ON SCHEMA canonical_catalog FROM PUBLIC;
 CREATE TABLE IF NOT EXISTS canonical_catalog.tenant_registry (
@@ -32,9 +34,31 @@ ALTER TABLE canonical_catalog.tenant_registry ADD CONSTRAINT gp_canonical_slot_c
   (tier='enterprise' AND (slot IN ('enterprise_a','enterprise_b') OR slot='enterprise_'||replace(store_id::text,'-','')))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS canonical_exclusive_slot ON canonical_catalog.tenant_registry(slot) WHERE tier <> 'regular';
-REVOKE ALL ON ALL TABLES IN SCHEMA canonical_catalog FROM PUBLIC,greenplus_canonical_catalog,greenplus_canonical_catalog_reader;
-GRANT USAGE ON SCHEMA canonical_catalog TO greenplus_canonical_catalog_reader;
+CREATE OR REPLACE FUNCTION canonical_catalog.gp_catalog_sync_store(p_store uuid, p_status text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $fn$
+DECLARE v_claims jsonb := nullif(current_setting('request.jwt.claims', true), '')::jsonb;
+  v_state text; v_row jsonb;
+BEGIN
+  IF v_claims IS NULL OR v_claims->>'role' IS DISTINCT FROM 'greenplus_canonical_catalog_writer' THEN
+    RAISE EXCEPTION 'Unauthorized catalog write' USING ERRCODE = '42501';
+  END IF;
+  IF p_store IS NULL THEN RAISE EXCEPTION 'store_id is required' USING ERRCODE = '22023'; END IF;
+  IF p_status = 'DELETED' THEN
+    DELETE FROM canonical_catalog.tenant_registry WHERE store_id = p_store AND tier = 'regular' AND slot = 'shared';
+    RETURN jsonb_build_object('deleted', FOUND);
+  END IF;
+  v_state := CASE WHEN p_status = 'active' THEN 'ACTIVE' ELSE 'SUSPENDED' END;
+  INSERT INTO canonical_catalog.tenant_registry(store_id, tier, slot, status)
+  VALUES (p_store, 'regular', 'shared', v_state)
+  ON CONFLICT (store_id) DO UPDATE SET status = EXCLUDED.status;
+  SELECT to_jsonb(r) INTO v_row FROM canonical_catalog.tenant_registry r WHERE r.store_id = p_store;
+  RETURN v_row;
+END $fn$;
+REVOKE ALL ON ALL TABLES IN SCHEMA canonical_catalog FROM PUBLIC,greenplus_canonical_catalog,greenplus_canonical_catalog_reader,greenplus_canonical_catalog_writer;
+REVOKE ALL ON FUNCTION canonical_catalog.gp_catalog_sync_store(uuid, text) FROM PUBLIC,greenplus_canonical_catalog,greenplus_canonical_catalog_reader,greenplus_canonical_catalog_writer;
+GRANT USAGE ON SCHEMA canonical_catalog TO greenplus_canonical_catalog_reader,greenplus_canonical_catalog_writer;
 GRANT SELECT ON canonical_catalog.tenant_registry TO greenplus_canonical_catalog_reader;
+GRANT EXECUTE ON FUNCTION canonical_catalog.gp_catalog_sync_store(uuid, text) TO greenplus_canonical_catalog_writer;
 COMMIT;`;}
 export function dataSql(databaseKey, scopes=TARGETS[databaseKey]?.schemas){
   if(!Array.isArray(scopes)||!scopes.length||scopes.some(schema=>!validScope(databaseKey,schema)))throw Error('Unknown target');
@@ -42,18 +66,18 @@ export function dataSql(databaseKey, scopes=TARGETS[databaseKey]?.schemas){
   const policy=(schema)=>`store_id::text = ${claims}->>'store_id' AND ${claims}->>'schema' = ${literal(schema)} AND ${claims}->>'database_key' = ${literal(databaseKey)}`;
   return `BEGIN;
 ${roleSql('greenplus_canonical_rest',true)}
-${[...roles,BUSINESS_ROLE].map(r=>roleSql(r)).join('\n')}
+${[...roles,BUSINESS_ROLE,PORTAL_ROLE].map(r=>roleSql(r)).join('\n')}
 ALTER ROLE greenplus_canonical_rest PASSWORD :'rest_password';
-GRANT ${[...roles,BUSINESS_ROLE].join(',')} TO greenplus_canonical_rest;
-GRANT USAGE ON SCHEMA extensions TO greenplus_canonical_read,greenplus_canonical_write;
+GRANT ${[...roles,BUSINESS_ROLE,PORTAL_ROLE].join(',')} TO greenplus_canonical_rest;
+GRANT USAGE ON SCHEMA extensions TO greenplus_canonical_read,greenplus_canonical_write,${PORTAL_ROLE};
 ${scopes.map(schema=>{
     const q=identifier(schema), condition=policy(schema);
-    return `REVOKE ALL ON SCHEMA ${q} FROM PUBLIC,${roles.join(',')},greenplus_canonical_rest;
-GRANT USAGE ON SCHEMA ${q} TO greenplus_canonical_read,greenplus_canonical_write,${BUSINESS_ROLE};
+    return `REVOKE ALL ON SCHEMA ${q} FROM PUBLIC,${roles.join(',')},greenplus_canonical_rest,${PORTAL_ROLE};
+GRANT USAGE ON SCHEMA ${q} TO greenplus_canonical_read,greenplus_canonical_write,${BUSINESS_ROLE},${PORTAL_ROLE};
 REVOKE ALL ON ALL TABLES IN SCHEMA ${q} FROM ${BUSINESS_ROLE};
 REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA ${q} FROM ${BUSINESS_ROLE};
-REVOKE ALL ON ALL TABLES IN SCHEMA ${q} FROM PUBLIC,${roles.join(',')},greenplus_canonical_rest;
-REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA ${q} FROM PUBLIC,${roles.join(',')},greenplus_canonical_rest;
+REVOKE ALL ON ALL TABLES IN SCHEMA ${q} FROM PUBLIC,${roles.join(',')},greenplus_canonical_rest,${PORTAL_ROLE};
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA ${q} FROM PUBLIC,${roles.join(',')},greenplus_canonical_rest,${PORTAL_ROLE};
 ${['stores',...READ_TABLES].map(table=>{
       const relation=`${q}.${identifier(table)}`;
       // The signed store, database and schema must all match. A restrictive
@@ -70,7 +94,8 @@ CREATE POLICY gp_canonical_write ON ${relation} FOR ALL TO greenplus_canonical_w
 GRANT INSERT,UPDATE,DELETE ON ${relation} TO greenplus_canonical_write;`:''}`;
     }).join('\n')}
 ${realtimeSql(databaseKey,schema)}
-${businessSql(databaseKey,schema)}`;
+${businessSql(databaseKey,schema)}
+${portalSql(databaseKey,schema)}`;
   }).join('\n')}
 NOTIFY pgrst, 'reload schema';
 COMMIT;`;

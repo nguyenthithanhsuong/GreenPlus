@@ -1,5 +1,8 @@
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
+import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { canonicalAction } from "../../../../../packages/supabase-shared/src/canonical-request.mjs";
+import { businessResponse } from "../../../../../packages/supabase-shared/src/business-api.mjs";
 import { cartFacade } from "../../../../backend/modules/cart/facades/cart.facade";
 import {
   assertCustomerId,
@@ -16,6 +19,22 @@ type CartMutationBody = {
   quantity?: number;
   storeId?: string;
 };
+
+async function dockerCart(
+  request: Request,
+  storeId: string,
+  payload: Record<string, unknown>,
+) {
+  try {
+    const result = await canonicalAction(request, "client", storeId)(
+      "client-cart",
+      payload,
+    );
+    return NextResponse.json(result, { status: 200 });
+  } catch (error) {
+    return businessResponse(request, error);
+  }
+}
 
 export const GET = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
@@ -36,6 +55,10 @@ export const GET = withSentry(async (request: Request) => {
     logger.error("Get cart failed - missing userId", { userId });
 
     return NextResponse.json({ error: "userId is required" }, { status: 400 });
+  }
+
+  if (selectBackend() === "docker-multitenant") {
+    return dockerCart(request, store.storeId, { action: "read" });
   }
 
   const start = Date.now();
@@ -80,6 +103,14 @@ export const POST = withSentry(async (request: Request) => {
       },
       { status: 400 },
     );
+  }
+
+  if (selectBackend() === "docker-multitenant") {
+    return dockerCart(request, store.storeId, {
+      action: "add",
+      productId,
+      quantity,
+    });
   }
 
   const start = Date.now();
@@ -133,6 +164,14 @@ export const PUT = withSentry(async (request: Request) => {
     );
   }
 
+  if (selectBackend() === "docker-multitenant") {
+    return dockerCart(request, store.storeId, {
+      action: "set",
+      productId,
+      quantity,
+    });
+  }
+
   const start = Date.now();
 
   const cart = await cartFacade.updateItemQuantity(
@@ -176,6 +215,10 @@ export const DELETE = withSentry(async (request: Request) => {
       { error: "userId and productId are required" },
       { status: 400 },
     );
+  }
+
+  if (selectBackend() === "docker-multitenant") {
+    return dockerCart(request, store.storeId, { action: "remove", productId });
   }
 
   const start = Date.now();

@@ -48,18 +48,26 @@ export function convertOsrmResponse(raw) {
   return {points, distanceMeters:route.distance, durationSeconds:route.duration};
 }
 
-/** Avoid advertising a store location as verified if another, differently-addressed store has exactly the same coordinates. */
-export function checkedStorePickup(store, otherStoresAtPoint = []) {
+function pickupResult(store, conflict) {
   const pickup = databasePoint(store?.latitude, store?.longitude);
   if (!pickup) return { pickup: null, warning: 'Cửa hàng chưa có tọa độ hợp lệ. Hãy xác minh lại trong Admin.' };
-  const normalizedAddress = row => [row?.address, row?.ward, row?.district, row?.city]
-    .filter(Boolean).join(', ').trim().toLocaleLowerCase('vi').replace(/\s+/g, ' ');
-  const ownAddress = normalizedAddress(store);
-  const conflict = otherStoresAtPoint.some(other => other.store_id !== store.store_id &&
-    normalizedAddress(other) !== ownAddress);
   if (conflict) return {
     pickup: null,
     warning: 'Tọa độ cửa hàng đang trùng với cửa hàng khác có địa chỉ khác. Không dùng điểm này để tính đường. Hãy sửa tọa độ trong Admin.',
   };
   return {pickup, warning: null};
+}
+
+/** Avoid advertising a store location as verified if another, differently-addressed store has exactly the same coordinates. */
+export function checkedStorePickup(store, otherStoresAtPoint = []) {
+  const normalizedAddress = row => [row?.address, row?.ward, row?.district, row?.city]
+    .filter(Boolean).join(', ').trim().toLocaleLowerCase('vi').replace(/\s+/g, ' ');
+  const ownAddress = normalizedAddress(store);
+  const conflict = otherStoresAtPoint.some(other => other.store_id !== store.store_id &&
+    normalizedAddress(other) !== ownAddress);
+  return pickupResult(store, conflict);
+}
+
+export function checkedStorePickupConflict(store, conflict) {
+  return pickupResult(store, conflict);
 }

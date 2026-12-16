@@ -35,6 +35,7 @@ export async function PATCH(
       orderId,
       body.currentStatus,
       body.status,
+      request,
     );
     return NextResponse.json(item, {
       headers: { "Cache-Control": "no-store" },

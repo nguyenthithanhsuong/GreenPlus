@@ -13,6 +13,9 @@ import {
 } from "../../../../../backend/core/request-auth";
 import { resolveStoreContext } from "../../../../../backend/core/store-context";
 import { shippingQuote } from "../../../../../backend/modules/shipping/shipping.service";
+import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { canonicalAction } from "../../../../../../packages/supabase-shared/src/canonical-request.mjs";
+import { businessResponse } from "../../../../../../packages/supabase-shared/src/business-api.mjs";
 
 export const runtime = "nodejs";
 
@@ -92,6 +95,50 @@ export const POST = withSentry(async (request: Request) => {
       );
     }
 
+    const itemNote =
+      typeof body.itemNote === "string" && body.itemNote.trim()
+        ? body.itemNote.trim().slice(0, 250)
+        : null;
+
+    if (selectBackend() === "docker-multitenant") {
+      const paymentMethod =
+        typeof body.paymentMethod === "string"
+          ? body.paymentMethod.trim().toLowerCase()
+          : "cod";
+      if (paymentMethod !== "cod") {
+        return NextResponse.json(
+          {
+            error: "Hiện chỉ hỗ trợ COD",
+            code: "PAYMENT_METHOD_UNAVAILABLE",
+          },
+          { status: 422 },
+        );
+      }
+      if (typeof body.deliveryAddressId !== "string" || !body.deliveryAddressId.trim()) {
+        return NextResponse.json(
+          { error: "Chọn một địa chỉ đã lưu trước khi đặt hàng." },
+          { status: 400 },
+        );
+      }
+      try {
+        const result = await canonicalAction(
+          request,
+          "client",
+          store.storeId,
+        )("buy-now", {
+          addressId: body.deliveryAddressId.trim(),
+          idempotencyKey,
+          note: body.note ?? "",
+          productId,
+          quantity,
+          itemNote: itemNote ?? undefined,
+        });
+        return NextResponse.json(result, { status: 201 });
+      } catch (error) {
+        return businessResponse(request, error);
+      }
+    }
+
     let deliveryAddress = body.deliveryAddress?.trim() ?? "";
     let location;
     try {
@@ -138,10 +185,6 @@ export const POST = withSentry(async (request: Request) => {
         : "cod";
 
     const note = body.note ?? "";
-    const itemNote =
-      typeof body.itemNote === "string" && body.itemNote.trim()
-        ? body.itemNote.trim().slice(0, 250)
-        : null;
 
     // Isolated temporary cart so the user's existing shopping cart is NEVER touched.
     const result = await withUserLock(`${userId}:${store.storeId}`, async () => {

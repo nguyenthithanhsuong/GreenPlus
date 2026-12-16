@@ -1,7 +1,9 @@
 import { createServerSupabaseFetch } from "../../../packages/supabase-shared/src/server-transport.mjs";
-import { assertSupabaseOnlineBackend } from "../../../packages/supabase-shared/src/backend-provider.mjs";
+import { assertSupabaseOnlineBackend, selectBackend } from "../../../packages/supabase-shared/src/backend-provider.mjs";
 import { createClient } from "@supabase/supabase-js";
-import { activeTenantScope } from "./tenant-store";
+import { activePortalContext, activeTenantScope } from "./tenant-store";
+import { AppError } from "./errors";
+import { portalTenantDb } from "./portal-tenant-db";
 import { guardPostgrestRequest } from "./tenant-postgrest.mjs";
 
 function supabaseConfig() {
@@ -50,6 +52,14 @@ function buildBusinessClient() {
 let businessClient: ReturnType<typeof buildBusinessClient> | undefined;
 export const supabaseServer = new Proxy({} as ReturnType<typeof buildBusinessClient>, {
   get(_target, prop) {
+    if (selectBackend() === "docker-multitenant" && prop !== "storage") {
+      const ctx = activePortalContext();
+      if (!ctx?.sessionToken) throw new AppError("Unauthorized", 401);
+      if (!ctx.storeId) throw new AppError("Select an authorized store", 400);
+      const client = portalTenantDb(ctx.sessionToken, ctx.storeId);
+      const value = Reflect.get(client, prop);
+      return typeof value === "function" ? value.bind(client) : value;
+    }
     const client = businessClient ??= buildBusinessClient();
     const value = Reflect.get(client, prop);
     return typeof value === "function" ? value.bind(client) : value;

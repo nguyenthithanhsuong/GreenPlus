@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 import { AppError } from "../../../../../backend/core/errors";
 import { AuthService } from "../../../../../backend/modules/auth/auth.service";
 import { greenCreatorContentFacade } from "../../../../../backend/modules/greencreators/facade/greencreator-content.facade";
+import { activePortalContext, runPortalStore } from "../../../../../backend/core/tenant-store";
+import { activeControlStores } from "../../../../../backend/core/portal-tenant-db";
+import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { logger } from "@/lib/logger";
 
 function readAccessToken(request: Request): string {
@@ -29,6 +32,24 @@ function ensureAdminOrManager(role: string): void {
   }
 
   throw new AppError("Forbidden", 403);
+}
+
+async function withPostStore<T>(postId: string, fn: () => Promise<T>): Promise<T> {
+  const portal = activePortalContext();
+  if (selectBackend() === "docker-multitenant" && portal?.isPlatformAdmin && !portal.storeId) {
+    const stores = await activeControlStores();
+    for (const s of stores) {
+      const found = await runPortalStore(s.store_id, async () => {
+        const posts = await greenCreatorContentFacade.listPosts();
+        return posts.some((p) => p.post_id === postId);
+      });
+      if (found) {
+        return runPortalStore(s.store_id, fn);
+      }
+    }
+    throw new AppError("Post not found", 404);
+  }
+  return fn();
 }
 
 type Context = {
@@ -64,9 +85,11 @@ export const PATCH = withSentry(async (request: Request, context: Context) => {
 
   const start = Date.now();
 
-  const updated = await greenCreatorContentFacade.changeStatus(
-    postId,
-    body.status ?? "pending",
+  const updated = await withPostStore(postId, () =>
+    greenCreatorContentFacade.changeStatus(
+      postId,
+      body.status ?? "pending",
+    ),
   );
 
   logger.info("Update post status success", {
@@ -104,7 +127,9 @@ export const DELETE = withSentry(async (request: Request, context: Context) => {
 
   const start = Date.now();
 
-  await greenCreatorContentFacade.deletePost(postId, Boolean(body.force));
+  await withPostStore(postId, () =>
+    greenCreatorContentFacade.deletePost(postId, Boolean(body.force)),
+  );
 
   logger.info("Delete post success", {
     postId,

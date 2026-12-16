@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { portalActor, managerStoreIds } from "../../../../backend/core/manager-scope";
 import { createServiceRoleSupabaseClient } from "../../../../backend/core/supabase";
+import { controlPlaneDb } from "../../../../backend/core/identity-db";
+import { activeControlStores, extractAdminToken, portalTenantDb } from "../../../../backend/core/portal-tenant-db";
 import { hasPermissionForUser } from "../../../../backend/core/authorization";
+import { AppError } from "../../../../backend/core/errors";
+import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,7 +42,7 @@ export async function GET(request: Request) {
     if (from && to && Date.parse(from) > Date.parse(to)) {
       return NextResponse.json({ error: "Ngày bắt đầu sau ngày kết thúc" }, { status: 400, headers });
     }
-    const db = createServiceRoleSupabaseClient();
+    const docker = selectBackend() === "docker-multitenant";
     let allowedStores: string[] | null = null;
     if (actor.role === "manager") {
       allowedStores = await managerStoreIds(actor.id);
@@ -46,30 +50,97 @@ export async function GET(request: Request) {
         return NextResponse.json({ items: [], total: 0, page, pageSize }, { headers });
       }
     }
-    let builder = db.from("audit_logs")
-      .select("id,store_id,actor_id,action,entity,entity_id,before_data,after_data,created_at", { count: "exact" })
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false });
-    if (allowedStores) builder = builder.in("store_id", allowedStores);
-    else if (storeId) builder = builder.eq("store_id", storeId);
     const entity = safe(query.get("entity"), 70);
     const action = safe(query.get("action"), 100);
     const search = safe(query.get("search"), 70).replace(/[%,()\\]/g, "");
-    if (entity) builder = builder.eq("entity", entity);
-    if (action) builder = builder.ilike("action", `%${action.replace(/[%,()\\]/g, "")}%`);
-    if (actorId) builder = builder.eq("actor_id", actorId);
-    if (from) builder = builder.gte("created_at", new Date(from).toISOString());
-    if (to) builder = builder.lte("created_at", new Date(to).toISOString());
-    if (search) builder = builder.or(`action.ilike.%${search}%,entity.ilike.%${search}%`);
-    const { data, error, count } = await builder.range((page - 1) * pageSize, page * pageSize - 1);
-    if (error) return NextResponse.json({ error: "Không thể đọc Audit Log" }, { status: 503, headers });
+
+    type AuditRow = {
+      id: string;
+      store_id: string | null;
+      actor_id: string | null;
+      action: string;
+      entity: string;
+      entity_id: string | null;
+      before_data: unknown;
+      after_data: unknown;
+      created_at: string;
+    };
+    let rows: AuditRow[] = [];
+    let totalCount = 0;
+
+    if (docker) {
+      const targetStores = storeId
+        ? [storeId]
+        : allowedStores ?? (await activeControlStores()).map((s) => s.store_id);
+      if (!targetStores.length) {
+        return NextResponse.json({ items: [], total: 0, page, pageSize }, { headers });
+      }
+      const token = extractAdminToken(request);
+      const singleStore = targetStores.length === 1;
+      const results = await Promise.all(
+        targetStores.map((s) => {
+          let builder = portalTenantDb(token, s)
+            .from("audit_logs")
+            .select("id,store_id,actor_id,action,entity,entity_id,before_data,after_data,created_at", { count: "exact" })
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false });
+          if (entity) builder = builder.eq("entity", entity);
+          if (action) builder = builder.ilike("action", `%${action.replace(/[%,()\\]/g, "")}%`);
+          if (actorId) builder = builder.eq("actor_id", actorId);
+          if (from) builder = builder.gte("created_at", new Date(from).toISOString());
+          if (to) builder = builder.lte("created_at", new Date(to).toISOString());
+          if (search) builder = builder.or(`action.ilike.%${search}%,entity.ilike.%${search}%`);
+          return singleStore
+            ? builder.range((page - 1) * pageSize, page * pageSize - 1)
+            : builder.limit(page * pageSize);
+        }),
+      );
+      if (results.some((r) => r.error)) {
+        return NextResponse.json({ error: "Không thể đọc Audit Log" }, { status: 503, headers });
+      }
+      if (singleStore) {
+        rows = (results[0].data ?? []) as AuditRow[];
+        totalCount = results[0].count ?? 0;
+      } else {
+        const merged: AuditRow[] = [];
+        for (const r of results) {
+          totalCount += r.count ?? 0;
+          merged.push(...((r.data ?? []) as AuditRow[]));
+        }
+        merged.sort(
+          (a, b) =>
+            (b.created_at ?? "").localeCompare(a.created_at ?? "") ||
+            String(b.id).localeCompare(String(a.id)),
+        );
+        rows = merged.slice((page - 1) * pageSize, page * pageSize);
+      }
+    } else {
+      const db = createServiceRoleSupabaseClient();
+      let builder = db.from("audit_logs")
+        .select("id,store_id,actor_id,action,entity,entity_id,before_data,after_data,created_at", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false });
+      if (allowedStores) builder = builder.in("store_id", allowedStores);
+      else if (storeId) builder = builder.eq("store_id", storeId);
+      if (entity) builder = builder.eq("entity", entity);
+      if (action) builder = builder.ilike("action", `%${action.replace(/[%,()\\]/g, "")}%`);
+      if (actorId) builder = builder.eq("actor_id", actorId);
+      if (from) builder = builder.gte("created_at", new Date(from).toISOString());
+      if (to) builder = builder.lte("created_at", new Date(to).toISOString());
+      if (search) builder = builder.or(`action.ilike.%${search}%,entity.ilike.%${search}%`);
+      const { data, error, count } = await builder.range((page - 1) * pageSize, page * pageSize - 1);
+      if (error) return NextResponse.json({ error: "Không thể đọc Audit Log" }, { status: 503, headers });
+      rows = (data ?? []) as AuditRow[];
+      totalCount = count ?? 0;
+    }
+
     // The UI uses readable names/links. Never send passwords or full user profiles.
-    const rows = data ?? [];
+    const lookupDb = docker ? controlPlaneDb() : createServiceRoleSupabaseClient();
     const actors = [...new Set(rows.map(row => row.actor_id).filter((id): id is string => Boolean(id)))];
     const stores = [...new Set(rows.map(row => row.store_id).filter((id): id is string => Boolean(id)))];
     const [peopleResult, storeResult] = await Promise.all([
-      actors.length ? db.from("users").select("user_id,name").in("user_id", actors) : Promise.resolve({ data: [], error: null }),
-      stores.length ? db.from("stores").select("store_id,name").in("store_id", stores) : Promise.resolve({ data: [], error: null }),
+      actors.length ? lookupDb.from("users").select("user_id,name").in("user_id", actors) : Promise.resolve({ data: [], error: null }),
+      stores.length ? lookupDb.from("stores").select("store_id,name").in("store_id", stores) : Promise.resolve({ data: [], error: null }),
     ]);
     const names = new Map((peopleResult.error ? [] : peopleResult.data ?? []).map(person => [person.user_id, person.name]));
     const storeNames = new Map((storeResult.error ? [] : storeResult.data ?? []).map(store => [store.store_id, store.name]));
@@ -77,9 +148,12 @@ export async function GET(request: Request) {
       items: rows.map((row) => ({ ...row, actor_name: row.actor_id ? names.get(row.actor_id) ?? "Tài khoản" : "Hệ thống",
         store_name: row.store_id ? storeNames.get(row.store_id) ?? "Cửa hàng" : "Nền tảng",
         before_data: redact(row.before_data), after_data: redact(row.after_data) })),
-      total: count ?? 0, page, pageSize,
+      total: totalCount, page, pageSize,
     }, { headers });
-  } catch {
+  } catch (error) {
+    if (error instanceof AppError) {
+      return NextResponse.json({ error: error.message }, { status: error.statusCode, headers });
+    }
     return NextResponse.json({ error: "Không có quyền hoặc không thể xác minh phiên" }, { status: 403, headers });
   }
 }

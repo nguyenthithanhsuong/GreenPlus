@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { supabaseServer } from "../../../../backend/core/supabase";
+import { identityDb as supabaseServer } from "../../../../backend/core/identity-db";
 export const runtime = "nodejs";
 export async function GET() {
   try {

@@ -1,4 +1,4 @@
-import { createServiceRoleSupabaseClient } from "../../core/supabase";
+import { controlPlaneDb } from "../../core/identity-db";
 import {
   CreateStoreInput,
   StoreRow,
@@ -6,7 +6,9 @@ import {
 } from "./stores-management.types";
 
 export class StoresManagementRepository {
-  private readonly supabase = createServiceRoleSupabaseClient();
+  private get supabase() {
+    return controlPlaneDb();
+  }
 
   async listStores(): Promise<StoreRow[]> {
     const { data, error } = await this.supabase

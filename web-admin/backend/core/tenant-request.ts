@@ -1,6 +1,6 @@
 import { AuthService } from "../modules/auth/auth.service";
 import { AppError } from "./errors";
-import { createServiceRoleSupabaseClient } from "./supabase";
+import { controlPlaneDb } from "./identity-db";
 
 import type { TenantScope } from "./tenant-store";
 
@@ -18,18 +18,30 @@ export async function resolveTenantScope(
   request: Request,
 ): Promise<TenantScope | null> {
   const cookie = request.headers.get("cookie") ?? "";
-  const token = cookie.match(/(?:^|;\s*)gp_admin_auth=([^;]+)/)?.[1];
+  const cookieMatch = cookie.match(/(?:^|;\s*)gp_admin_auth=([^;]+)/);
+  let cookieToken = "";
+  if (cookieMatch?.[1]) {
+    try {
+      cookieToken = decodeURIComponent(cookieMatch[1]).trim();
+    } catch {
+      throw new AppError("Unauthorized", 401);
+    }
+  }
+  const authHeader = request.headers.get("authorization") ?? "";
+  const bearerToken = authHeader.toLowerCase().startsWith("bearer ")
+    ? authHeader.slice("bearer ".length).trim()
+    : "";
+  const token = cookieToken || bearerToken;
   if (!token) throw new AppError("Unauthorized", 401);
 
   let userId: string;
   try {
-    userId = (await new AuthService().verifySession(decodeURIComponent(token)))
-      .id;
+    userId = (await new AuthService().verifySession(token)).id;
   } catch {
     throw new AppError("Unauthorized", 401);
   }
 
-  const db = createServiceRoleSupabaseClient();
+  const db = controlPlaneDb();
   const { data: user, error } = await db
     .from("users")
     .select("user_id,store_id,status,roles(is_admin,is_manager,is_employee)")

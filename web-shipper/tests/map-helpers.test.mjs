@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {validPoint,haversineKm,convertOsrmResponse} from '../src/lib/map-helpers.mjs';
+import {validPoint,haversineKm,convertOsrmResponse,checkedStorePickupConflict} from '../src/lib/map-helpers.mjs';
 
 const point={lat:10.82,lng:106.63};
 test('coordinate validator rejects malformed and out of range positions',()=>{
@@ -54,6 +54,14 @@ test('database coordinates: preserve 0012 numeric values, never invent a missing
   assert.equal(databasePoint('', '106.75'), null);
   assert.equal(databasePoint('not a number', '106.75'), null);
   assert.equal(databasePoint('91', '106.75'), null);
+});
+
+test('Docker map detail hides a pickup point when the canonical scope reports conflicting store coordinates',()=>{
+  const store={store_id:'store-1',latitude:'10.82',longitude:'106.63'};
+  assert.deepEqual(checkedStorePickupConflict(store,false),{pickup:point,warning:null});
+  const conflict=checkedStorePickupConflict(store,true);
+  assert.equal(conflict.pickup,null);
+  assert.match(conflict.warning,/trùng với cửa hàng khác/);
 });
 
 test('map fetch reads actual order coordinates and never draws a fake straight-line route', () => {

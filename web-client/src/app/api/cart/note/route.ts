@@ -1,5 +1,8 @@
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
+import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { canonicalAction } from "../../../../../../packages/supabase-shared/src/canonical-request.mjs";
+import { businessResponse } from "../../../../../../packages/supabase-shared/src/business-api.mjs";
 import { cartFacade } from "../../../../../backend/modules/cart/facades/cart.facade";
 import { resolveStoreContext } from "../../../../../backend/core/store-context";
 import {
@@ -51,6 +54,23 @@ export const PUT = withSentry(async (request: Request) => {
       },
       { status: 400 },
     );
+  }
+
+  if (selectBackend() === "docker-multitenant") {
+    try {
+      const result = await canonicalAction(request, "client", store.storeId)(
+        "client-cart",
+        {
+          action: "note",
+          productId: productId || undefined,
+          cartItemId: cartItemId || undefined,
+          note,
+        },
+      );
+      return NextResponse.json(result, { status: 200 });
+    } catch (error) {
+      return businessResponse(request, error);
+    }
   }
 
   const start = Date.now();

@@ -10,6 +10,8 @@ services:
       PGRST_DB_URI: postgresql://greenplus_canonical_catalog:${CANONICAL_REST_PASSWORD:?Run npm run docker -- canonical up}@catalog-db:5432/greenplus_catalog
       PGRST_DB_SCHEMAS: canonical_catalog
       PGRST_DB_ANON_ROLE: greenplus_canonical_catalog_reader
+      PGRST_JWT_SECRET: ${CANONICAL_JWT_SECRET:?Run npm run docker -- canonical up}
+      PGRST_JWT_AUD: greenplus-canonical
       PGRST_DB_POOL: "5"
     restart: unless-stopped
   canonical-shared-rest:

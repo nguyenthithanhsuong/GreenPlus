@@ -1,4 +1,4 @@
-import { createServiceRoleSupabaseClient } from "../../core/supabase";
+import { controlPlaneDb } from "../../core/identity-db";
 import {
   CreateRoleInput,
   RoleRow,
@@ -21,7 +21,9 @@ type UserRoleRow = {
 };
 
 export class RoleManagementRepository {
-  private readonly supabase = createServiceRoleSupabaseClient();
+  private get supabase() {
+    return controlPlaneDb();
+  }
 
   async listRoles(): Promise<RoleRow[]> {
     const { data: roleRows, error: roleError } = await this.supabase

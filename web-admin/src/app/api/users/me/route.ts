@@ -2,6 +2,7 @@ import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AuthService } from "../../../../../backend/modules/auth/auth.service";
 import { userManagementFacade } from "../../../../../backend/modules/users/facades/user-management.facade";
+import { syncCanonicalControl } from "../../../../../backend/core/canonical-control-sync";
 import { logger } from "@/lib/logger";
 
 function readAccessToken(request: Request): string {
@@ -90,6 +91,11 @@ export const PATCH = withSentry(async (request: Request) => {
     phone: body.phone,
     address: body.address,
     imageUrl: body.imageUrl,
+  });
+  await syncCanonicalControl(request, {
+    userId: updated.user_id,
+    storeId: updated.store_id,
+    roleId: updated.role_id,
   });
 
   logger.info("Update current user profile success", {

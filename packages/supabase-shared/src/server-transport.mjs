@@ -1,7 +1,7 @@
-import { assertApplicationBackend } from './backend-provider.mjs';
+import { assertSupabaseOnlineBackend } from './backend-provider.mjs';
 /** Server-only transport: public URLs remain browser-accessible, only the wire destination changes. */
 export function supabaseWireUrl(input, env = process.env) {
-  assertApplicationBackend(env);
+  assertSupabaseOnlineBackend(env);
   const publicUrl = env.NEXT_PUBLIC_SUPABASE_URL || env.SUPABASE_URL;
   const internalUrl = env.GREENPLUS_SUPABASE_INTERNAL_URL;
   const url = new URL(input);

@@ -1,5 +1,7 @@
 import { AppError } from "./errors";
 import { supabaseServer } from "./supabase";
+import { identityDb } from "./identity-db";
+import { selectBackend } from "../../../packages/supabase-shared/src/backend-provider.mjs";
 
 export type StoreContext = {
   storeId: string;
@@ -28,6 +30,31 @@ export async function resolveStoreContext(
   requestedStoreId?: string | null,
   identity?: { userId: string },
 ): Promise<StoreContext> {
+  if (selectBackend() === "docker-multitenant") {
+    const requested = requestedStoreId?.trim()
+      ? validateStoreId(requestedStoreId)
+      : undefined;
+    let query = identityDb
+      .from("stores")
+      .select("store_id")
+      .eq("status", "active")
+      .limit(2);
+    if (requested) query = query.eq("store_id", requested);
+    const { data, error } = await query;
+    if (error) throw new AppError("Docker store registry is unavailable", 503);
+    if (requested) {
+      if (!data?.some((row) => row.store_id === requested))
+        throw new AppError("Store not found or inactive", 404);
+      return { storeId: requested, userId: identity?.userId, source: "request" };
+    }
+    if (data?.length !== 1)
+      throw new AppError("storeId is required when more than one active store exists", 400);
+    return {
+      storeId: String(data[0].store_id),
+      userId: identity?.userId,
+      source: "legacy-single-store",
+    };
+  }
   if (requestedStoreId?.trim()) {
     const storeId = validateStoreId(requestedStoreId);
     const { data, error } = await supabaseServer

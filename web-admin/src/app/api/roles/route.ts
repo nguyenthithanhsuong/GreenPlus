@@ -2,6 +2,7 @@ import { portalActor } from "../../../../backend/core/manager-scope";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { roleManagementFacade } from "../../../../backend/modules/roles/facades/role-management.facade";
+import { syncCanonicalControl } from "../../../../backend/core/canonical-control-sync";
 import { logger } from "@/lib/logger";
 
 export const GET = withSentry(async (request: Request) => {
@@ -57,6 +58,7 @@ export const POST = withSentry(async (request: Request) => {
     isEmployee: body.isEmployee,
     isShipper: body.isShipper,
   });
+  await syncCanonicalControl(request, { roleId: created.role_id });
 
   logger.info("Create role success", {
     roleId: created.role_id,

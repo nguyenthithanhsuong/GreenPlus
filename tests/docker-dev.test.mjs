@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { onlineDockerWebEnv, startupGuidance } from '../scripts/docker-dev.mjs';
+import { dockerWebEnv, onlineDockerWebEnv, startupGuidance } from '../scripts/docker-dev.mjs';
 import { ensureAI } from '../scripts/docker-ops.mjs';
 
 const online = {
@@ -24,9 +24,41 @@ test('Docker dev portals use Supabase Online and keep local Docker tenancy enabl
 });
 
 test('Docker dev rejects explicit non-online providers and local Supabase URLs', () => {
-  assert.throws(() => onlineDockerWebEnv({ ...online, GREENPLUS_DOCKER: 'true' }), /full portal parity is not certified/);
+  assert.throws(() => onlineDockerWebEnv({ ...online, GREENPLUS_DOCKER: 'true' }), /configuration is incomplete/);
   assert.throws(() => onlineDockerWebEnv({ ...online, GREENPLUS_BACKEND: 'docker-multitenant' }), /conflicts/);
   assert.throws(() => onlineDockerWebEnv({ ...online, NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321' }), /HTTPS Supabase Online URL/);
+});
+
+test('Docker web environment keeps canonical mode and server credentials while scrubbing Supabase endpoints', () => {
+  const env = dockerWebEnv({
+    ...online,
+    GREENPLUS_DOCKER: 'true',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://cloud.example',
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'online-anon',
+    SUPABASE_SERVICE_ROLE_KEY: 'online-service',
+    AUTH_HANDOFF_SECRET: 'h'.repeat(64),
+  }, {
+    canonical: { CANONICAL_GATEWAY_KEY: 'c'.repeat(64) },
+    identity: { CANONICAL_IDENTITY_KEY: 'd'.repeat(64) },
+    storageKey: 'e'.repeat(64),
+  });
+  assert.equal(env.GREENPLUS_DOCKER, 'true');
+  assert.equal(env.GreenPlus_Docker, 'true');
+  assert.equal(env.GREENPLUS_BACKEND, 'docker-multitenant');
+  assert.equal(env.GREENPLUS_CANONICAL_GATEWAY_KEY, 'c'.repeat(64));
+  assert.equal(env.GREENPLUS_CANONICAL_IDENTITY_KEY, 'd'.repeat(64));
+  assert.equal(env.GREENPLUS_STORAGE_HTTP_KEY, 'e'.repeat(64));
+  assert.equal(env.NEXT_PUBLIC_SUPABASE_URL, '');
+  assert.equal(env.NEXT_PUBLIC_SUPABASE_ANON_KEY, '');
+  assert.equal(env.SUPABASE_SERVICE_ROLE_KEY, '');
+  assert.equal(env.GREENPLUS_TENANCY_DEMO, 'false');
+});
+
+test('Docker web environment rejects missing credentials instead of allowing an Online fallback', () => {
+  assert.throws(
+    () => dockerWebEnv({ GREENPLUS_DOCKER: 'true', AUTH_HANDOFF_SECRET: 'h'.repeat(64) }, {}),
+    /configuration is incomplete/,
+  );
 });
 
 test('Docker dev requires complete Supabase Online credentials', () => {
@@ -34,7 +66,7 @@ test('Docker dev requires complete Supabase Online credentials', () => {
 });
 
 test('startup guidance follows the selected backend and never tells Docker mode to configure Online', () => {
-  assert.match(startupGuidance({ GREENPLUS_DOCKER: 'true' }).join(' '), /No Supabase fallback/);
+  assert.match(startupGuidance({ GREENPLUS_DOCKER: 'true' }).join(' '), /no Supabase fallback/i);
   assert.doesNotMatch(startupGuidance({ GREENPLUS_DOCKER: 'true' }).join(' '), /Configure Supabase Online/);
   assert.match(startupGuidance({ GREENPLUS_DOCKER: 'false' }).join(' '), /Configure Supabase Online/);
 });
