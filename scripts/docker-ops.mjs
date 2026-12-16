@@ -1,8 +1,9 @@
 import { spawnSync, fork } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve, isAbsolute } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {homedir} from 'node:os';
+import {parseEnv} from 'node:util';
 const root=resolve(import.meta.dirname,'..'), lab=resolve(root,'docker/three-tier');
 export function runNode(script,args=[]){const r=spawnSync(process.execPath,[resolve(root,script),...args],{cwd:root,stdio:'inherit',timeout:1800000,windowsHide:true});if(r.error||r.status!==0)throw Error(`${script} failed (${r.status??r.error?.code})`);}
 export function docker(args,options={}){const r=spawnSync('docker',args,{cwd:root,stdio:'inherit',timeout:900000,windowsHide:true,...options});if(r.error||r.status!==0)throw Error('Docker command failed: '+args[0]);return r.stdout??'';}
@@ -24,7 +25,33 @@ export function localServiceEnv({create=true}={}){
 }
 export const labArgs=['compose','--project-directory',lab,'-f',resolve(lab,'compose.yaml')];
 export const extrasArgs=['compose','--project-name','greenplus-services','--project-directory',lab,'-f',resolve(lab,'compose.db-admin.yaml'),'-f',resolve(lab,'compose.storage.yaml'),'--profile','db-admin','--profile','storage'];
-export function aiConfigured(){const text=existsSync(resolve(root,".env.local"))?readFileSync(resolve(root,".env.local"),"utf8"):"";const key=process.env.GREENPLUS_AI_SERVICE_KEY??/^GREENPLUS_AI_SERVICE_KEY=(.+)$/m.exec(text)?.[1]?.trim();return !!key&&key.length>=32&&process.env.GREENPLUS_AI_RUNTIME!=="serverless"&&!/^GREENPLUS_AI_RUNTIME=serverless$/m.test(text);}
+function aiSourceHash(){
+ const source=resolve(root,'services/ai-assist');
+ const pythonFiles=directory=>readdirSync(directory,{withFileTypes:true}).flatMap(entry=>{
+  const path=resolve(directory,entry.name);
+  return entry.isDirectory()?pythonFiles(path):entry.isFile()&&entry.name.endsWith('.py')?[path]:[];
+ });
+ const files=[resolve(source,'Dockerfile'),resolve(source,'requirements.txt'),...pythonFiles(resolve(source,'app'))].sort();
+ const hash=createHash('sha256');
+ for(const path of files)hash.update(path.slice(source.length+1)).update('\0').update(readFileSync(path)).update('\0');
+ return hash.digest('hex');
+}
+function aiComposeEnvironment(){
+ const file=existsSync(resolve(root,'.env.local'))?parseEnv(readFileSync(resolve(root,'.env.local'),'utf8')):{};
+ return {...file,...process.env,GREENPLUS_AI_SOURCE_HASH:aiSourceHash()};
+}
+const AI_CONTAINER_ENV=[
+ ['AI_SERVICE_KEY','GREENPLUS_AI_SERVICE_KEY'],
+ ['AI_LLM_URL','AI_LLM_URL'],
+ ['AI_LLM_KEY','AI_LLM_KEY'],
+ ['AI_LLM_MODEL','AI_LLM_MODEL'],
+];
+export function aiRuntimeConfigurationMatches(containerEnv,containerLabels,configuredEnv){
+ const current=new Map((containerEnv??[]).map(entry=>{const index=entry.indexOf('=');return index<0?[entry,'']:[entry.slice(0,index),entry.slice(index+1)];}));
+ return AI_CONTAINER_ENV.every(([containerKey,configuredKey])=>(current.get(containerKey)??'')===(configuredEnv[configuredKey]??''))&&
+  containerLabels?.['com.greenplus.ai-source-hash']===configuredEnv.GREENPLUS_AI_SOURCE_HASH;
+}
+export function aiConfigured(){const env=aiComposeEnvironment(),key=env.GREENPLUS_AI_SERVICE_KEY;return !!key&&Buffer.byteLength(key)>=32&&env.GREENPLUS_AI_RUNTIME!=='serverless';}
 // Retire only known legacy service containers; never remove named volumes or bind data.
 export function retireLegacyServices(keys,{runDocker=docker}={}){
  const capture={encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:30000};
@@ -47,19 +74,20 @@ const baseStages=[
  ['catalog-rest','shared-rest','enterprise-a-rest','enterprise-b-rest'],
  ['gateway'],
 ];
-export function existingServicePlan(withAI=false){return [{args:fullArgs,stages:baseStages},{args:extrasArgs,stages:[['db-admin','storage'],['storage-gateway']]},...(withAI?[{args:aiArgs,stages:[['ai-assist']]}]:[])];}
-export function resolveExistingServices(output,services){
+export function existingServicePlan(withAI=false,withExtras=true){return [{args:fullArgs,stages:baseStages},...(withExtras?[{args:extrasArgs,stages:[['db-admin','storage'],['storage-gateway']]}]:[]),...(withAI?[{args:aiArgs,stages:[['ai-assist']]}]:[])];}
+export function resolveExistingServices(output,services,{onMissing='Run the appropriate Docker prepare command.'}={}){
  const lines=output.trim();const rows=!lines?[]:lines.startsWith('[')?JSON.parse(lines):lines.split(/\r?\n/).map(line=>JSON.parse(line));
- return services.map(service=>{const matches=rows.filter(r=>r.Service===service);if(matches.length!==1||! /^[a-f0-9]{12,64}$/i.test(matches[0].ID??''))throw Error(`Missing or ambiguous existing service: ${service}. Run npm run update first.`);return {service,id:matches[0].ID};});
+ return services.map(service=>{const matches=rows.filter(r=>r.Service===service);if(matches.length!==1||! /^[a-f0-9]{12,64}$/i.test(matches[0].ID??''))throw Error(`Missing or ambiguous existing service: ${service}. ${onMissing}`);return {service,id:matches[0].ID};});
 }
-export async function startExisting({runDocker=docker,withAI=aiConfigured(),env=localServiceEnv({create:false}),waitMs=150000,delay=ms=>new Promise(r=>setTimeout(r,ms))}={}){
- const capture={env,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:30000};
- const plans=existingServicePlan(withAI).map(({args,stages})=>{
+export async function startExisting({runDocker=docker,withAI=aiConfigured(),withExtras=true,env,waitMs=150000,delay=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+ const plans=existingServicePlan(withAI,withExtras).map(({args,stages})=>{
+  const planEnv=args===aiArgs?aiComposeEnvironment():args===extrasArgs?(env??localServiceEnv({create:false})):env;
+  const capture={...(planEnv?{env:planEnv}:{}),encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:30000};
   const output=runDocker([...args,'ps','--all','--format','json',...stages.flat()],capture);
-  return {stages:stages.map(services=>resolveExistingServices(output,services))};
+  return {stages:stages.map(services=>resolveExistingServices(output,services)),env:planEnv,capture};
  });
  // Resolve every required container before starting anything. Never invoke compose up or one-shot SQL jobs.
- for(const {stages} of plans)for(const stage of stages){
+ for(const {stages,env:planEnv,capture} of plans)for(const stage of stages){
   const ids=stage.map(x=>x.id);
   const inspect=()=>runDocker(['inspect','--format','{{json .State}}',...ids],capture).trim().split(/\r?\n/).map(x=>JSON.parse(x));
   let states=inspect();if(states.length!==ids.length)throw Error('Unexpected Docker inspect result');
@@ -67,7 +95,7 @@ export async function startExisting({runDocker=docker,withAI=aiConfigured(),env=
   if(ready(states))continue;
   if(states.some(s=>s.Paused||s.Dead))throw Error('Docker service paused/dead; inspect Docker Desktop before retrying.');
   const stopped=ids.filter((_,i)=>!states[i].Running&&!states[i].Restarting);
-  if(stopped.length)runDocker(['start',...stopped],{env,timeout:90000});
+  if(stopped.length)runDocker(['start',...stopped],{...(planEnv?{env:planEnv}:{}),timeout:90000});
   const deadline=Date.now()+waitMs;
   for(;;){states=inspect();if(ready(states))break;
    if(states.some(s=>s.Dead||(!s.Running&&!s.Restarting&&s.Status==='exited')))throw Error(`Service exited: ${stage.map(x=>x.service).join(', ')}. Inspect logs; run npm run update if configuration changed.`);
@@ -75,10 +103,26 @@ export async function startExisting({runDocker=docker,withAI=aiConfigured(),env=
    await delay(1000);
   }
  }
- console.log('[GreenPlus] Existing Docker services running (no build, pull or migration).');
+ console.log('[GreenPlus] Existing Docker services running (no further build, pull or migration).');
 }
-export function prepareAI(){if(!aiConfigured())throw Error('AI Docker not configured; check .env.local');retireLegacyServices(['ai-assist']);docker([...aiArgs,'up','-d','--build','ai-assist']);}
-export function startAI(){if(!aiConfigured())throw Error('AI Docker not configured; check .env.local and run npm run update.');docker([...aiArgs,'start','ai-assist'],{timeout:90000});}
+export function prepareAI(){if(!aiConfigured())throw Error('AI Docker not configured; check .env.local');retireLegacyServices(['ai-assist']);docker([...aiArgs,'up','-d','--build','ai-assist'],{env:aiComposeEnvironment()});}
+export function startAI(){if(!aiConfigured())throw Error('AI Docker not configured; check .env.local and run npm run update.');docker([...aiArgs,'start','ai-assist'],{env:aiComposeEnvironment(),timeout:90000});}
+export function ensureAI({runDocker=docker,prepare=prepareAI,environment=aiComposeEnvironment()}={}){
+ const key=environment.GREENPLUS_AI_SERVICE_KEY;
+ if(!key||Buffer.byteLength(key)<32||environment.GREENPLUS_AI_RUNTIME==='serverless')throw Error('AI Docker not configured; set GREENPLUS_AI_SERVICE_KEY in .env.local.');
+ const capture={encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:30000};
+ const composeOptions={...capture,env:environment};
+ const lines=String(runDocker([...aiArgs,'ps','--all','--format','json','ai-assist'],composeOptions)??'').trim();
+ if(!lines){prepare();return 'created';}
+ const rows=lines.startsWith('[')?JSON.parse(lines):lines.split(/\r?\n/).map(line=>JSON.parse(line));
+ const matches=rows.filter(row=>row.Service==='ai-assist');
+ if(!matches.length){prepare();return 'created';}
+ if(matches.length!==1||! /^[a-f0-9]{12,64}$/i.test(matches[0].ID??''))throw Error('Missing or ambiguous AI Docker service.');
+ const inspected=JSON.parse(runDocker(['inspect',matches[0].ID],capture));
+ if(!Array.isArray(inspected)||inspected.length!==1)throw Error('Could not inspect AI Docker configuration.');
+ if(!aiRuntimeConfigurationMatches(inspected[0].Config?.Env,inspected[0].Config?.Labels,environment)){prepare();return 'updated';}
+ return 'existing';
+}
 export function checkRls(){const sql=readFileSync(resolve(lab,'sql/catalog/verify-rls.sql'),'utf8');docker(['compose','--project-directory',lab,'exec','-T','shared-db','psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d','greenplus_demo'],{input:sql,stdio:['pipe','inherit','inherit']});}
 export function checkAll(){runNode('scripts/ci/supabase-migration-gate.mjs',['--static']);runNode('scripts/three-tier-docker.mjs',['check']);runNode('scripts/ci/three-tier-parity-audit.mjs',['--static']);runNode('scripts/three-tier-catalog.mjs',['list']);runNode('scripts/three-tier-catalog.mjs',['versions']);checkRls();for(const script of ['test-three-tier-commerce.mjs','test-three-tier-transactions.mjs','test-three-tier-lifecycle.mjs'])runNode('scripts/'+script);runNode('scripts/docker-automation-check.mjs');}
 function stopAll(){
@@ -101,5 +145,5 @@ export function launchWorker(){
  child.on('exit',(code)=>{cleanup();process.exitCode=code??1;});
 }
 if(process.argv[1]&&resolve(process.argv[1])===resolve(import.meta.filename)){
- try{const action=process.argv[2];if(action==='run'&&process.argv[3]==='canonical')runNode('scripts/three-tier-canonical.mjs',process.argv.slice(4));else if(action==='up'||action==='run'){await startExisting();if(action==='run')launchWorker();}else if(action==='extras')startExtras();else if(action==='ai-start')startAI();else if(action==='ai-update')prepareAI();else if(action==='all')checkAll();else if(action==='rls')checkRls();else if(action==='stop')stopAll();else if(action==='ai-logs')docker([...aiArgs,'logs','--follow','--tail','20','ai-assist'],{timeout:undefined});else if(action==='pgadmin-logs'||action==='storage-logs'){docker([...extrasArgs,'logs','--follow','--tail','20',action==='pgadmin-logs'?'db-admin':'storage'],{env:localServiceEnv({create:false}),timeout:undefined});}else throw Error('Use up|run|extras|all|rls|stop|ai-start|pgadmin-logs|storage-logs|ai-logs');}catch(e){console.error(e.message);process.exitCode=1;}
+ try{const action=process.argv[2];if(action==='run'&&process.argv[3]==='canonical')runNode('scripts/three-tier-canonical.mjs',process.argv.slice(4));else if(action==='up'||action==='run'){await startExisting();if(action==='run')launchWorker();}else if(action==='extras')startExtras();else if(action==='ai-start')startAI();else if(action==='ai-update')prepareAI();else if(action==='all')checkAll();else if(action==='rls')checkRls();else if(action==='stop')stopAll();else if(action==='ai-logs')docker([...aiArgs,'logs','--follow','--tail','20','ai-assist'],{env:aiComposeEnvironment(),timeout:undefined});else if(action==='pgadmin-logs'||action==='storage-logs'){docker([...extrasArgs,'logs','--follow','--tail','20',action==='pgadmin-logs'?'db-admin':'storage'],{env:localServiceEnv({create:false}),timeout:undefined});}else throw Error('Use up|run|extras|all|rls|stop|ai-start|pgadmin-logs|storage-logs|ai-logs');}catch(e){console.error(e.message);process.exitCode=1;}
 }

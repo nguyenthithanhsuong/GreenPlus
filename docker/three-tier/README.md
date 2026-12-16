@@ -6,9 +6,9 @@ This is an **actual Docker/PostgreSQL data isolation experiment within the Green
 
 1. Install Docker Desktop, Node.js/npm and Git. Start Docker Desktop.
 2. Run `node scripts/three-tier-docker.mjs init` from the repository root. This creates `docker/three-tier/.env` on a fresh sandbox or adds **only** `DEMO_POSTGREST_PASSWORD` to an existing .env; it does not rotate pre-existing DB/gateway keys. The gateway publishes _only_ on `127.0.0.1:4100`, and PostgREST/PostgreSQL are internal to Docker.
-3. From the repository root, run `npm run update` followed by `npm run docker:check`. The wrapper validates that Compose passes the full shell script as a **single** argument to each auth initializer before startup, then enforces low-privilege role checks and tenant smoke checks.
+3. From the repository root, run `npm run docker:tier` followed by `npm run docker:check`. This prepares only the three-tier Docker data services; it does not start Supabase Local. The wrapper validates that Compose passes the full shell script as a **single** argument to each auth initializer before startup, then enforces low-privilege role checks and tenant smoke checks.
 4. Verify `curl http://127.0.0.1:4100/health` (PowerShell: `Invoke-RestMethod http://127.0.0.1:4100/health`).
-5. In the root of the actual GreenPlus checkout, configure the shared **root `.env.local`** for all three Next.js apps with the values below. The existing root `.env` may still provide your regular authentication; don't paste public/production Supabase keys into Docker files.
+5. Keep Supabase Online credentials in the root `.env`. Configure the shared **root `.env.local`** with the Docker demo settings below; the gateway key stays local and is never sent to Supabase.
 
 ```dotenv
 GREENPLUS_TENANCY_DEMO=true
@@ -17,7 +17,7 @@ GREENPLUS_DOCKER_GATEWAY_URL=http://127.0.0.1:4100
 GREENPLUS_DOCKER_GATEWAY_KEY=<copy-secret-from-docker/three-tier/.env>
 ```
 
-6. Run `npm install` / `npm ci` from the root (after merging lockfile changes), `npm run web:admin`, sign in as an existing **Admin**, then visit `http://localhost:3000/settings/stores` and select **Docker 3-tier demo**. You may also navigate to `/settings/tenant-demo`.
+6. Run `npm install` / `npm ci` from the root (after merging lockfile changes), then `npm run dev`. The web portals use Supabase Online for sign-in and application data while the three-tier demo remains on local Docker. Sign in as an existing **Admin**, then visit `http://localhost:3000/settings/stores` and select **Docker 3-tier demo**. You may also navigate to `/settings/tenant-demo`.
 
 ## Repairing one-shot PostgREST auth (no volume deletion)
 
@@ -87,3 +87,7 @@ Database RAM/logging limits and volume ownership labels are declared in `compose
 ## Canonical migration mirror (0001–0019) on PG17
 
 To mirror **all** Supabase application SQL migrations without touching existing PG16 volumes, run `npm run docker:full-plan`, then `npm run update`, then `npm run docker:full-check`. The up command now provisions separate PostgreSQL 17 containers and applies 25 canonical source migrations to five tier scopes. Use `npm run docker:full-check` to verify all five PostgreSQL 17 scopes. This does not implement Auth, Storage, Realtime service or application API cutover.
+
+## Fresh canonical Docker demo tenants
+
+For a clean, independent Docker setup with no Supabase data import, run `npm run docker -- canonical demo plan`, then `npm run docker -- canonical demo seed --apply`. The seed creates synthetic Regular, Pro and Enterprise tenants, local portal accounts, sample catalog/inventory/prices, and a COD-ready cart. Random account passwords are written only to the ignored `docker/three-tier/demo-credentials.json`; keep that file private. To smoke the currently implemented Docker paths, run `npm run docker -- canonical demo check --apply`; it creates one COD demo order per tier and sets each demo shipper available. This does not copy data from or write to Supabase Online, and it does not certify full portal parity or unblock `npm run dev` in Docker mode yet.

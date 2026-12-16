@@ -1,9 +1,11 @@
 import { createServerSupabaseFetch } from "../../../packages/supabase-shared/src/server-transport.mjs";
+import { assertSupabaseOnlineBackend } from "../../../packages/supabase-shared/src/backend-provider.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { activeTenantScope } from "./tenant-store";
 import { guardPostgrestRequest } from "./tenant-postgrest.mjs";
 
 function supabaseConfig() {
+  assertSupabaseOnlineBackend();
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;

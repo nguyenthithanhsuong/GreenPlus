@@ -40,7 +40,8 @@ test('free external model does not receive contact details from question or FAQ'
  try {
   process.env.AI_LLM_URL='https://api.example.test/v1/chat/completions';process.env.AI_LLM_KEY='fake';process.env.AI_LLM_MODEL='fake';
   let called=false; const fetchImpl=async()=>{called=true;throw Error('Must not contact provider');};
-  const question=await serverlessChat({...base,level:'high',question:'Đổi trả hàng như thế nào? Email tôi là a@example.com'},{fetchImpl});
+  const privateFaq={...base.knowledge[0],question:'Đổi trả hàng trong vòng 7 ngày như thế nào?'};
+  const question=await serverlessChat({...base,level:'high',knowledge:[privateFaq],question:`${privateFaq.question} Email tôi là a@example.com`},{fetchImpl});
   assert.equal(question.degraded,true);assert.equal(called,false);
   const faq=await serverlessChat({...base,level:'high',knowledge:[{...base.knowledge[0],answer:'Liên hệ 0901234567 để đổi trả'}]},{fetchImpl});
   assert.equal(faq.degraded,true);assert.equal(called,false);

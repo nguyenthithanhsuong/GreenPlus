@@ -1,4 +1,3 @@
-import { selectBackend } from '../packages/supabase-shared/src/backend-provider.mjs';
 // Local-only full Supabase backend. Separate from the Catalog demo data plane.
 import {spawnSync} from 'node:child_process';
 import {existsSync,readFileSync,writeFileSync,renameSync,mkdirSync} from 'node:fs';
@@ -12,7 +11,7 @@ const root=resolve(import.meta.dirname,'..');
 const projectId=/^project_id\s*=\s*"([A-Za-z0-9_-]+)"/m.exec(readFileSync(resolve(root,'supabase/config.toml'),'utf8'))?.[1];
 if(!projectId)throw Error('Invalid local Supabase project ID');
 export function rootEnv(base=process.env){const file=name=>existsSync(resolve(root,name))?parseEnv(readFileSync(resolve(root,name),'utf8')):{};return {...file('.env'),...file('.env.local'),...base};}
-export function localRequested(env=rootEnv()){return selectBackend(env)==='supabase-local';}
+export function localRequested(env=rootEnv()){return env.GREENPLUS_BACKEND?.trim()==='supabase-local'&&env.GREENPLUS_DOCKER!=='true';}
 const localUrl='http://127.0.0.1:54321';
 const capture={encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:30000};
 export function assertLocalDocker(){const host=(!process.env.DOCKER_CONTEXT&&process.env.DOCKER_HOST)||JSON.parse(docker(['context','inspect','--format','{{json .Endpoints.docker.Host}}'],capture).trim());if(typeof host!=='string'||! /^(?:npipe|unix):\/\//.test(host))throw Error('Local demo must use a local Docker Desktop/socket context');}

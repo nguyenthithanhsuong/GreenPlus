@@ -68,7 +68,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 # ============================================================
 
 # Lệnh kiểm tra tổng hợp source, TypeScript, ESLint, test và build:
-npm run check-all
+npm run check
 
 
 # Lệnh chạy toàn bộ unit tests:
@@ -283,7 +283,7 @@ node scripts/ci/supabase-migration-gate.mjs --static
 #   npm run docker:full-check
 
 # Kiểm tra source nhưng không chạy Playwright:
-#   npm run check-all
+#   npm run check
 
 # Chạy toàn bộ GreenPlus:
 #   npm run dev

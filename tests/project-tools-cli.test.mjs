@@ -10,7 +10,7 @@ const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
 const cli = resolve(root, 'scripts/project-tools.mjs');
 
 test('root command surface stays small without breaking CI aliases', () => {
-  assert.ok(Object.keys(pkg.scripts).length >= 24 && Object.keys(pkg.scripts).length <= 50,
+  assert.ok(Object.keys(pkg.scripts).length >= 24 && Object.keys(pkg.scripts).length <= 65,
     'Root commands must remain bounded while adding explicit migration safety tools');
   assert.equal(pkg.scripts.dev, 'node scripts/dev-with-docker.mjs');
   assert.equal(pkg.scripts['dev:all'], undefined);

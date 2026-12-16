@@ -9,6 +9,14 @@ test('synonyms improve recall and refund/return intent cannot silently cross',as
  const refund=await serverlessChat({...base,question:'Trả lại tiền lúc nào?' });assert.deepEqual(refund.sources,['refund']);
  const missing=await serverlessChat({...base,question:'Hoàn tiền sau đổi trả được bao nhiêu ngày?',knowledge:[knowledge[2]]});assert.equal(missing.handoff,true);
 });
+test('generic receiving/check wording does not select an unrelated FAQ',async()=>{
+ const result=await serverlessChat({store_id,role:'shipper',level:'low',locale:'vi',
+  question:'Tôi cần kiểm tra gì trước khi nhận hàng?',
+  knowledge:[{id:'certificate',question:'Kiểm tra chứng nhận VietGAP như thế nào?',answer:'Quét mã QR để xem chứng nhận.'},
+   {id:'delivery-address',question:'Cách kiểm tra địa chỉ giao hàng của đơn được phân công?',answer:'Kiểm tra địa chỉ giao hàng và vị trí bản đồ.'}]});
+ assert.equal(result.handoff,true);
+ assert.deepEqual(result.sources,[]);
+});
 test('online explicit insufficient information does not fall back to unrelated FAQ',async()=>{
  const old={AI_LLM_URL:process.env.AI_LLM_URL,AI_LLM_KEY:process.env.AI_LLM_KEY,AI_LLM_MODEL:process.env.AI_LLM_MODEL};try{Object.assign(process.env,{AI_LLM_URL:'https://provider.example/v1/chat/completions',AI_LLM_KEY:'fake',AI_LLM_MODEL:'fake'});const response=await serverlessChat({store_id,role:'customer',level:'high',locale:'vi',knowledge,question:knowledge[0].question},{fetchImpl:async()=>Response.json({choices:[{message:{content:'INSUFFICIENT_INFORMATION'}}]})});assert.equal(response.handoff,true);assert.deepEqual(response.sources,[]);}finally{for(const [k,v] of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v;}
 });

@@ -7,14 +7,14 @@
 import { chatPreferences } from './chat-levels.mjs';
 
 const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
-const STOP = new Set('toi ban minh cua la co khong va cho voi trong nhu nao the duoc gi ve hay mot den khi thuong shop greenplus hang khach chinh sach quy dinh'.split(' '));
+const STOP = new Set('toi ban minh cua la co khong va cho voi trong nhu nao the duoc gi ve hay mot den khi thuong shop greenplus hang khach chinh sach quy dinh can kiem truoc'.split(' '));
 // High-impact actions require explicit knowledge: do not map account cancellation
 // to password changes merely because both mention an account. Fail to human support.
 const ACTIONS_REQUIRE_EXACT = new Set(['huy','xoa','khoa','rut','hoan_tac']);
 const FALLBACK = {vi:'Mình chưa có thông tin đã được cửa hàng xác nhận. Mình có thể chuyển bạn tới nhân viên hỗ trợ.',en:'I could not find verified store information. Please contact store support.'};
 const norm = (value) => String(value ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
-const canonical = text => norm(text).replace(/\b(?:phi ship|cuoc ship|cuoc van chuyen|phi van chuyen)\b/g,'phi giao').replace(/\b(?:shipper|tai xe|nguoi giao hang|nhan vien giao hang)\b/g,'nguoi giao').replace(/\b(?:han dung|ngay het han)\b/g,'han su dung').replace(/\b(?:tra lai tien|refund)\b/g,'hoan tien').replace(/\b(?:tra lai|doi hang)\b/g,'doi tra').replace(/\b(?:password|mat ma)\b/g,'mat khau');
-const terms = (text) => new Set((canonical(text).match(/[a-z0-9]+/g) || []).filter((word)=>word.length>=2 && !STOP.has(word)));
+const canonical = text => norm(text).replace(/\b(?:phi ship|cuoc ship|cuoc van chuyen|phi van chuyen)\b/g,'phi giao').replace(/\b(?:shipper|tai xe|nguoi giao hang|nhan vien giao hang)\b/g,'nguoi giao').replace(/\b(?:han dung|ngay het han)\b/g,'han su dung').replace(/\b(?:tra lai tien|refund)\b/g,'hoan tien').replace(/\b(?:tra lai|doi hang)\b/g,'doi tra').replace(/\b(?:password|mat ma)\b/g,'mat khau').replace(/\bnhan hang\b/g,'nhan_hang');
+const terms = (text) => new Set((canonical(text).match(/[a-z0-9_]+/g) || []).filter((word)=>word.length>=2 && !STOP.has(word)));
 const numeric = (text) => new Set((String(text).match(/(?<![a-z0-9])\d+(?:[.,]\d+)?/gi)||[]));
 const urls = (text) => new Set((String(text).match(/https?:\/\/[^\s)]+/gi)||[]));
 // Free hosted-model tiers must never receive user/order contact details from GreenPlus.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { updateSteps } from '../scripts/dev-with-docker.mjs';
+import { canonicalDockerUpdateSteps, updateSteps } from '../scripts/dev-with-docker.mjs';
 const root = resolve(import.meta.dirname, '..');
 
 const files = opts => updateSteps(opts).map(s => `${s.script} ${s.args.join(' ')}`);
@@ -15,9 +15,15 @@ test('update runs the read-only safety gate, applies/verifies Docker once, audit
   ]);
   assert.match(files({ requireParity: true })[2], /--require-full-parity/);
 });
+test('Docker Full update prepares canonical data and identity before local extras',()=>{
+ assert.deepEqual(canonicalDockerUpdateSteps(),[
+  {script:'scripts/three-tier-canonical.mjs',args:['up']},
+  {script:'scripts/three-tier-canonical-identity.mjs',args:['up']},
+ ]);
+});
 test('npm dev starts existing Docker services and npm web starts only the apps, without duplicate alias', () => {
   const scripts = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).scripts;
-  assert.equal(scripts.dev, 'node scripts/dev-with-docker.mjs');
+  assert.equal(scripts.dev, 'node scripts/docker-dev.mjs');
   assert.equal(scripts['dev:all'], undefined);
   assert.equal(scripts.update, 'node scripts/dev-with-docker.mjs --update');
   assert.equal(scripts['dev:ai'], 'node scripts/docker-ops.mjs ai-start');

@@ -33,6 +33,12 @@ test('Low never calls remote; unavailable High safely falls back to approved FAQ
  const low=await runChat(payload,{remote:()=>assert.fail('Low called remote')});assert.equal(low.answer,faq.answer);
  const high=await runChat({...payload,level:'high'},{remote});assert.equal(high.answer,faq.answer);assert.equal(high.degraded,true);assert.equal(high.level,'high');
 });
+test('unavailable High hands off rather than returning an unrelated FAQ',async()=>{
+ const remote=async()=>{throw new AiUnavailableError();};
+ const result=await runChat({...payload,level:'high',question:'Tôi cần kiểm tra gì trước khi nhận hàng?',
+  knowledge:[{id:'certificate',question:'Kiểm tra chứng nhận VietGAP như thế nào?',answer:'Quét mã QR để xem chứng nhận.'}]},{remote});
+ assert.equal(result.handoff,true);assert.deepEqual(result.sources,[]);assert.equal(result.degraded,true);
+});
 test('guest chat is quota gated and selects only explicitly public approved knowledge',async()=>{
  const filters=[];const query={select(){return this;},eq(k,v){filters.push([k,v]);return this;},is(k,v){filters.push([k,v]);return this;},order(){return this;},limit(){return Promise.resolve({data:[faq]});}};
  const db={rpc:async(n,args)=>{assert.equal(n,'gp_consume_guest_quota');assert.equal(args.p_store,id);return {data:true};},from:t=>{assert.equal(t,'ai_knowledge');return query;}};

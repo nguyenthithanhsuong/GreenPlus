@@ -51,6 +51,7 @@ async function main(){const [action='plan',...args]=process.argv.slice(2);
  if(action==='backup'){run(process.execPath,[resolve(root,'scripts/three-tier-canonical-backup.mjs'),...args],{timeout:3600000});return;}
  if(action==='identity'){run(process.execPath,[resolve(root,'scripts/three-tier-canonical-identity.mjs'),...args],{timeout:1800000});return;}
  if(action==='dynamic'){run(process.execPath,[resolve(root,'scripts/three-tier-canonical-dynamic.mjs'),...args],{timeout:1800000});return;}
+ if(action==='demo'){run(process.execPath,[resolve(root,'scripts/three-tier-canonical-demo.mjs'),...args],{timeout:7200000});return;}
  if(action==='plan'){console.table(Object.entries(TARGETS).map(([key,t])=>({key,service:t.service,db:t.db,schemas:t.schemas.join(', ')})));console.log(`Catalog DB: catalog-db/canonical_catalog; gateway 127.0.0.1:4200; ${READ_TABLES.length} tenant collections read, ${WRITE_TABLES.length} validated catalog writes; independent of Supabase. Full swap BLOCKED.`);return;}
  if(!['up','check','smoke','bind','suspend','cutover-check'].includes(action))throw Error('Use plan|up|check|smoke|bind|suspend|cutover-check');
  if(action==='cutover-check'){throw Error('Full application swap BLOCKED: full identity projection, transactional business integration, object migration, browser realtime and three-portal E2E not certified. Do not change production provider.');}

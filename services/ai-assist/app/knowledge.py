@@ -9,10 +9,10 @@ FALLBACK = "Mình chưa tìm được thông tin đã được cửa hàng xác 
 FALLBACK_EN = "I couldn't find verified store information for this question. I can refer you to store support."
 
 # Reject matches based only on common suffixes such as "hàng" in "khách hàng".
-STOP_WORDS = frozenset("toi ban minh cua la co khong va cho voi trong nhu nao the nao duoc gi ve hoi hay mot may den khi nhu the ra sao tai nhung cac thuong ban hay shop greenplus hang khach minh chinh sach quy dinh".split())
+STOP_WORDS = frozenset("toi ban minh cua la co khong va cho voi trong nhu nao the nao duoc gi ve hoi hay mot may den khi nhu the ra sao tai nhung cac thuong ban hay shop greenplus hang khach minh chinh sach quy dinh can kiem truoc".split())
 
 def key_terms(text: str) -> set[str]:
-    return {term for term in re.findall(r"[a-z0-9]+", canonical(text))
+    return {term for term in re.findall(r"[a-z0-9_]+", canonical(text))
             if len(term) >= 2 and term not in STOP_WORDS}
 
 def relevant_question(query: str, faq_question: str, score: float) -> bool:
@@ -40,7 +40,7 @@ def normalized(text: str) -> str:
 
 def canonical(text: str) -> str:
     value = normalized(text)
-    for pattern, replacement in [(r"\b(?:phi ship|cuoc ship|cuoc van chuyen|phi van chuyen)\b", "phi giao"), (r"\b(?:shipper|tai xe|nguoi giao hang|nhan vien giao hang)\b", "nguoi giao"), (r"\b(?:han dung|ngay het han)\b", "han su dung"), (r"\b(?:tra lai tien|refund)\b", "hoan tien"), (r"\b(?:tra lai|doi hang)\b", "doi tra"), (r"\b(?:password|mat ma)\b", "mat khau")]:
+    for pattern, replacement in [(r"\b(?:phi ship|cuoc ship|cuoc van chuyen|phi van chuyen)\b", "phi giao"), (r"\b(?:shipper|tai xe|nguoi giao hang|nhan vien giao hang)\b", "nguoi giao"), (r"\b(?:han dung|ngay het han)\b", "han su dung"), (r"\b(?:tra lai tien|refund)\b", "hoan tien"), (r"\b(?:tra lai|doi hang)\b", "doi tra"), (r"\b(?:password|mat ma)\b", "mat khau"), (r"\bnhan hang\b", "nhan_hang")]:
         value = re.sub(pattern, replacement, value)
     return value
 
@@ -64,7 +64,7 @@ BUSINESS_HINTS = (
     "cua hang", "san pham", "don hang", "don cua", "doi tra", "doi hang", "tra hang",
     "hoan tien", "khuyen mai", "giam gia", "gia ban", "bao gia", "shipper", "giao hang",
     "van chuyen", "thanh toan", "phi", "chinh sach", "quy dinh", "dieu kien", "ton kho",
-    "hang hoa", "mua hang", "gio hang", "chi nhanh", "hoa don", "hoan don", "ma don",
+    "hang hoa", "mua hang", "nhan hang", "nhan don", "gio hang", "chi nhanh", "hoa don", "hoan don", "ma don",
     "voucher", "loyalty", "tich diem", "khieu nai", "bao hanh", "hoan tra", "auth",
     "nhan vien", "quan ly", "manager", "admin", "greenplus a", "greenplus b",
     "nguyen lieu", "cong thuc", "thuc don", "dinh duong", "lo hang", "han su dung",

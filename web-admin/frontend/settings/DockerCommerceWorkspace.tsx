@@ -48,7 +48,7 @@ export default function DockerCommerceWorkspace({kind}:{kind:"inventory"|"orders
  },[]);
  return <AdminShell title={kind==="inventory"?"Quản lý tồn kho":"Quản lý đơn hàng"}
   description="Docker Local Sandbox · dữ liệu mô phỏng chưa thay thế Supabase nghiệp vụ"
-  pageActions={<Link href="/system" className="text-sm font-semibold text-emerald-700 underline">Cấu hình nguồn dữ liệu</Link>}>
+  pageActions={<Link href="/system/data-sources" className="text-sm font-semibold text-emerald-700 underline">Cấu hình nguồn dữ liệu</Link>}>
   {kind==="inventory" && <CommerceTabs current={section} onChange={id=>setSelectedSection(id as InventorySection)} tabs={[
     { id:"commerce", label:"Tồn kho Docker" },
     ...(role === "manager" ? [

@@ -41,14 +41,15 @@ npx supabase migration list # đối chiếu local và remote
 # Install dependencies
 npm install
 
-# Prepare/update Docker and local schema once, or after infrastructure changes.
-npm run update
-# Start existing Docker services and the ordered interactive workspace (no rebuild).
+# Prepare/update the three-tier Docker data services once, or after infrastructure changes.
+npm run docker:tier
+# Start existing Docker services, AI and all web portals (no rebuild).
+# The portals use Supabase Online; Supabase Local is not started.
 npm run dev
-# Includes optional AI Docker, local pgAdmin, S3 storage and Catalog host worker.
+# Includes AI Docker, the three-tier data gateway and Catalog host worker.
 # See DOCKER_AUTOMATION_GUIDE.md for setup and testing.
 
-# Only web apps; no Docker reconciliation or database changes:
+# Web apps only against Supabase Online; no Docker services:
 npm run web
 # Read-only Supabase migration + Storage checks without starting Docker:
 node scripts/ci/dev-supabase-compatibility.mjs
@@ -56,9 +57,9 @@ node scripts/ci/dev-supabase-compatibility.mjs
 npm run supabase:migrations:status
 # For optional HTTP route prewarming, use a second terminal: node scripts/prewarm-dev.mjs
 # Or start individual apps
-npm run web:client   # Port 3002
-npm run web:admin    # Port 3000
-npm run web:shipper  # Port 3001
+npm run client   # Port 3002
+npm run admin    # Port 3000
+npm run shipper  # Port 3001
 
 # Check code quality
 npm run lint        # ESLint
@@ -68,15 +69,14 @@ npm run build       # Full production build
 
 ## Backend selection — 2026-12-10
 
-Set `GREENPLUS_BACKEND` explicitly in root `.env.local` (do not combine with the old `GREENPLUS_DOCKER=true` except for `supabase-local`).
+`GREENPLUS_DOCKER` is the sole application backend selector: `false` (also the default when unset) selects Supabase Online, and `true` selects Docker Full Multi-tenancy. The legacy `GREENPLUS_BACKEND` variable is rejected as a mode selector. Docker Full Multi-tenancy remains fail-closed until application parity and runtime gates pass; no startup command silently switches it to Supabase. Supabase Local remains a legacy developer utility, not an application backend.
 
 | Mode | Status | Command |
 |---|---|---|
-| `supabase-online` | Existing functional backend; no Docker dependency in explicit mode | `npm run dev` / `npm run web` |
-| `docker-multitenant` | Canonical PG17 data plane staging; full portal cutover blocked | `npm run update` or `npm run docker -- canonical up` |
-| `supabase-local` | Independent developer/testing environment | `npm run update`, `npm run dev` |
+| `GREENPLUS_DOCKER=false` | Existing functional Supabase Online application backend; Docker 3-tier demo is optional | `npm run dev` / `npm run web` |
+| `GREENPLUS_DOCKER=true` | Canonical PG17 data plane staged; full portal cutover blocked with an explicit startup error | `npm run update` or `npm run docker -- canonical up` |
 
-See [Docker Multi-tenant swap](docs/DOCKER_MULTITENANT_SWAP.md) for topology, fixed tenant scope bindings, test commands, compatibility gaps and release criteria. The new canonical gateway runs on `127.0.0.1:4200`; the PG16 demo gateway remains `4100` for legacy testing only. No automatic online data transfer or remote migration is performed. The upgraded checkout code requires migration `0026` before deploying the new app version to an existing online backend; the currently deployed online application is unchanged.
+The canonical gateway runs on `127.0.0.1:4200`; the PG16 demo gateway remains `4100` for legacy testing only. No automatic online data transfer or remote migration is performed. The upgraded checkout code requires migration `0026` before deploying the new app version to an existing online backend; the currently deployed online application is unchanged.
 
 ## Project Structure
 
@@ -94,9 +94,9 @@ GreenPlus/
 
 ### Safe local development / compatibility
 
-`npm run update` prepares and reconciles the local Docker environment: read-only Supabase compatibility audit, gateway/AI build, local SQL migrations and verification, catalog inventory, pgAdmin and private S3 initialization. It does not launch web processes or a host worker. Run it once on a new installation and after Docker/schema/config changes, with dev and the worker stopped. It does not pull Git, install npm dependencies or push Supabase Cloud migrations.
+`npm run docker:tier` prepares the legacy three-tier demo services. With `GREENPLUS_DOCKER=false`, `npm run dev` starts existing demo services, AI, the host worker and all three portals against Supabase Online; it does not build, pull or migrate the demo stack. The tabbed terminal has separate read-only **Test Docker DB** and **Test Supabase Online** checks. The Docker check targets the selected backend's database stack, while the Online check explicitly probes the HTTPS Supabase endpoint even when Docker is selected. Use Left/Right or Tab to switch, 1–0 to select, Enter to run a check, and `R` to rerun a check or restart a workspace-owned service. Existing portal servers are reported as external and are not stopped.
 
-`npm run dev` starts already-created containers and waits for running/healthy state, verifies the authenticated local gateway configuration, then starts the ordered GreenPlus TUI (Admin, Shipper, Client, Docker, pgAdmin, Storage, optional AI). No build, pull, repeated migration or full audit. `npm run docker` is the same Docker fast start with a foreground worker; `npm run docker:up` starts existing services only, without a worker. If a service is missing, use `npm run update`; never silently bootstrap. Run `npm run docker:all` for explicit full tests. Supabase remote verification is read-only and may report NOT VERIFIED when CLI/link is unavailable. Full Supabase service parity is NOT CERTIFIED.
+With `GREENPLUS_DOCKER=true`, `npm run update` prepares the canonical PG17 data plane, identity control plane, storage gateway and configured AI service; it does not start the web portals or transfer Supabase data. `npm run dev` deliberately blocks portal startup until identity/session, business-route, realtime, tenant-fixture, storage portability, rollback and three-portal E2E gates are certified. Neither workflow pushes Supabase Cloud migrations or silently switches backends. `npm run dev:workspace` retains the separate legacy workspace workflow.
 
 ### Docker Deployment
 
@@ -233,11 +233,11 @@ curl http://localhost:8080/admin/api/health # web-admin
 
 ```bash
 # Development
-npm run update             # Prepare/update local infrastructure when necessary
-npm run dev                # All apps + existing Docker services
-npm run web:client         # web-client only
-npm run web:admin          # web-admin only
-npm run web:shipper        # web-shipper only
+npm run docker:tier        # Prepare/update the three-tier Docker data services
+npm run dev                # All apps using Supabase Online + existing three-tier Docker data services
+npm run client         # web-client only
+npm run admin          # web-admin only
+npm run shipper        # web-shipper only
 
 # Validation
 npm run lint               # ESLint all packages
@@ -251,6 +251,17 @@ docker-compose logs -f     # View logs
 docker-compose down        # Stop services
 ```
 
+### Build or update local Docker stacks
+
+Supabase Local still has a legacy preparation command, but is not selectable as an application backend or a viewer for GreenPlus Three Tier yet. `npm run docker:tier` prepares the demo data plane; the canonical Docker data plane is prepared separately. Full Docker-mode portal startup remains blocked until provider parity is implemented and verified:
+
+```powershell
+npm run docker:tier
+npm run docker -- canonical up
+npm run docker -- canonical plan
+```
+
+Do not use `npm run docker:web` as Docker Full Multi-tenancy; it is a legacy Supabase-backed web stack, not a certified canonical portal cutover.
 ## Deployment
 
 ### Local / Development
@@ -343,7 +354,7 @@ docker-compose build --no-cache
 
 - Development: Admin `http://localhost:3000`, Client `http://localhost:3002`, Shipper `http://localhost:3001`, three-tier gateway `http://127.0.0.1:4100`.
 - The **full** `docker-compose.yml` publishes Admin `3100`, Shipper `3101`, Client `3102` (internal ports remain `3000/3001/3002`). Host development retains `3000/3001/3002`. See [Docker layout](docs/DOCKER_LAYOUT.md).
-- `npm run dev` starts existing local Docker database and support services, not the full production web Docker Compose stack, before launching the ordered GreenPlus TUI. Use `npm run update` to prepare them first.
+- `npm run dev` starts existing three-tier Docker data services and AI, then launches Admin, Shipper and Client against Supabase Online. It does not start Supabase Local or the production web Docker Compose stack. Use `npm run docker:tier` to prepare Docker services first.
 - To deploy to Vercel, configure three projects with Root Directories `web-admin`, `web-client`, and `web-shipper`. Configure their respective environment variables without exposing service-role/session secrets as `NEXT_PUBLIC_*`.
 - Client and Shipper are installable PWAs; Android TWA setup requires deployed HTTPS origins and signing certificate fingerprints. See `docs/VERCEL_MOBILE_RELEASE.md`.
 - Existing Flutter app skeletons in `mobile/customer_app` and `mobile/shipper_app` are **not** compiled production apps and must not be confused with the PWA/TWA path.
@@ -370,7 +381,7 @@ The PWA includes a safe offline shell and user-controlled worker updates. Shippe
 Use `npm run audit:unused` for a read-only whole-repository report (`artifacts/audits/unused-files.json`). It marks only review candidates: dynamic references and Next.js routes cannot be proven unused statically. The older checksum-allowlisted maintenance audit is still available as `node scripts/repo-maintenance.mjs scan` (read-only).
 If you deliberately need the legacy quarantine workflow, use `node scripts/repo-maintenance.mjs clean` to preview, or `node scripts/repo-maintenance.mjs all --apply --zip` after backups; restore via `node scripts/repo-maintenance.mjs restore`. This is optional, NOT part of `npm run audit:unused`.
 To archive obsolete Flutter prototypes as well, add `--legacy-flutter`. The scanner never deletes source and the legacy quarantine requires manual opt-in.
-`npm run check-all` and `npm run lint` inspect code without formatting or deleting source.
+`npm run check` and `npm run lint` inspect code without formatting or deleting source.
 
 See [the Docker three-tier command reference](docker/three-tier/README.md) for Docker/PWA subcommands and maintenance recovery.
 

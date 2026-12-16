@@ -85,6 +85,13 @@ export function updateSteps({ requireParity = false } = {}) {
   ];
 }
 
+export function canonicalDockerUpdateSteps(){
+  return [
+    {script:'scripts/three-tier-canonical.mjs',args:['up']},
+    {script:'scripts/three-tier-canonical-identity.mjs',args:['up']},
+  ];
+}
+
 function runStep({ script, args }, index, total, local = false) {
   console.log(`[GreenPlus] Update ${index + 1}/${total}: ${script} ${args.join(' ')}`);
   if (script === 'scripts/three-tier-docker.mjs' || script === 'scripts/three-tier-full-schema.mjs') {
@@ -113,15 +120,16 @@ async function main() {
   const provider = selectBackend(base);
   if (provider === 'docker-multitenant') {
     if (args[0] === '--update') {
-      runStep({script: 'scripts/three-tier-canonical.mjs', args: ['up']}, 0, 1);
+      const steps=canonicalDockerUpdateSteps();
+      for(const [index,step] of steps.entries())runStep(step,index,steps.length);
       startExtras();
       return;
     }
     assertApplicationBackend(base);
   }
-  if (provider === 'supabase-online' && base.GREENPLUS_BACKEND === 'supabase-online') {
+  if (provider === 'supabase-online') {
     if (args[0] === '--update') {runStep({script:'scripts/ci/dev-supabase-compatibility.mjs',args:[]},0,1);return;}
-    const webEnv={...base,GREENPLUS_DOCKER:'false',GREENPLUS_TENANCY_DEMO:'false',GREENPLUS_DOCKER_REMOTE_ENABLED:'false',GREENPLUS_DOCKER_INTERNAL_ENABLED:'false',GREENPLUS_TENANT_DATA_READ_PRODUCTS:'false',GREENPLUS_TENANT_DATA_READ_CATEGORIES:'false',GREENPLUS_AI_RUNTIME:'serverless'};
+    const webEnv={...base,GREENPLUS_BACKEND:'supabase-online',GREENPLUS_DOCKER:'false',GREENPLUS_TENANCY_DEMO:'false',GREENPLUS_DOCKER_REMOTE_ENABLED:'false',GREENPLUS_DOCKER_INTERNAL_ENABLED:'false',GREENPLUS_TENANT_DATA_READ_PRODUCTS:'false',GREENPLUS_TENANT_DATA_READ_CATEGORIES:'false',GREENPLUS_AI_RUNTIME:'serverless'};
     await runWorkspace({root:projectRoot,withAI:false,withLab:false,portal,webEnv});return;
   }
   const local = localRequested(base);

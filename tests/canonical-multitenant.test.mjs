@@ -19,13 +19,14 @@ function response(value,status=200){return new Response(JSON.stringify(value),{s
 async function withGateway(fetcher,fn){const server=createCanonicalGateway({key,jwtSecret:jwt,fetcher});server.listen(0,'127.0.0.1');await once(server,'listening');try{await fn(`http://127.0.0.1:${server.address().port}`);}finally{server.closeAllConnections();await new Promise(r=>server.close(r));}}
 const auth={'x-greenplus-canonical-key':key};
 const claims=token=>JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());
-test('explicit backend modes preserve old cloud/local behavior and fail closed for unfinished Docker app',()=>{
- assert.equal(selectBackend({}),'supabase-online');assert.equal(selectBackend({GREENPLUS_DOCKER:'true'}),'supabase-local');
- for(const name of ['supabase-online','supabase-local','docker-multitenant'])assert.equal(selectBackend({GREENPLUS_BACKEND:name}),name);
- assert.throws(()=>selectBackend({GREENPLUS_BACKEND:'docker-multitenant',GREENPLUS_DOCKER:'true'}),/conflicts/);
- assert.throws(()=>selectBackend({GREENPLUS_BACKEND:'bogus'}),/must be/);
- assert.throws(()=>assertApplicationBackend({GREENPLUS_BACKEND:'docker-multitenant'}),/BLOCKED/);
- assert.throws(()=>supabaseWireUrl('https://cloud.example/rest/v1/products',{GREENPLUS_BACKEND:'docker-multitenant'}),/No Supabase fallback/);
+test('single Docker flag selects the app backend and blocks unfinished Docker portal startup',()=>{
+ assert.equal(selectBackend({}),'supabase-online');assert.equal(selectBackend({GREENPLUS_DOCKER:'false'}),'supabase-online');
+ assert.equal(selectBackend({GREENPLUS_DOCKER:'true'}),'docker-multitenant');
+ assert.throws(()=>selectBackend({GREENPLUS_DOCKER:'yes'}),/exactly true or false/);
+ assert.throws(()=>selectBackend({GREENPLUS_DOCKER:'true',GREENPLUS_BACKEND:'supabase-online'}),/conflicts/);
+ assert.throws(()=>selectBackend({GREENPLUS_BACKEND:'supabase-local'}),/retired as a mode selector/);
+ assert.throws(()=>assertApplicationBackend({GREENPLUS_DOCKER:'true'}),/full portal parity is not certified/);
+ assert.throws(()=>supabaseWireUrl('https://cloud.example/rest/v1/products',{GREENPLUS_DOCKER:'true'}),/falling back to Supabase/);
 });
 test('canonical catalog resolves all five fixed targets, rejects untrusted, inactive and mismatched slots',()=>{
  for(const [tier,slot,db,schema] of cases){const route=canonicalRoute(row(tier,slot),store);assert.equal(route.databaseKey,db);assert.equal(route.schema,schema);assert.equal(route.url,`http://${TARGETS[db].rest}:3000/`);}

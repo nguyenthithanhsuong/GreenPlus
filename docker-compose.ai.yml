@@ -3,8 +3,12 @@ services:
   ai-assist:
     build:
       context: ./services/ai-assist
+      args:
+        AI_SOURCE_HASH: ${GREENPLUS_AI_SOURCE_HASH:-manual}
     image: greenplus/ai-assist:local
     restart: unless-stopped
+    labels:
+      com.greenplus.ai-source-hash: ${GREENPLUS_AI_SOURCE_HASH:-manual}
     mem_limit: 768m
     cpus: 1.5
     pids_limit: 128

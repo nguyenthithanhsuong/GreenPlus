@@ -1,6 +1,7 @@
 import PwaRegister from "./PwaRegister";
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import "../../../packages/support-ui/theme.css";
 import "../../frontend/shared/customer-typography.css";
@@ -9,16 +10,6 @@ import ThemeBootstrap from "../../../packages/support-ui/ThemeBootstrap";
 import { AppProviders } from "./providers";
 import CustomerAssistant from "../../frontend/ai/CustomerAssistant";
 import CustomerShell from "../../frontend/shared/components/CustomerShell";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
@@ -42,7 +33,7 @@ export default function RootLayout({
     <html lang="vi" suppressHydrationWarning>
       <head><ThemeBootstrap /></head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${GeistSans.variable} ${GeistMono.variable} antialiased`}
       >
         <PwaRegister />
         <AppProviders>

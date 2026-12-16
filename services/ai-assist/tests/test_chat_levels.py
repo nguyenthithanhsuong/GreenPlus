@@ -38,6 +38,23 @@ def test_false_match_with_unrelated_question_must_handoff():
         assert result["sources"] == []
         llm.assert_not_awaited()
 
+def test_receiving_question_does_not_match_unrelated_faqs():
+    unrelated = [
+        {"id":"certificate", "question":"Kiểm tra chứng nhận VietGAP như thế nào?",
+         "answer":"Quét mã QR để xem chứng nhận."},
+        {"id":"delivery-address", "question":"Cách kiểm tra địa chỉ giao hàng của đơn được phân công?",
+         "answer":"Kiểm tra địa chỉ giao hàng và vị trí bản đồ."},
+    ]
+    for level in ("low", "medium", "high"):
+        with patch("app.knowledge.grounded_reply", new_callable=AsyncMock) as llm, \
+             patch("app.knowledge.casual_reply", new_callable=AsyncMock) as casual:
+            result = asyncio.run(answer(question("Tôi cần kiểm tra gì trước khi nhận hàng?",
+                                                 level=level, knowledge=unrelated)))
+            assert result["handoff"] is True
+            assert result["sources"] == []
+            llm.assert_not_awaited()
+            casual.assert_not_awaited()
+
 def test_low_never_general_chat_with_provider_even_when_no_faq():
     with patch("app.knowledge.casual_reply", new_callable=AsyncMock) as llm:
         result = asyncio.run(answer(question("Hôm nay bạn thế nào?", knowledge=[])))

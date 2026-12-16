@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {catalogPayload,catalogList,canonicalCatalogRoute} from '../packages/supabase-shared/src/canonical-catalog.mjs';
 import {buildRehearsalSql} from '../scripts/three-tier-canonical-source-rehearsal.mjs';
 const store='11111111-1111-4111-8111-111111111111',id='22222222-2222-4222-8222-222222222222',other='33333333-3333-4333-8333-333333333333';
-const env={GREENPLUS_BACKEND:'docker-multitenant',GREENPLUS_CANONICAL_IDENTITY_KEY:'a'.repeat(64)};
+const env={GREENPLUS_DOCKER:'true',GREENPLUS_CANONICAL_IDENTITY_KEY:'a'.repeat(64)};
 const req=(method,body,scope=store)=>new Request('http://localhost/api/products',{method,headers:{cookie:'gp_admin_auth=gpc1.abc.def','x-greenplus-store-id':scope,...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
 const response=x=>Response.json(x);
 test('catalog normalizes API camelCase and refuses ownership fields',()=>{assert.deepEqual(catalogPayload('products','POST',{name:' A ',unit:' kg ',categoryId:null}),{name:'A',unit:'kg',category_id:null,status:'active'});assert.throws(()=>catalogPayload('products','PUT',{store_id:other}));assert.throws(()=>catalogPayload('products','POST',{name:'a'}));assert.throws(()=>catalogPayload('categories','PATCH',{status:'active'}));assert.deepEqual(catalogPayload('products','PATCH',{action:'deactivate'}),{status:'inactive'});});

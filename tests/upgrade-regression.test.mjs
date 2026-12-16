@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServerSupabaseFetch, supabaseWireUrl } from '../packages/supabase-shared/src/server-transport.mjs';
-import { databaseReady } from '../packages/supabase-shared/src/readiness.mjs';
+import { databaseReady, supabaseOnlineDatabaseReady } from '../packages/supabase-shared/src/readiness.mjs';
 import { containerWebEnv } from '../scripts/three-tier-app-stack.mjs';
 const env={NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:54321',GREENPLUS_SUPABASE_INTERNAL_URL:'http://host.docker.internal:54321',GREENPLUS_DOCKER_CONTAINER:'true',SUPABASE_SERVICE_ROLE_KEY:'test-key'};
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -33,6 +33,43 @@ test('readiness uses protected zero-row query and fails closed',async()=>{
   assert.equal(await databaseReady(env,async()=>new Response('',{status:503})),false);
   assert.equal(await databaseReady(env,async()=>{throw Error('secret');}),false);
   assert.equal(await databaseReady({...env,SUPABASE_SERVICE_ROLE_KEY:''},()=>{throw Error('must not call');}),false);
+});
+test('Docker readiness probes the authenticated canonical gateway and never Supabase',async()=>{
+  const dockerEnv={
+    GREENPLUS_DOCKER:'true',
+    GREENPLUS_CANONICAL_GATEWAY_KEY:'a'.repeat(64),
+    NEXT_PUBLIC_SUPABASE_URL:'https://online.example',
+    SUPABASE_SERVICE_ROLE_KEY:'must-not-be-used',
+  };
+  assert.equal(await databaseReady(dockerEnv,async(url,init)=>{
+    assert.equal(String(url),'http://127.0.0.1:4200/ready');
+    assert.equal(init.headers['x-greenplus-canonical-key'],'a'.repeat(64));
+    return Response.json({status:'catalog-ready',scopes:5,applicationParity:false});
+  }),true);
+  for(const payload of [
+    {status:'catalog-ready',scopes:4,applicationParity:false},
+    {status:'catalog-ready',scopes:5,applicationParity:true},
+    {status:'ready',scopes:5,applicationParity:false},
+  ]){
+    assert.equal(await databaseReady(dockerEnv,async()=>Response.json(payload)),false);
+  }
+  assert.equal(await databaseReady({...dockerEnv,GREENPLUS_CANONICAL_GATEWAY_KEY:''},()=>{throw Error('must not call');}),false);
+});
+test('Supabase Online probe remains available while Docker is the selected app backend',async()=>{
+  const dockerEnv={
+    GREENPLUS_DOCKER:'true',
+    GREENPLUS_BACKEND:'docker-multitenant',
+    GREENPLUS_SUPABASE_INTERNAL_URL:'http://host.docker.internal:54321',
+    NEXT_PUBLIC_SUPABASE_URL:'https://online.example',
+    SUPABASE_URL:'https://online.example',
+    SUPABASE_SERVICE_ROLE_KEY:'online-service-key',
+  };
+  assert.equal(await supabaseOnlineDatabaseReady(dockerEnv,async(url,init)=>{
+    assert.equal(String(url),'https://online.example/rest/v1/gp_sessions?select=id&limit=0');
+    assert.equal(init.headers.Authorization,'Bearer online-service-key');
+    return new Response('[]');
+  }),true);
+  assert.equal(await supabaseOnlineDatabaseReady({...dockerEnv,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:54321'},()=>{throw Error('must not call');}),false);
 });
 test('container mode explicitly selects Local vs Cloud and preserves portal origins',()=>{
   const local={url:env.NEXT_PUBLIC_SUPABASE_URL,anon:'a',service:'s',session:'x'.repeat(64),mfa:'m'};

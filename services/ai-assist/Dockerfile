@@ -1,4 +1,6 @@
 FROM python:3.12-slim
+ARG AI_SOURCE_HASH
+LABEL com.greenplus.ai-source-hash=$AI_SOURCE_HASH
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements.txt .

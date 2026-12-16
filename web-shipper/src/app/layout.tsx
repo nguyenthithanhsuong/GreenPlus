@@ -1,14 +1,12 @@
 import PwaRegister from "./PwaRegister";
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import "../../../packages/support-ui/theme.css";
 import "../frontend/shared/shipper-tokens.css";
 import ShipperAppearance from "../frontend/shared/ShipperAppearance";
 import ShipperThemeBootstrap from "../frontend/shared/ShipperThemeBootstrap";
-
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
@@ -33,7 +31,7 @@ export default function RootLayout({
       <head>
         <ShipperThemeBootstrap />
       </head>
-      <body className={geistSans.variable}>
+      <body className={GeistSans.variable}>
         <PwaRegister>{children}</PwaRegister>
         <ShipperAppearance />
       </body>
