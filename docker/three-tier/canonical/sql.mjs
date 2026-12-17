@@ -34,10 +34,11 @@ ALTER TABLE canonical_catalog.tenant_registry ADD CONSTRAINT gp_canonical_slot_c
   (tier='enterprise' AND (slot IN ('enterprise_a','enterprise_b') OR slot='enterprise_'||replace(store_id::text,'-','')))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS canonical_exclusive_slot ON canonical_catalog.tenant_registry(slot) WHERE tier <> 'regular';
-CREATE OR REPLACE FUNCTION canonical_catalog.gp_catalog_sync_store(p_store uuid, p_status text) RETURNS jsonb
+DROP FUNCTION IF EXISTS canonical_catalog.gp_catalog_sync_store(uuid, text);
+CREATE OR REPLACE FUNCTION canonical_catalog.gp_catalog_sync_store(p_store uuid, p_status text, p_tier text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $fn$
 DECLARE v_claims jsonb := nullif(current_setting('request.jwt.claims', true), '')::jsonb;
-  v_state text; v_row jsonb;
+  v_state text; v_row jsonb; v_deleted boolean := false;
 BEGIN
   IF v_claims IS NULL OR v_claims->>'role' IS DISTINCT FROM 'greenplus_canonical_catalog_writer' THEN
     RAISE EXCEPTION 'Unauthorized catalog write' USING ERRCODE = '42501';
@@ -45,20 +46,29 @@ BEGIN
   IF p_store IS NULL THEN RAISE EXCEPTION 'store_id is required' USING ERRCODE = '22023'; END IF;
   IF p_status = 'DELETED' THEN
     DELETE FROM canonical_catalog.tenant_registry WHERE store_id = p_store AND tier = 'regular' AND slot = 'shared';
-    RETURN jsonb_build_object('deleted', FOUND);
+    v_deleted := FOUND;
+    IF NOT v_deleted THEN
+      UPDATE canonical_catalog.tenant_registry SET status = 'SUSPENDED' WHERE store_id = p_store AND tier IN ('pro', 'enterprise');
+    END IF;
+    RETURN jsonb_build_object('deleted', v_deleted);
   END IF;
   v_state := CASE WHEN p_status = 'active' THEN 'ACTIVE' ELSE 'SUSPENDED' END;
-  INSERT INTO canonical_catalog.tenant_registry(store_id, tier, slot, status)
-  VALUES (p_store, 'regular', 'shared', v_state)
-  ON CONFLICT (store_id) DO UPDATE SET status = EXCLUDED.status;
+  IF p_tier = 'regular' THEN
+    INSERT INTO canonical_catalog.tenant_registry(store_id, tier, slot, status)
+    VALUES (p_store, 'regular', 'shared', v_state)
+    ON CONFLICT (store_id) DO UPDATE SET status = EXCLUDED.status WHERE canonical_catalog.tenant_registry.tier = 'regular';
+  ELSE
+    UPDATE canonical_catalog.tenant_registry SET status = v_state WHERE store_id = p_store AND status <> 'PROVISIONED';
+  END IF;
   SELECT to_jsonb(r) INTO v_row FROM canonical_catalog.tenant_registry r WHERE r.store_id = p_store;
-  RETURN v_row;
+  RETURN coalesce(v_row, jsonb_build_object('store_id', p_store, 'unregistered', true));
 END $fn$;
 REVOKE ALL ON ALL TABLES IN SCHEMA canonical_catalog FROM PUBLIC,greenplus_canonical_catalog,greenplus_canonical_catalog_reader,greenplus_canonical_catalog_writer;
-REVOKE ALL ON FUNCTION canonical_catalog.gp_catalog_sync_store(uuid, text) FROM PUBLIC,greenplus_canonical_catalog,greenplus_canonical_catalog_reader,greenplus_canonical_catalog_writer;
+REVOKE ALL ON FUNCTION canonical_catalog.gp_catalog_sync_store(uuid, text, text) FROM PUBLIC,greenplus_canonical_catalog,greenplus_canonical_catalog_reader,greenplus_canonical_catalog_writer;
 GRANT USAGE ON SCHEMA canonical_catalog TO greenplus_canonical_catalog_reader,greenplus_canonical_catalog_writer;
 GRANT SELECT ON canonical_catalog.tenant_registry TO greenplus_canonical_catalog_reader;
-GRANT EXECUTE ON FUNCTION canonical_catalog.gp_catalog_sync_store(uuid, text) TO greenplus_canonical_catalog_writer;
+GRANT EXECUTE ON FUNCTION canonical_catalog.gp_catalog_sync_store(uuid, text, text) TO greenplus_canonical_catalog_writer;
+NOTIFY pgrst, 'reload schema';
 COMMIT;`;}
 export function dataSql(databaseKey, scopes=TARGETS[databaseKey]?.schemas){
   if(!Array.isArray(scopes)||!scopes.length||scopes.some(schema=>!validScope(databaseKey,schema)))throw Error('Unknown target');

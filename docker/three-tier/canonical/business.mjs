@@ -608,7 +608,10 @@ BEGIN
  RETURN v;
 END $fn$;
 CREATE OR REPLACE FUNCTION ${q}.gp_canonical_sync_projection(p_data jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
-DECLARE c jsonb := ${claims}; r jsonb; u jsonb; s jsonb; m jsonb; v_store_exists boolean := false;
+DECLARE c jsonb := ${claims};
+ r jsonb; u jsonb; s jsonb; m jsonb; mu jsonb; mr jsonb; ur jsonb; memr jsonb;
+ v_role_id uuid; v_user_role_id uuid; v_mgr_role_id uuid; v_mem_role_id uuid;
+ v_store_exists boolean := false;
 BEGIN
  IF c IS NULL OR c->>'schema' IS DISTINCT FROM ${lit(schema)} OR c->>'database_key' IS DISTINCT FROM ${lit(databaseKey)} OR c->>'portal' IS DISTINCT FROM 'control' OR c->>'role' IS DISTINCT FROM '${BUSINESS_ROLE}' OR coalesce(c->>'store_id','') !~ '^[0-9a-f-]{36}$' OR coalesce(c->>'user_id','') !~ '^[0-9a-f-]{36}$' THEN
   RAISE EXCEPTION 'Invalid control sync scope' USING ERRCODE='42501';
@@ -616,37 +619,120 @@ BEGIN
  IF p_data IS NULL OR jsonb_typeof(p_data) <> 'object' THEN
   RAISE EXCEPTION 'Invalid projection payload' USING ERRCODE='22023';
  END IF;
+
  IF p_data ? 'role' AND jsonb_typeof(p_data->'role') = 'object' THEN
   r := p_data->'role';
-  INSERT INTO ${q}.roles(role_id,role_name,description,is_customer,is_admin,is_manager,is_employee,is_shipper)
-  VALUES ((r->>'role_id')::uuid,r->>'role_name',r->>'description',coalesce((r->>'is_customer')::boolean,false),coalesce((r->>'is_admin')::boolean,false),coalesce((r->>'is_manager')::boolean,false),coalesce((r->>'is_employee')::boolean,false),coalesce((r->>'is_shipper')::boolean,false))
-  ON CONFLICT (role_id) DO UPDATE SET role_name=EXCLUDED.role_name,description=EXCLUDED.description,is_customer=EXCLUDED.is_customer,is_admin=EXCLUDED.is_admin,is_manager=EXCLUDED.is_manager,is_employee=EXCLUDED.is_employee,is_shipper=EXCLUDED.is_shipper;
+  SELECT role_id INTO v_role_id FROM ${q}.roles WHERE role_id=(r->>'role_id')::uuid;
+  IF v_role_id IS NULL AND NULLIF(btrim(coalesce(r->>'role_name','')),'') IS NOT NULL THEN
+   SELECT role_id INTO v_role_id FROM ${q}.roles WHERE lower(btrim(role_name))=lower(btrim(r->>'role_name')) LIMIT 1;
+  END IF;
+  IF v_role_id IS NOT NULL THEN
+   UPDATE ${q}.roles SET description=r->>'description',is_customer=coalesce((r->>'is_customer')::boolean,false),is_admin=coalesce((r->>'is_admin')::boolean,false),is_manager=coalesce((r->>'is_manager')::boolean,false),is_employee=coalesce((r->>'is_employee')::boolean,false),is_shipper=coalesce((r->>'is_shipper')::boolean,false) WHERE role_id=v_role_id;
+  ELSE
+   v_role_id := (r->>'role_id')::uuid;
+   INSERT INTO ${q}.roles(role_id,role_name,description,is_customer,is_admin,is_manager,is_employee,is_shipper)
+   VALUES (v_role_id,r->>'role_name',r->>'description',coalesce((r->>'is_customer')::boolean,false),coalesce((r->>'is_admin')::boolean,false),coalesce((r->>'is_manager')::boolean,false),coalesce((r->>'is_employee')::boolean,false),coalesce((r->>'is_shipper')::boolean,false));
+  END IF;
  END IF;
+
+ IF p_data ? 'manager_role' AND jsonb_typeof(p_data->'manager_role') = 'object' THEN
+  mr := p_data->'manager_role';
+  SELECT role_id INTO v_mgr_role_id FROM ${q}.roles WHERE role_id=(mr->>'role_id')::uuid;
+  IF v_mgr_role_id IS NULL AND NULLIF(btrim(coalesce(mr->>'role_name','')),'') IS NOT NULL THEN
+   SELECT role_id INTO v_mgr_role_id FROM ${q}.roles WHERE lower(btrim(role_name))=lower(btrim(mr->>'role_name')) LIMIT 1;
+  END IF;
+  IF v_mgr_role_id IS NOT NULL THEN
+   UPDATE ${q}.roles SET description=mr->>'description',is_customer=coalesce((mr->>'is_customer')::boolean,false),is_admin=coalesce((mr->>'is_admin')::boolean,false),is_manager=coalesce((mr->>'is_manager')::boolean,false),is_employee=coalesce((mr->>'is_employee')::boolean,false),is_shipper=coalesce((mr->>'is_shipper')::boolean,false) WHERE role_id=v_mgr_role_id;
+  ELSE
+   v_mgr_role_id := (mr->>'role_id')::uuid;
+   INSERT INTO ${q}.roles(role_id,role_name,description,is_customer,is_admin,is_manager,is_employee,is_shipper)
+   VALUES (v_mgr_role_id,mr->>'role_name',mr->>'description',coalesce((mr->>'is_customer')::boolean,false),coalesce((mr->>'is_admin')::boolean,false),coalesce((mr->>'is_manager')::boolean,false),coalesce((mr->>'is_employee')::boolean,false),coalesce((mr->>'is_shipper')::boolean,false));
+  END IF;
+ END IF;
+
+ IF p_data ? 'user_role' AND jsonb_typeof(p_data->'user_role') = 'object' THEN
+  ur := p_data->'user_role';
+  SELECT role_id INTO v_user_role_id FROM ${q}.roles WHERE role_id=(ur->>'role_id')::uuid;
+  IF v_user_role_id IS NULL AND NULLIF(btrim(coalesce(ur->>'role_name','')),'') IS NOT NULL THEN
+   SELECT role_id INTO v_user_role_id FROM ${q}.roles WHERE lower(btrim(role_name))=lower(btrim(ur->>'role_name')) LIMIT 1;
+  END IF;
+  IF v_user_role_id IS NOT NULL THEN
+   UPDATE ${q}.roles SET description=ur->>'description',is_customer=coalesce((ur->>'is_customer')::boolean,false),is_admin=coalesce((ur->>'is_admin')::boolean,false),is_manager=coalesce((ur->>'is_manager')::boolean,false),is_employee=coalesce((ur->>'is_employee')::boolean,false),is_shipper=coalesce((ur->>'is_shipper')::boolean,false) WHERE role_id=v_user_role_id;
+  ELSE
+   v_user_role_id := (ur->>'role_id')::uuid;
+   INSERT INTO ${q}.roles(role_id,role_name,description,is_customer,is_admin,is_manager,is_employee,is_shipper)
+   VALUES (v_user_role_id,ur->>'role_name',ur->>'description',coalesce((ur->>'is_customer')::boolean,false),coalesce((ur->>'is_admin')::boolean,false),coalesce((ur->>'is_manager')::boolean,false),coalesce((ur->>'is_employee')::boolean,false),coalesce((ur->>'is_shipper')::boolean,false));
+  END IF;
+ END IF;
+
+ IF p_data ? 'member_role' AND jsonb_typeof(p_data->'member_role') = 'object' THEN
+  memr := p_data->'member_role';
+  SELECT role_id INTO v_mem_role_id FROM ${q}.roles WHERE role_id=(memr->>'role_id')::uuid;
+  IF v_mem_role_id IS NULL AND NULLIF(btrim(coalesce(memr->>'role_name','')),'') IS NOT NULL THEN
+   SELECT role_id INTO v_mem_role_id FROM ${q}.roles WHERE lower(btrim(role_name))=lower(btrim(memr->>'role_name')) LIMIT 1;
+  END IF;
+  IF v_mem_role_id IS NOT NULL THEN
+   UPDATE ${q}.roles SET description=memr->>'description',is_customer=coalesce((memr->>'is_customer')::boolean,false),is_admin=coalesce((memr->>'is_admin')::boolean,false),is_manager=coalesce((memr->>'is_manager')::boolean,false),is_employee=coalesce((memr->>'is_employee')::boolean,false),is_shipper=coalesce((memr->>'is_shipper')::boolean,false) WHERE role_id=v_mem_role_id;
+  ELSE
+   v_mem_role_id := (memr->>'role_id')::uuid;
+   INSERT INTO ${q}.roles(role_id,role_name,description,is_customer,is_admin,is_manager,is_employee,is_shipper)
+   VALUES (v_mem_role_id,memr->>'role_name',memr->>'description',coalesce((memr->>'is_customer')::boolean,false),coalesce((memr->>'is_admin')::boolean,false),coalesce((memr->>'is_manager')::boolean,false),coalesce((memr->>'is_employee')::boolean,false),coalesce((memr->>'is_shipper')::boolean,false));
+  END IF;
+ END IF;
+
+ IF p_data ? 'manager_user' AND jsonb_typeof(p_data->'manager_user') = 'object' THEN
+  mu := p_data->'manager_user';
+  v_store_exists := false;
+  IF NULLIF(mu->>'store_id','') IS NOT NULL THEN
+   SELECT EXISTS(SELECT 1 FROM ${q}.stores WHERE store_id=(mu->>'store_id')::uuid) INTO v_store_exists;
+  END IF;
+  INSERT INTO ${q}.users(user_id,role_id,store_id,name,email,password,phone,address,latitude,longitude,image_url,status)
+  VALUES ((mu->>'user_id')::uuid,coalesce(v_mgr_role_id,v_role_id,NULLIF(mu->>'role_id','')::uuid),CASE WHEN v_store_exists THEN NULLIF(mu->>'store_id','')::uuid ELSE NULL END,mu->>'name',lower(btrim(mu->>'email')),coalesce(NULLIF(mu->>'password',''),'!disabled-projection'),mu->>'phone',mu->>'address',NULLIF(mu->>'latitude','')::numeric(10,7),NULLIF(mu->>'longitude','')::numeric(10,7),mu->>'image_url',coalesce(mu->>'status','active'))
+  ON CONFLICT (user_id) DO UPDATE SET role_id=EXCLUDED.role_id,store_id=CASE WHEN v_store_exists THEN EXCLUDED.store_id ELSE ${q}.users.store_id END,name=EXCLUDED.name,email=EXCLUDED.email,password=EXCLUDED.password,phone=EXCLUDED.phone,address=EXCLUDED.address,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,image_url=EXCLUDED.image_url,status=EXCLUDED.status;
+ END IF;
+
  IF p_data ? 'user' AND jsonb_typeof(p_data->'user') = 'object' THEN
   u := p_data->'user';
+  v_store_exists := false;
   IF NULLIF(u->>'store_id','') IS NOT NULL THEN
    SELECT EXISTS(SELECT 1 FROM ${q}.stores WHERE store_id=(u->>'store_id')::uuid) INTO v_store_exists;
   END IF;
   INSERT INTO ${q}.users(user_id,role_id,store_id,name,email,password,phone,address,latitude,longitude,image_url,status)
-  VALUES ((u->>'user_id')::uuid,NULLIF(u->>'role_id','')::uuid,CASE WHEN v_store_exists THEN NULLIF(u->>'store_id','')::uuid ELSE NULL END,u->>'name',u->>'email',coalesce(NULLIF(u->>'password',''),'!disabled-projection'),u->>'phone',u->>'address',NULLIF(u->>'latitude','')::double precision,NULLIF(u->>'longitude','')::double precision,u->>'image_url',coalesce(u->>'status','active'))
+  VALUES ((u->>'user_id')::uuid,coalesce(v_user_role_id,v_role_id,NULLIF(u->>'role_id','')::uuid),CASE WHEN v_store_exists THEN NULLIF(u->>'store_id','')::uuid ELSE NULL END,u->>'name',lower(btrim(u->>'email')),coalesce(NULLIF(u->>'password',''),'!disabled-projection'),u->>'phone',u->>'address',NULLIF(u->>'latitude','')::numeric(10,7),NULLIF(u->>'longitude','')::numeric(10,7),u->>'image_url',coalesce(u->>'status','active'))
   ON CONFLICT (user_id) DO UPDATE SET role_id=EXCLUDED.role_id,store_id=CASE WHEN v_store_exists THEN EXCLUDED.store_id ELSE ${q}.users.store_id END,name=EXCLUDED.name,email=EXCLUDED.email,password=EXCLUDED.password,phone=EXCLUDED.phone,address=EXCLUDED.address,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,image_url=EXCLUDED.image_url,status=EXCLUDED.status;
  END IF;
+
  IF p_data ? 'store' AND jsonb_typeof(p_data->'store') = 'object' THEN
   s := p_data->'store';
   INSERT INTO ${q}.stores(store_id,name,description,address,ward,district,city,phone,email,manager_id,status,latitude,longitude,opening_time,closing_time)
-  VALUES ((s->>'store_id')::uuid,s->>'name',s->>'description',s->>'address',s->>'ward',s->>'district',s->>'city',s->>'phone',s->>'email',NULLIF(s->>'manager_id','')::uuid,coalesce(s->>'status','active'),NULLIF(s->>'latitude','')::double precision,NULLIF(s->>'longitude','')::double precision,NULLIF(s->>'opening_time','')::time,NULLIF(s->>'closing_time','')::time)
+  VALUES ((s->>'store_id')::uuid,s->>'name',s->>'description',s->>'address',s->>'ward',s->>'district',s->>'city',s->>'phone',s->>'email',NULLIF(s->>'manager_id','')::uuid,coalesce(s->>'status','active'),NULLIF(s->>'latitude','')::numeric(10,7),NULLIF(s->>'longitude','')::numeric(10,7),NULLIF(s->>'opening_time','')::time,NULLIF(s->>'closing_time','')::time)
   ON CONFLICT (store_id) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,address=EXCLUDED.address,ward=EXCLUDED.ward,district=EXCLUDED.district,city=EXCLUDED.city,phone=EXCLUDED.phone,email=EXCLUDED.email,manager_id=EXCLUDED.manager_id,status=EXCLUDED.status,latitude=EXCLUDED.latitude,longitude=EXCLUDED.longitude,opening_time=EXCLUDED.opening_time,closing_time=EXCLUDED.closing_time;
+  INSERT INTO ${q}.store_settings(store_id) VALUES ((s->>'store_id')::uuid) ON CONFLICT (store_id) DO NOTHING;
  END IF;
- IF p_data ? 'user' AND jsonb_typeof(p_data->'user') = 'object' AND NULLIF(u->>'store_id','') IS NOT NULL AND NOT v_store_exists THEN
-  IF EXISTS(SELECT 1 FROM ${q}.stores WHERE store_id=(u->>'store_id')::uuid) THEN
-   UPDATE ${q}.users SET store_id=(u->>'store_id')::uuid WHERE user_id=(u->>'user_id')::uuid;
+
+ IF p_data ? 'manager_user' AND jsonb_typeof(p_data->'manager_user') = 'object' AND NULLIF(mu->>'store_id','') IS NOT NULL THEN
+  IF EXISTS(SELECT 1 FROM ${q}.stores WHERE store_id=(mu->>'store_id')::uuid) THEN
+   UPDATE ${q}.users SET store_id=(mu->>'store_id')::uuid WHERE user_id=(mu->>'user_id')::uuid AND store_id IS DISTINCT FROM (mu->>'store_id')::uuid;
   END IF;
  END IF;
+
+ IF p_data ? 'user' AND jsonb_typeof(p_data->'user') = 'object' AND NULLIF(u->>'store_id','') IS NOT NULL THEN
+  IF EXISTS(SELECT 1 FROM ${q}.stores WHERE store_id=(u->>'store_id')::uuid) THEN
+   UPDATE ${q}.users SET store_id=(u->>'store_id')::uuid WHERE user_id=(u->>'user_id')::uuid AND store_id IS DISTINCT FROM (u->>'store_id')::uuid;
+  END IF;
+ END IF;
+
  IF p_data ? 'member' AND jsonb_typeof(p_data->'member') = 'object' THEN
   m := p_data->'member';
-  INSERT INTO ${q}.store_members(store_id,user_id,role_id,status)
-  VALUES ((m->>'store_id')::uuid,(m->>'user_id')::uuid,(m->>'role_id')::uuid,coalesce(m->>'status','active'))
-  ON CONFLICT (store_id,user_id) DO UPDATE SET role_id=EXCLUDED.role_id,status=EXCLUDED.status;
+  IF EXISTS(SELECT 1 FROM ${q}.stores WHERE store_id=(m->>'store_id')::uuid) THEN
+   INSERT INTO ${q}.store_members(store_id,user_id,role_id,status)
+   VALUES ((m->>'store_id')::uuid,(m->>'user_id')::uuid,coalesce(v_mem_role_id,v_user_role_id,v_role_id,(m->>'role_id')::uuid),coalesce(m->>'status','active'))
+   ON CONFLICT (store_id,user_id) DO UPDATE SET role_id=EXCLUDED.role_id,status=EXCLUDED.status;
+  END IF;
+ END IF;
+
+ IF coalesce(p_data->>'delete_member_store','') ~ '^[0-9a-f-]{36}$' AND coalesce(p_data->>'delete_member_user','') ~ '^[0-9a-f-]{36}$' THEN
+  DELETE FROM ${q}.store_members WHERE store_id=(p_data->>'delete_member_store')::uuid AND user_id=(p_data->>'delete_member_user')::uuid;
  END IF;
  IF coalesce(p_data->>'delete_user','') ~ '^[0-9a-f-]{36}$' THEN
   BEGIN

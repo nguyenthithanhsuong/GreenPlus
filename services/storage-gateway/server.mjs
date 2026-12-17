@@ -15,22 +15,28 @@ export function uploadToken(key,bucket,path,now=Date.now()){if(!validKey(key)||b
 function verifyUpload(key,token,bucket,path,now){try{if(typeof token!=='string'||token.length>1024)return false;const [payload,sig,...rest]=token.split('.');if(rest.length||!eq(sig,createHmac('sha256',key).update('upload:'+payload).digest('base64url')))return false;const t=JSON.parse(Buffer.from(payload,'base64url').toString());return t.bucket===bucket&&t.path===path&&t.exp>now&&t.exp<=now+300000;}catch{return false;}}
 function json(res,status,body){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(body));}
 async function bounded(req,limit){const length=Number(req.headers['content-length']??0);if(length>limit)throw Error('Too large');let total=0;const chunks=[];for await(const chunk of req){total+=chunk.length;if(total>limit)throw Error('Too large');chunks.push(chunk);}return Buffer.concat(chunks);}
-export function createStorageGateway({access,secret,key,fetcher=fetch,s3Origin='http://storage:8333',now=Date.now,origins=['http://localhost:3000','http://localhost:3100','http://admin.localhost:8080','http://127.0.0.1:3000','http://127.0.0.1:3100']}){
+export function createStorageGateway({access,secret,key,fetcher=fetch,s3Origin='http://storage:8333',now=Date.now,origins=['http://localhost:3000','http://localhost:3001','http://localhost:3002','http://localhost:3100','http://localhost:3101','http://localhost:3102','http://admin.localhost:8080','http://127.0.0.1:3000','http://127.0.0.1:3001','http://127.0.0.1:3002','http://127.0.0.1:3100']}){
  if(![access,secret,key].every(validKey)||new Set([access,secret,key]).size!==3||!['http://storage:8333','http://127.0.0.1:8333'].includes(s3Origin))throw Error('Invalid S3 gateway configuration');
+ const extraOrigins=String(process.env.GREENPLUS_STORAGE_ALLOWED_ORIGINS??'').split(',').map(x=>x.trim()).filter(x=>/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(x));
+ const allowedOrigins=new Set([...origins,...extraOrigins]);
  const host=new URL(s3Origin).host;
  async function s3(method,path,bytes=Buffer.alloc(0),extra={}){return fetcher(s3Origin+path,{method,headers:{...s3Headers({method,path,body:bytes,access,secret,date:new Date(now()),host}),...extra},body:method==='PUT'?bytes:undefined,redirect:'error',signal:AbortSignal.timeout(30000)});}
  async function bucketReady(bucket){const path='/'+BUCKETS[bucket];let r=await s3('HEAD',path);if(r.ok)return;if(r.status!==404)throw Error('S3 bucket check failed');r=await s3('PUT',path);if(!r.ok){const again=await s3('HEAD',path);if(!again.ok)throw Error('S3 bucket creation failed');}}
  return createServer(async(req,res)=>{try{
-  // Use original path before URL normalization; reject traversal / percent encoding.
-  const raw=req.url??'';if(raw.includes('%')||raw.includes('\\')||raw.split('?')[0].split('/').some(s=>s==='.'||s==='..'))return json(res,400,{error:'Invalid path'});
+  // Use original path before URL normalization; reject traversal / percent encoding in pathname only.
+  const raw=req.url??'';const rawPath=raw.split('?')[0];if(rawPath.includes('%')||rawPath.includes('\\')||rawPath.split('/').some(s=>s==='.'||s==='..'))return json(res,400,{error:'Invalid path'});
   const u=new URL(raw,'http://localhost'),trusted=eq(req.headers['x-greenplus-storage-key'],key),origin=req.headers.origin;
   if(req.method==='GET'&&u.pathname==='/health')return json(res,200,{status:'live'});
   if(req.method==='GET'&&u.pathname==='/ready'){if(!trusted)return json(res,401,{error:'Unauthorized'});const r=await s3('GET','/');if(!r.ok)return json(res,503,{error:'S3 unavailable'});return json(res,200,{status:'ready'});}
   const m=/^\/v1\/(public|private|objects|sign|signed)\/([^/]+)\/(.+)$/.exec(u.pathname);if(!m)return json(res,404,{error:'Unknown path'});const [,kind,bucket,path]=m;let object;try{object=mediaPath(bucket,path);}catch{return json(res,400,{error:'Invalid object path'});}
   if(kind==='signed'){
-   if(!origin||!origins.includes(origin))return json(res,403,{error:'Origin denied'});res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Methods':'PUT, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Access-Control-Max-Age':'60'});return res.end();}
+   if(!origin||!allowedOrigins.has(origin))return json(res,403,{error:'Origin denied'});res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Methods':'PUT, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Access-Control-Max-Age':'60'});return res.end();}
   }
   if(kind==='sign'&&req.method==='POST'){if(!trusted||bucket==='private-files')return json(res,403,{error:'Denied'});return json(res,200,{token:uploadToken(key,bucket,path,now())});}
+  if(kind==='objects'&&req.method==='DELETE'){
+   if(!trusted)return json(res,401,{error:'Unauthorized'});
+   const r=await s3('DELETE',object);if(!r.ok&&r.status!==404)return json(res,503,{error:'Object delete failed'});return json(res,200,{deleted:r.status!==404,path,bucket});
+  }
   if((kind==='objects'||kind==='signed')&&req.method==='PUT'){
    if(kind==='objects'?!trusted:!verifyUpload(key,u.searchParams.get('token'),bucket,path,now()))return json(res,401,{error:'Unauthorized'});
    const type=String(req.headers['content-type']??'').split(';')[0].toLowerCase();let bytes;try{bytes=await bounded(req,MAX_BYTES);}catch{return json(res,413,{error:'File too large'});}if(!bytes.length||(bucket!=='private-files'&&!validMedia(bytes,type)))return json(res,415,{error:'Unsupported file content'});
@@ -40,8 +46,20 @@ export function createStorageGateway({access,secret,key,fetcher=fetch,s3Origin='
    if(kind==='private'&&!trusted||kind==='public'&&bucket==='private-files'||kind==='private'&&bucket!=='private-files')return json(res,403,{error:'Denied'});
    const r=await s3(req.method,object);if(!r.ok)return json(res,r.status===404?404:503,{error:'Object unavailable'});const type=r.headers.get('content-type')?.split(';')[0];if(kind==='public'&&!allowedTypes.has(type))return json(res,415,{error:'Unsupported file content'});
    const size=Number(r.headers.get('content-length')??0);if(size>MAX_BYTES)return json(res,413,{error:'Object too large'});
-   const headers={'Content-Type':kind==='private'?'application/octet-stream':type,'Cache-Control':kind==='private'?'no-store':'public, max-age=300','X-Content-Type-Options':'nosniff','Content-Disposition':kind==='private'?'attachment':'inline','Content-Security-Policy':"default-src 'none'; sandbox"};if(req.method==='HEAD'){res.writeHead(200,headers);return res.end();}
-   const bytes=Buffer.from(await r.arrayBuffer());if(bytes.length>MAX_BYTES)return json(res,413,{error:'Object too large'});res.writeHead(200,{...headers,'Content-Length':bytes.length});return res.end(bytes);
+   const headers={'Content-Type':kind==='private'?'application/octet-stream':type,'Cache-Control':kind==='private'?'no-store':'public, max-age=300','X-Content-Type-Options':'nosniff','Content-Disposition':kind==='private'?'attachment':'inline','Content-Security-Policy':"default-src 'none'; sandbox",'Accept-Ranges':'bytes'};if(req.method==='HEAD'){res.writeHead(200,headers);return res.end();}
+   const bytes=Buffer.from(await r.arrayBuffer());if(bytes.length>MAX_BYTES)return json(res,413,{error:'Object too large'});
+   const rangeHeader=req.headers.range;
+   if(kind==='public'&&typeof rangeHeader==='string'){
+    const rm=/^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+    if(rm){
+     const start=rm[1]===''?Math.max(0,bytes.length-Number(rm[2])):Number(rm[1]);
+     const end=rm[1]===''?bytes.length-1:(rm[2]===''?bytes.length-1:Math.min(bytes.length-1,Number(rm[2])));
+     if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||start>=bytes.length||end<start){res.writeHead(416,{'Content-Range':`bytes */${bytes.length}`});return res.end();}
+     const slice=bytes.subarray(start,end+1);
+     res.writeHead(206,{...headers,'Content-Range':`bytes ${start}-${end}/${bytes.length}`,'Content-Length':slice.length});return res.end(slice);
+    }
+   }
+   res.writeHead(200,{...headers,'Content-Length':bytes.length});return res.end(bytes);
   }
   return json(res,405,{error:'Operation not supported'});
  }catch{if(!res.headersSent)json(res,503,{error:'Storage unavailable'});else res.end();}});

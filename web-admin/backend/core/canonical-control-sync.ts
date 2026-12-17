@@ -1,4 +1,8 @@
 import { selectBackend } from "../../../packages/supabase-shared/src/backend-provider.mjs";
+import {
+  canonicalBridgeHeaders,
+  canonicalGatewayBase,
+} from "../../../packages/supabase-shared/src/canonical-client.mjs";
 import { AppError } from "./errors";
 import { extractAdminToken } from "./portal-tenant-db";
 
@@ -9,7 +13,9 @@ export type ControlSyncPayload = {
   deletedStoreId?: string;
   deletedUserId?: string;
   deletedRoleId?: string;
+  deletedMemberUserId?: string;
   storeStatus?: string;
+  tier?: "regular" | "basic";
 };
 
 export async function syncCanonicalControl(
@@ -22,12 +28,14 @@ export async function syncCanonicalControl(
   if (!/^[a-f0-9]{64}$/.test(key) || !session) {
     throw new AppError("Canonical control sync unavailable", 503);
   }
-  const response = await fetch("http://127.0.0.1:4200/v1/control/sync", {
+  const base = canonicalGatewayBase();
+  const response = await fetch(`${base}/v1/control/sync`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "x-greenplus-identity-key": key,
       "x-greenplus-session": session,
+      ...canonicalBridgeHeaders(),
     },
     body: JSON.stringify(payload),
     redirect: "error",

@@ -1,5 +1,5 @@
 import { requireShipperAi } from "../../../../server/ai-actor";
-import { shipperDb } from "../../../../server/shipper-db";
+import { shipperTenantDb } from "../../../../server/portal-db";
 import { apiFailure, requireJsonOrigin, readBoundedJson } from "../../../../../../packages/ai-core/response.mjs";
 import { listThreads, startThread } from "../../../../../../packages/ai-core/support-server.mjs";
 export const runtime="nodejs";
@@ -10,12 +10,12 @@ async function actorFor(request:Request,storeId?:string|null) {
 
 export async function GET(request:Request) {
   try { const actor=await actorFor(request,new URL(request.url).searchParams.get("storeId"));
-    return Response.json({items:await listThreads(shipperDb(),actor)},{headers:{"Cache-Control":"no-store"}});
+    return Response.json({items:await listThreads(shipperTenantDb(request, actor.storeId),actor)},{headers:{"Cache-Control":"no-store"}});
   } catch(error) { return apiFailure(error); }
 }
 export async function POST(request:Request) {
   try { requireJsonOrigin(request); const body=await readBoundedJson(request) as {storeId?:string;orderId:string};
     const actor=await actorFor(request,body.storeId);
-    return Response.json(await startThread(shipperDb(),actor,body.orderId));
+    return Response.json(await startThread(shipperTenantDb(request, actor.storeId),actor,body.orderId));
   } catch(error) { return apiFailure(error); }
 }

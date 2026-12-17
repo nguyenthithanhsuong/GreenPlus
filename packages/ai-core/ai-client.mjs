@@ -1,4 +1,5 @@
 import { callServerlessAi } from "./serverless-ai.mjs";
+import { canonicalBridgeHeaders } from "../supabase-shared/src/canonical-client.mjs";
 const PATHS = new Set(["forecast", "promotion", "chat", "recipes", "complaints"]);
 
 export class AiUnavailableError extends Error {
@@ -16,10 +17,13 @@ export function aiServiceEndpoint() {
   const parsed = new URL(configured);
   const loopback = parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost";
   const docker = parsed.hostname === "ai-assist" && process.env.GREENPLUS_AI_DOCKER_INTERNAL === "true";
-  if (parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== "/" ||
+  const basePath = parsed.pathname.replace(/\/$/, "");
+  if (parsed.username || parsed.password || parsed.search || parsed.hash ||
       (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && (loopback || docker))))
     throw new AiUnavailableError("Đường dẫn AI Assist không an toàn");
-  return { base: parsed, secret };
+  if (process.env.VERCEL === "1" && (parsed.protocol !== "https:" || loopback || docker))
+    throw new AiUnavailableError("Vercel yêu cầu GREENPLUS_AI_SERVICE_URL qua HTTPS");
+  return { base: new URL(parsed.origin + (basePath ? basePath + "/" : "/")), secret, bridge: canonicalBridgeHeaders() };
 }
 
 export function isServerlessAiRuntime() {
@@ -33,12 +37,12 @@ export async function callAiService(operation, payload, options = {}) {
   // In Vercel the no-Docker mode is the default unless explicitly overridden.
   if (isServerlessAiRuntime())
     return callServerlessAi(operation, payload, options);
-  const { base, secret } = aiServiceEndpoint();
+  const { base, secret, bridge } = aiServiceEndpoint();
   let response;
   try {
-    response = await fetch(new URL(`/v1/${operation}`, base), {
+    response = await fetch(new URL(`v1/${operation}`, base), {
       method: "POST", redirect: "error", cache: "no-store",
-      headers: { "Content-Type": "application/json", "X-AI-Service-Key": secret },
+      headers: { "Content-Type": "application/json", "X-AI-Service-Key": secret, ...bridge },
       body: JSON.stringify(payload), signal: AbortSignal.timeout(options.timeoutMs ?? 12000),
     });
   } catch {

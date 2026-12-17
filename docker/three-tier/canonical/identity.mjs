@@ -4,7 +4,7 @@ import { createHash,createHmac,timingSafeEqual } from 'node:crypto';
 import { UUID } from './contract.mjs';
 export const CONTROL_SCHEMA='gp_control';
 export const IDENTITY_TABLES=Object.freeze({users:['GET','HEAD','POST','PATCH'],roles:['GET','HEAD','POST','PATCH','DELETE'],permissions:['GET','HEAD'],role_permissions:['GET','HEAD'],platform_admins:['GET','HEAD'],stores:['GET','HEAD','POST','PATCH','DELETE'],store_members:['GET','HEAD','POST','PATCH','DELETE'],gp_sessions:['GET','HEAD','POST','PATCH'],gp_auth_challenges:['GET','HEAD','POST','DELETE'],gp_customer_addresses:['GET','HEAD']});
-export const IDENTITY_RPCS=Object.freeze({gp_login_limit:'text',gp_use_totp:'uuid,text,bigint',gp_reset_password:'text,text,text',gp_write_address:'uuid,uuid,text,text,text,double precision,double precision,boolean',gp_admin_set_user_scope:'uuid,uuid,uuid,boolean,boolean',gp_admin_delete_user:'uuid'});
+export const IDENTITY_RPCS=Object.freeze({gp_login_limit:'text',gp_use_totp:'uuid,text,bigint',gp_reset_password:'text,text,text',gp_write_address:'uuid,uuid,text,text,text,double precision,double precision,boolean',gp_admin_set_user_scope:'uuid,uuid,uuid,boolean,boolean',gp_admin_delete_user:'uuid',gp_admin_delete_store:'uuid'});
 const userInsert=['role_id','store_id','name','email','password','phone','address','latitude','longitude','image_url','status','google_subject'];
 const userPatch=['name','email','phone','address','image_url','password','status','self_locked','google_subject','mfa_secret','mfa_last_step','latitude','longitude'];
 const validSecret=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
@@ -54,6 +54,28 @@ BEGIN
  DELETE FROM ${q}.users WHERE user_id=p_user_id RETURNING user_id INTO v_deleted;
  RETURN v_deleted IS NOT NULL;
 END $fn$;
+CREATE OR REPLACE FUNCTION ${q}.gp_admin_delete_store(p_store_id uuid) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE v_deleted uuid; v_manager uuid;
+BEGIN
+ IF p_store_id IS NULL THEN RAISE EXCEPTION 'store_id is required' USING ERRCODE='22023'; END IF;
+ SELECT manager_id INTO v_manager FROM ${q}.stores WHERE store_id=p_store_id;
+ IF NOT FOUND THEN RETURN false; END IF;
+ IF EXISTS(SELECT 1 FROM ${q}.users WHERE store_id=p_store_id AND user_id IS DISTINCT FROM v_manager) THEN
+  RAISE EXCEPTION 'Store still has assigned staff' USING ERRCODE='23503';
+ END IF;
+ UPDATE ${q}.users u SET store_id=(
+  SELECT sm.store_id FROM ${q}.store_members sm JOIN ${q}.stores st ON st.store_id=sm.store_id
+  WHERE sm.user_id=u.user_id AND sm.store_id<>p_store_id AND sm.status='active' AND st.status='active'
+  ORDER BY st.created_at ASC LIMIT 1
+ ) WHERE u.store_id=p_store_id;
+ UPDATE ${q}.audit_logs SET store_id=NULL WHERE store_id=p_store_id;
+ DELETE FROM ${q}.gp_guest_quota WHERE store_id=p_store_id;
+ DELETE FROM ${q}.store_members WHERE store_id=p_store_id;
+ DELETE FROM ${q}.store_settings WHERE store_id=p_store_id;
+ DELETE FROM ${q}.tenant_storage_registry WHERE store_id=p_store_id;
+ DELETE FROM ${q}.stores WHERE store_id=p_store_id RETURNING store_id INTO v_deleted;
+ RETURN v_deleted IS NOT NULL;
+END $fn$;
 REVOKE ALL ON SCHEMA ${q} FROM PUBLIC,anon,authenticated,service_role,${roles.join(',')};
 REVOKE ALL ON ALL TABLES IN SCHEMA ${q} FROM PUBLIC,anon,authenticated,service_role,${roles.join(',')};
 REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA ${q} FROM PUBLIC,anon,authenticated,service_role,${roles.join(',')};
@@ -65,6 +87,7 @@ ${t==='roles'?`DROP POLICY IF EXISTS gp_identity_roles_guard ON ${q}.roles;\nCRE
 GRANT SELECT ON ${q}.${t} TO greenplus_identity_service;
 ${t==='users'?`GRANT INSERT(${userInsert.join(',')}), UPDATE(${userPatch.join(',')}) ON ${q}.users TO greenplus_identity_service;`:methods.filter(m=>['POST','PATCH','DELETE'].includes(m)).map(m=>`GRANT ${{POST:'INSERT',PATCH:'UPDATE',DELETE:'DELETE'}[m]} ON ${q}.${t} TO greenplus_identity_service;`).join('\n')}`).join('\n')}
 ${Object.entries(IDENTITY_RPCS).map(([f,args])=>`GRANT EXECUTE ON FUNCTION ${q}.${f}(${args}) TO greenplus_identity_service;`).join('\n')}
+NOTIFY pgrst, 'reload schema';
 COMMIT;`;}
 export function identityRequest(path,method){const m=/^\/v1\/identity\/rest\/v1\/(rpc\/)?([a-z_]+)$/.exec(path);if(!m)throw Error('Unsupported identity endpoint');const [,rpc,name]=m;method=method.toUpperCase();if(rpc?method!=='POST'||!Object.hasOwn(IDENTITY_RPCS,name):!Object.hasOwn(IDENTITY_TABLES,name)||!IDENTITY_TABLES[name].includes(method))throw Error('Unsupported identity operation');return {rpc:!!rpc,name,path:(rpc?'rpc/':'')+name,method};}
 // Existing GP sessions are persisted and revocable. Opaque token possession is

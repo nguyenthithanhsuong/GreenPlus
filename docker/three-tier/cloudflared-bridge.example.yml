@@ -1,0 +1,18 @@
+# Example Cloudflare Tunnel configuration for D4 (Vercel Preview -> Local Docker Bridge)
+# Do NOT expose Postgres (5432), PostgREST (3000), pgAdmin (5055), Studio (54323), or SeaweedFS S3 (8333).
+# Only route HTTPS traffic to the single controlled ingress bridge (127.0.0.1:4280), protected by
+# Cloudflare Access Service Token + GREENPLUS_BRIDGE_TOKEN + canonical gateway session/RBAC.
+#
+# Quick start after creating a named tunnel in Cloudflare Zero Trust:
+#   cloudflared tunnel --config docker/three-tier/cloudflared-bridge.yml run <TUNNEL_NAME>
+
+tunnel: REPLACE_WITH_TUNNEL_UUID
+credentials-file: C:\Users\REPLACE_USER\.cloudflared\REPLACE_WITH_TUNNEL_UUID.json
+
+ingress:
+  - hostname: docker-bridge.example.com
+    service: http://127.0.0.1:4280
+    originRequest:
+      noTLSVerify: false
+      connectTimeout: 10s
+  - service: http_status:404

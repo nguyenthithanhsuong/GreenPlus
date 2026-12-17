@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { canonicalRoute, READ_TABLES, WRITE_TABLES, TARGETS, UUID } from './contract.mjs';
 import { identityJwt,identityRequest,canonicalActor } from './identity.mjs';
 import { BUSINESS_OPS,BUSINESS_ROLE,businessPayload } from './business.mjs';
-import { PORTAL_TABLES,portalAuthorize,portalJwt } from './portal.mjs';
+import { PORTAL_TABLES,PORTAL_RPCS,portalAuthorize,portalJwt } from './portal.mjs';
 import { quoteShipping } from '../../../packages/location/shipping-fee.mjs';
 import { eventCursor,validateEvents,validateEventHead,eventEntities } from './realtime.mjs';
 import { createTenantPostgrestAdapter } from '../../../packages/tenant-routing/postgrest-adapter.mjs';
@@ -51,6 +51,75 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
         const out={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};for(const h of ['content-type','content-range','preference-applied'])if(r.headers.has(h))out[h]=r.headers.get(h);
         const bytes=op.method==='HEAD'||r.status===204?Buffer.alloc(0):Buffer.from(await r.arrayBuffer());if(bytes.length>4*1024*1024)return json(res,503,{error:'Identity response too large'});res.writeHead(r.status,out);return res.end(bytes);
       }
+      if(url.pathname==='/v1/control/tenants'){
+        if(!identityKey||!authorized(req.headers['x-greenplus-identity-key'],identityKey))return json(res,401,{error:'Unauthorized'});
+        if(req.method!=='GET')return json(res,405,{error:'Method not allowed'});
+        const token=req.headers['x-greenplus-session'];
+        if(typeof token!=='string'||!/^gp(c1|v1)\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))return json(res,403,{error:'Session denied'});
+        const lookup=(name,params)=>request(fetcher,'http://canonical-identity-rest:3000/'+name+'?'+new URLSearchParams(params),{headers:{Authorization:`Bearer ${identityJwt(identitySecret)}`,'Accept-Profile':'gp_control'}});
+        const hash=createHash('sha256').update(token).digest('hex');
+        const sessions=await lookup('gp_sessions',{select:'user_id,portal,expires_at,revoked_at',token_hash:`eq.${hash}`,portal:'eq.admin',revoked_at:'is.null',limit:'2'});
+        if(!Array.isArray(sessions)||sessions.length!==1||sessions[0].revoked_at!==null||!(Date.parse(sessions[0].expires_at)>Date.now()))return json(res,403,{error:'Session denied'});
+        const actorId=sessions[0].user_id;
+        const actors=await lookup('users',{select:'user_id,status,roles(role_name,is_admin,is_manager,is_employee)',user_id:`eq.${actorId}`,limit:'2'});
+        if(!Array.isArray(actors)||actors.length!==1||actors[0].status!=='active')return json(res,403,{error:'Account denied'});
+        const roleRel=Array.isArray(actors[0].roles)?actors[0].roles[0]:actors[0].roles;
+        const actorRole=String(roleRel?.role_name??'').toLowerCase();
+        if(!['admin','manager','employee'].includes(actorRole))return json(res,403,{error:'Forbidden'});
+        let isPlatformAdmin=false;
+        let allowedStoreIds=null;
+        if(actorRole==='admin'){
+          const admins=await lookup('platform_admins',{select:'user_id',user_id:`eq.${actorId}`,limit:'2'});
+          if(!Array.isArray(admins)||admins.length!==1)return json(res,403,{error:'Platform membership required'});
+          isPlatformAdmin=true;
+        }else{
+          const [owned,mems]=await Promise.all([
+            lookup('stores',{select:'store_id',manager_id:`eq.${actorId}`,limit:'500'}),
+            lookup('store_members',{select:'store_id',user_id:`eq.${actorId}`,status:'eq.active',limit:'500'}),
+          ]);
+          allowedStoreIds=new Set([...(Array.isArray(owned)?owned:[]),...(Array.isArray(mems)?mems:[])].map(r=>r.store_id).filter(Boolean));
+        }
+        const [registryRows,controlStores]=await Promise.all([
+          request(fetcher,`${CATALOG}tenant_registry?select=store_id,tier,slot,status,bound_at&limit=500`),
+          isPlatformAdmin?lookup('stores',{select:'store_id,name,status',limit:'500'}):Promise.resolve([]),
+        ]);
+        const rows=(Array.isArray(registryRows)?registryRows:[]).filter(r=>isPlatformAdmin||allowedStoreIds?.has(r.store_id));
+        const items=await Promise.all(rows.map(async rec=>{
+          let databaseKey=null,schema=null,projectionSynced=false,projectedStatus=null;
+          let assignmentKind='dynamic';
+          if(rec.tier==='regular'&&rec.slot==='shared'){databaseKey='shared';schema='public';assignmentKind='shared';}
+          else if(['pro_a','pro_b'].includes(rec.slot)){databaseKey='shared';schema=rec.slot;assignmentKind='fixed';}
+          else if(['enterprise_a','enterprise_b'].includes(rec.slot)){databaseKey=rec.slot;schema='public';assignmentKind='fixed';}
+          else if(rec.tier==='pro'){databaseKey='shared';schema=rec.slot;}
+          else if(rec.tier==='enterprise'){databaseKey=rec.slot;schema='public';}
+          if(['ACTIVE','PROVISIONED','SUSPENDED'].includes(rec.status)){
+            try{
+              const route=canonicalRoute({...rec,status:'ACTIVE'},rec.store_id);
+              const pr=await fetcher(`${route.url}stores?store_id=eq.${rec.store_id}&select=store_id,status&limit=2`,{headers:{Authorization:`Bearer ${canonicalJwt(route,false,jwtSecret)}`,'Accept-Profile':route.schema},redirect:'error',signal:AbortSignal.timeout(4000)});
+              if(pr.ok){const pData=await pr.json();if(Array.isArray(pData)&&pData.length===1){projectionSynced=true;projectedStatus=pData[0].status??null;}}
+            }catch{}
+          }
+          if(!isPlatformAdmin){
+            return {storeId:rec.store_id,tier:rec.tier,registryStatus:rec.status,projectionSynced,projectedStatus};
+          }
+          return {storeId:rec.store_id,tier:rec.tier,slot:rec.slot,registryStatus:rec.status,boundAt:rec.bound_at,databaseKey,schema,assignmentKind,projectionSynced,projectedStatus};
+        }));
+        let spareSlots=[];
+        let orphanedTenants=[];
+        if(isPlatformAdmin){
+          const boundSlots=new Set(rows.map(r=>r.slot));
+          const fixedDefs=[
+            {slot:'pro_a',tier:'pro',databaseKey:'shared',schema:'pro_a'},
+            {slot:'pro_b',tier:'pro',databaseKey:'shared',schema:'pro_b'},
+            {slot:'enterprise_a',tier:'enterprise',databaseKey:'enterprise_a',schema:'public'},
+            {slot:'enterprise_b',tier:'enterprise',databaseKey:'enterprise_b',schema:'public'},
+          ];
+          spareSlots=fixedDefs.filter(d=>!boundSlots.has(d.slot));
+          const controlIds=new Set((Array.isArray(controlStores)?controlStores:[]).map(s=>s.store_id));
+          orphanedTenants=rows.filter(r=>!controlIds.has(r.store_id)).map(r=>({storeId:r.store_id,tier:r.tier,slot:r.slot,registryStatus:r.status}));
+        }
+        return json(res,200,{isPlatformAdmin,items,spareSlots,orphanedTenants});
+      }
       if(url.pathname==='/v1/control/sync'){
         if(!identityKey||!authorized(req.headers['x-greenplus-identity-key'],identityKey))return json(res,401,{error:'Unauthorized'});
         if(req.method!=='POST')return json(res,405,{error:'Unsupported control sync method'});
@@ -58,8 +127,11 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
         const optUuid=v=>v===undefined||v===null?null:(UUID.test(String(v))?String(v).toLowerCase():undefined);
         const storeId=optUuid(syncReq?.storeId),userId=optUuid(syncReq?.userId),roleId=optUuid(syncReq?.roleId);
         const deletedStoreId=optUuid(syncReq?.deletedStoreId),deletedUserId=optUuid(syncReq?.deletedUserId),deletedRoleId=optUuid(syncReq?.deletedRoleId);
+        const deletedMemberUserId=optUuid(syncReq?.deletedMemberUserId);
         const storeStatus=syncReq?.storeStatus===undefined?undefined:String(syncReq.storeStatus);
-        if([storeId,userId,roleId,deletedStoreId,deletedUserId,deletedRoleId].some(v=>v===undefined))return json(res,400,{error:'Invalid control sync identifiers'});
+        const requestedTier=syncReq?.tier===undefined?null:String(syncReq.tier).toLowerCase();
+        if([storeId,userId,roleId,deletedStoreId,deletedUserId,deletedRoleId,deletedMemberUserId].some(v=>v===undefined))return json(res,400,{error:'Invalid control sync identifiers'});
+        if(requestedTier!==null&&!['regular','basic'].includes(requestedTier))return json(res,400,{error:'Unsupported sync tier'});
         const token=req.headers['x-greenplus-session'];
         if(typeof token!=='string'||!/^gp(c1|v1)\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))return json(res,403,{error:'Session denied'});
         const lookup=(name,params)=>request(fetcher,'http://canonical-identity-rest:3000/'+name+'?'+new URLSearchParams(params),{headers:{Authorization:`Bearer ${identityJwt(identitySecret)}`,'Accept-Profile':'gp_control'}});
@@ -75,7 +147,7 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
           const admins=await lookup('platform_admins',{select:'user_id',user_id:`eq.${actorId}`,limit:'2'});
           if(!Array.isArray(admins)||admins.length!==1)return json(res,403,{error:'Platform membership required'});
         }else{
-          if(deletedStoreId||roleId||deletedRoleId||!storeId||(storeStatus!==undefined))return json(res,403,{error:'Manager sync scope restricted'});
+          if(deletedStoreId||roleId||deletedRoleId||!storeId||(storeStatus!==undefined)||requestedTier!==null)return json(res,403,{error:'Manager sync scope restricted'});
           await canonicalActor({token,portal:'admin',storeId,lookup}).catch(()=>null);
           const [owned,mems]=await Promise.all([
             lookup('stores',{select:'store_id',store_id:`eq.${storeId}`,manager_id:`eq.${actorId}`,limit:'1'}),
@@ -89,12 +161,12 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
           }
         }
         if(actorRole==='admin'&&(storeId||deletedStoreId)){
-          const catResp=await fetcher(`${CATALOG}rpc/gp_catalog_sync_store`,{method:'POST',headers:{Authorization:`Bearer ${catalogWriterJwt(jwtSecret)}`,'Content-Type':'application/json','Content-Profile':'canonical_catalog','Accept-Profile':'canonical_catalog'},body:JSON.stringify({p_store:deletedStoreId??storeId,p_status:deletedStoreId?'DELETED':(storeStatus??'active')}),redirect:'error',signal:AbortSignal.timeout(8000)});
+          const catResp=await fetcher(`${CATALOG}rpc/gp_catalog_sync_store`,{method:'POST',headers:{Authorization:`Bearer ${catalogWriterJwt(jwtSecret)}`,'Content-Type':'application/json','Content-Profile':'canonical_catalog','Accept-Profile':'canonical_catalog'},body:JSON.stringify({p_store:deletedStoreId??storeId,p_status:deletedStoreId?'DELETED':(storeStatus??'active'),p_tier:requestedTier?'regular':null}),redirect:'error',signal:AbortSignal.timeout(8000)});
           if(!catResp.ok)throw Error('Catalog sync rejected');
         }
         const registryRows=await request(fetcher,`${CATALOG}tenant_registry?select=store_id,tier,slot,status&limit=500`);
-        const activeOrSuspended=(Array.isArray(registryRows)?registryRows:[]).filter(r=>r.status==='ACTIVE'||r.status==='SUSPENDED');
-        let targets=storeId&&!deletedStoreId&&!userId&&!roleId&&!deletedUserId&&!deletedRoleId
+        const activeOrSuspended=(Array.isArray(registryRows)?registryRows:[]).filter(r=>r.status==='ACTIVE'||r.status==='SUSPENDED'||(r.status==='PROVISIONED'&&r.store_id===storeId));
+        let targets=storeId&&!deletedStoreId&&!userId&&!roleId&&!deletedUserId&&!deletedRoleId&&!deletedMemberUserId
           ?activeOrSuspended.filter(r=>r.store_id===storeId)
           :actorRole==='manager'
             ?activeOrSuspended.filter(r=>r.store_id===storeId)
@@ -103,25 +175,35 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
           const sharedRef=activeOrSuspended.find(r=>r.tier==='regular'&&r.slot==='shared');
           if(sharedRef)targets=[{store_id:deletedStoreId,tier:'regular',slot:'shared',status:'ACTIVE'}];
         }
+        const roleSelect='role_id,role_name,description,is_customer,is_admin,is_manager,is_employee,is_shipper';
+        const userSelect='user_id,role_id,store_id,name,email,password,phone,address,latitude,longitude,image_url,status';
         const [roleRows,userRows,storeRows,memberRows]=await Promise.all([
-          roleId?lookup('roles',{select:'role_id,role_name,description,is_customer,is_admin,is_manager,is_employee,is_shipper',role_id:`eq.${roleId}`,limit:'1'}):Promise.resolve([]),
-          userId?lookup('users',{select:'user_id,role_id,store_id,name,email,password,phone,address,latitude,longitude,image_url,status',user_id:`eq.${userId}`,limit:'1'}):Promise.resolve([]),
+          roleId?lookup('roles',{select:roleSelect,role_id:`eq.${roleId}`,limit:'1'}):Promise.resolve([]),
+          userId?lookup('users',{select:userSelect,user_id:`eq.${userId}`,limit:'1'}):Promise.resolve([]),
           storeId&&!deletedStoreId?lookup('stores',{select:'store_id,name,description,address,ward,district,city,phone,email,manager_id,status,latitude,longitude,opening_time,closing_time',store_id:`eq.${storeId}`,limit:'1'}):Promise.resolve([]),
           storeId&&userId&&!deletedStoreId&&!deletedUserId?lookup('store_members',{select:'store_id,user_id,role_id,status',store_id:`eq.${storeId}`,user_id:`eq.${userId}`,limit:'1'}):Promise.resolve([]),
         ]);
         let userRoleRow=null;
-        if(userRows?.[0]?.role_id&&!roleId){
-          const ur=await lookup('roles',{select:'role_id,role_name,description,is_customer,is_admin,is_manager,is_employee,is_shipper',role_id:`eq.${userRows[0].role_id}`,limit:'1'});
+        if(userRows?.[0]?.role_id){
+          const ur=await lookup('roles',{select:roleSelect,role_id:`eq.${userRows[0].role_id}`,limit:'1'});
           userRoleRow=ur?.[0]??null;
+        }
+        let memberRoleRow=null;
+        if(memberRows?.[0]?.role_id){
+          const mr=await lookup('roles',{select:roleSelect,role_id:`eq.${memberRows[0].role_id}`,limit:'1'});
+          memberRoleRow=mr?.[0]??null;
         }
         let managerRow=null,managerRoleRow=null;
         if(storeRows?.[0]?.manager_id&&storeRows[0].manager_id!==userId){
-          const mr=await lookup('users',{select:'user_id,role_id,store_id,name,email,password,phone,address,latitude,longitude,image_url,status',user_id:`eq.${storeRows[0].manager_id}`,limit:'1'});
+          const mr=await lookup('users',{select:userSelect,user_id:`eq.${storeRows[0].manager_id}`,limit:'1'});
           managerRow=mr?.[0]??null;
           if(managerRow?.role_id){
-            const mrr=await lookup('roles',{select:'role_id,role_name,description,is_customer,is_admin,is_manager,is_employee,is_shipper',role_id:`eq.${managerRow.role_id}`,limit:'1'});
+            const mrr=await lookup('roles',{select:roleSelect,role_id:`eq.${managerRow.role_id}`,limit:'1'});
             managerRoleRow=mrr?.[0]??null;
           }
+        }else if(storeRows?.[0]?.manager_id&&storeRows[0].manager_id===userId){
+          managerRow=userRows?.[0]??null;
+          managerRoleRow=userRoleRow;
         }
         const syncedScopes=new Set();
         for(const rec of targets){
@@ -131,42 +213,89 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
           syncedScopes.add(scopeKey);
           const syncPayload={};
           if(roleRows?.[0])syncPayload.role=roleRows[0];
-          else if(userRoleRow)syncPayload.role=userRoleRow;
-          if(managerRoleRow&&!syncPayload.role)syncPayload.role=managerRoleRow;
-          if(managerRow){
-            await fetcher(route.url+'rpc/gp_canonical_sync_projection',{method:'POST',headers:{Authorization:`Bearer ${businessJwt(route,{userId:actorId,storeId:route.storeId},'control',jwtSecret)}`,'Content-Type':'application/json','Content-Profile':route.schema,'Accept-Profile':route.schema},body:JSON.stringify({p_data:{...(managerRoleRow?{role:managerRoleRow}:{}),user:managerRow}}),redirect:'error',signal:AbortSignal.timeout(8000)});
-          }
+          if(userRoleRow)syncPayload.user_role=userRoleRow;
+          if(memberRoleRow)syncPayload.member_role=memberRoleRow;
+          if(managerRoleRow&&rec.store_id===storeId)syncPayload.manager_role=managerRoleRow;
+          if(managerRow&&rec.store_id===storeId)syncPayload.manager_user=managerRow;
           if(userRows?.[0])syncPayload.user=userRows[0];
           if(storeRows?.[0]&&rec.store_id===storeId)syncPayload.store=storeRows[0];
           if(memberRows?.[0]&&rec.store_id===storeId)syncPayload.member=memberRows[0];
+          if(deletedMemberUserId&&storeId&&rec.store_id===storeId){syncPayload.delete_member_store=storeId;syncPayload.delete_member_user=deletedMemberUserId;}
           if(deletedUserId)syncPayload.delete_user=deletedUserId;
           if(deletedStoreId&&rec.store_id===deletedStoreId)syncPayload.delete_store=deletedStoreId;
           if(deletedRoleId)syncPayload.delete_role=deletedRoleId;
           if(Object.keys(syncPayload).length){
             const r=await fetcher(route.url+'rpc/gp_canonical_sync_projection',{method:'POST',headers:{Authorization:`Bearer ${businessJwt(route,{userId:actorId,storeId:route.storeId},'control',jwtSecret)}`,'Content-Type':'application/json','Content-Profile':route.schema,'Accept-Profile':route.schema},body:JSON.stringify({p_data:syncPayload}),redirect:'error',signal:AbortSignal.timeout(8000)});
-            if(!r.ok)throw Error('Tenant projection sync rejected');
+            if(!r.ok){
+              let errText='';try{errText=await r.text();}catch{}
+              console.error('[canonical-gateway] sync projection failed',{scopeKey,status:r.status,detail:errText.slice(0,240)});
+              throw Error('Tenant projection sync rejected');
+            }
           }
         }
         return json(res,200,{ok:true,synced:syncedScopes.size});
       }
       if(url.pathname.startsWith('/v1/portal/')){
         if(!identityKey||!authorized(req.headers['x-greenplus-identity-key'],identityKey))return json(res,401,{error:'Unauthorized'});
-        if(req.headers['x-greenplus-portal']!=='admin')return json(res,403,{error:'Unsupported portal scope'});
-        const portalMatch=/^\/v1\/portal\/tenants\/([0-9a-f-]{36})\/rest\/v1\/([a-z_]+)$/.exec(url.pathname);
-        if(!portalMatch)return json(res,405,{error:'Unsupported portal operation'});
-        const [,store,table]=portalMatch;
-        if(!UUID.test(store)||!Object.hasOwn(PORTAL_TABLES,table)||!Object.hasOwn(PORTAL_TABLES[table],req.method))return json(res,405,{error:'Unsupported portal operation'});
+        const portalName=String(req.headers['x-greenplus-portal']??'admin').toLowerCase();
+        if(!['admin','client','shipper','guest'].includes(portalName))return json(res,403,{error:'Unsupported portal scope'});
+        const rpcMatch=/^\/v1\/portal\/tenants\/([0-9a-f-]{36})\/rest\/v1\/rpc\/([a-z_]+)$/.exec(url.pathname);
+        const portalMatch=rpcMatch?null:/^\/v1\/portal\/tenants\/([0-9a-f-]{36})\/rest\/v1\/([a-z_]+)$/.exec(url.pathname);
+        if(!rpcMatch&&!portalMatch)return json(res,405,{error:'Unsupported portal operation'});
+        const store=rpcMatch?rpcMatch[1]:portalMatch[1];
+        const table=portalMatch?portalMatch[2]:null;
+        const rpcName=rpcMatch?rpcMatch[2]:null;
+        if(!UUID.test(store))return json(res,400,{error:'Invalid store scope'});
+        if(rpcName&&(!Object.hasOwn(PORTAL_RPCS,rpcName)||req.method!=='POST'))return json(res,405,{error:'Unsupported portal operation'});
+        if(table&&(!Object.hasOwn(PORTAL_TABLES,table)||!Object.hasOwn(PORTAL_TABLES[table],req.method)))return json(res,405,{error:'Unsupported portal operation'});
         if(url.search.length>8192)return json(res,400,{error:'Query too large'});
         const lookup=(name,params)=>request(fetcher,'http://canonical-identity-rest:3000/'+name+'?'+new URLSearchParams(params),{headers:{Authorization:`Bearer ${identityJwt(identitySecret)}`,'Accept-Profile':'gp_control'}});
-        let actor;try{actor=await portalAuthorize({token:req.headers['x-greenplus-session'],storeId:store,table,method:req.method,lookup});}catch{return json(res,403,{error:'Session or permission denied'});}
+        let actor;
+        try{actor=await portalAuthorize({token:req.headers['x-greenplus-session'],portal:portalName,storeId:store,table,rpc:rpcName,method:req.method,lookup});}
+        catch{return json(res,403,{error:'Session or permission denied'});}
         const records=await request(fetcher,`${CATALOG}tenant_registry?store_id=eq.${store}&status=eq.ACTIVE&select=store_id,tier,slot,status&limit=2`);
         if(!Array.isArray(records)||records.length!==1)return json(res,404,{error:'Tenant not active'});
         const route=canonicalRoute(records[0],store);
         const portalAuth=portalJwt(route,actor,jwtSecret);
         const storeRows=await request(fetcher,`${route.url}stores?store_id=eq.${store}&status=eq.active&select=store_id,status&limit=2`,{headers:{Authorization:`Bearer ${portalAuth}`,'Accept-Profile':route.schema}});
         if(!Array.isArray(storeRows)||storeRows.length!==1||storeRows[0].store_id!==store||storeRows[0].status!=='active')return json(res,503,{error:'Canonical store unavailable'});
+        if(rpcName){
+          const spec=PORTAL_RPCS[rpcName];
+          let rpcBody;try{rpcBody=await body(req,262144);}catch{return json(res,400,{error:'Invalid RPC payload'});}
+          if(!rpcBody||typeof rpcBody!=='object'||Array.isArray(rpcBody))return json(res,400,{error:'Invalid RPC payload'});
+          const coerced={...rpcBody,[spec.storeField]:store};
+          if(spec.actorField&&portalName!=='admin')coerced[spec.actorField]=actor.userId;
+          const headers={Authorization:`Bearer ${portalAuth}`,'Accept-Profile':route.schema,'Content-Profile':route.schema,'Content-Type':'application/json'};
+          const r=await fetcher(`${route.url}rpc/${rpcName}`,{method:'POST',headers,body:JSON.stringify(coerced),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
+          if(!r.ok){
+            let detail;try{detail=await r.json();}catch{}
+            const safeCode=['PGRST116','23505','23503','23514','22P02','22023','42501','P0002'].includes(detail?.code)?detail.code:null;
+            return json(res,r.status>=500?503:r.status,{message:'Portal RPC rejected',code:safeCode??'PORTAL_RPC_REJECTED'});
+          }
+          const out={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+          for(const h of ['content-type','content-range','preference-applied'])if(r.headers.has(h))out[h]=r.headers.get(h);
+          const bytes=r.status===204?Buffer.alloc(0):Buffer.from(await r.arrayBuffer());
+          return (res.writeHead(r.status,out),res.end(bytes));
+        }
         const sp=new URLSearchParams(url.searchParams);
         if(req.method!=='POST')sp.append('store_id',`eq.${store}`);
+        if(portalName==='guest'&&table==='ai_knowledge'){
+          sp.append('enabled','eq.true');sp.append('review_status','eq.approved');sp.append('guest_visible','eq.true');sp.append('audience','eq.customer');sp.append('deleted_at','is.null');
+        }
+        if(['client','shipper'].includes(portalName)){
+          if(['ai_conversations','ai_usage_windows','carts'].includes(table)&&req.method!=='POST'){
+            sp.append(table==='ai_usage_windows'?'actor_id':table==='ai_conversations'?'actor_id':'user_id',`eq.${actor.userId}`);
+          }
+          if(table==='support_inquiries'&&req.method!=='POST'){
+            sp.append('created_by',`eq.${actor.userId}`);
+          }
+          if(table==='support_threads'&&req.method!=='POST'){
+            sp.append(portalName==='client'?'customer_id':'shipper_id',`eq.${actor.userId}`);
+          }
+          if(table==='orders'&&req.method!=='POST'&&portalName==='client'){
+            sp.append('user_id',`eq.${actor.userId}`);
+          }
+        }
         const qs=sp.toString()?`?${sp.toString()}`:'';
         const headers={Authorization:`Bearer ${portalAuth}`,'Accept-Profile':route.schema,'Content-Profile':route.schema};
         for(const h of ['accept','prefer','range','range-unit'])if(typeof req.headers[h]==='string')headers[h]=req.headers[h];
@@ -176,7 +305,18 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
           if(req.method==='POST'){
             const rows=Array.isArray(parsed)?parsed:[parsed];
             if(!rows.length||rows.some(row=>!row||typeof row!=='object'||Array.isArray(row)||row.store_id!=null&&row.store_id!==store))return json(res,400,{error:'Invalid portal insert payload'});
-            const scoped=rows.map(row=>({...row,store_id:store}));
+            const scoped=rows.map(row=>{
+              const next={...row,store_id:store};
+              if(['client','shipper'].includes(portalName)){
+                const portalDbRole=portalName==='client'?'customer':portalName;
+                if(table==='ai_conversations'){next.actor_id=actor.userId;next.role=portalDbRole;}
+                if(table==='ai_messages')next.actor_id=actor.userId;
+                if(table==='support_inquiries'){next.created_by=actor.userId;next.created_role=portalDbRole;}
+                if(['support_messages','support_inquiry_messages'].includes(table)){next.sender_id=actor.userId;next.sender_role=portalDbRole;}
+                if(table==='support_threads'&&portalName==='client')next.customer_id=actor.userId;
+              }
+              return next;
+            });
             payload=JSON.stringify(Array.isArray(parsed)?scoped:scoped[0]);
           }else{
             if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||parsed.store_id!=null&&parsed.store_id!==store)return json(res,400,{error:'Invalid portal update payload'});

@@ -35,6 +35,8 @@ import {
   ensureIdentitySecrets,
 } from './three-tier-canonical-identity.mjs';
 
+import { createProvisionServer } from './canonical-provision-service.mjs';
+
 const root = resolve(
   dirname(fileURLToPath(import.meta.url)),
   '..'
@@ -765,6 +767,26 @@ export async function main() {
         );
       }
 
+      let provisionServer = null;
+      const provisionPort = Number(webEnv.GREENPLUS_PROVISIONER_PORT || 4210);
+      if (!webEnv.GREENPLUS_PROVISIONER_URL) {
+        webEnv.GREENPLUS_PROVISIONER_URL = `http://127.0.0.1:${provisionPort}/v1/provision`;
+        provisionServer = createProvisionServer({
+          identityKey: webEnv.GREENPLUS_CANONICAL_IDENTITY_KEY,
+          childEnv: webEnv,
+        });
+        await new Promise((resolveStart) => {
+          provisionServer.once('error', () => {
+            provisionServer = null;
+            resolveStart();
+          });
+          provisionServer.listen(provisionPort, '127.0.0.1', () => {
+            console.log(`[GreenPlus] Provision Orchestrator: http://127.0.0.1:${provisionPort}`);
+            resolveStart();
+          });
+        });
+      }
+
       // ------------------------------------------------------
       // Web workspace
       // ------------------------------------------------------
@@ -793,15 +815,21 @@ export async function main() {
         } seconds.`
       );
 
-      await runWorkspace({
-        root,
-        withAI,
-        withLab: true,
-        withExtras: true,
-        canonical: true,
-        portal,
-        webEnv,
-      });
+      try {
+        await runWorkspace({
+          root,
+          withAI,
+          withLab: true,
+          withExtras: true,
+          canonical: true,
+          portal,
+          webEnv,
+        });
+      } finally {
+        if (provisionServer) {
+          provisionServer.close();
+        }
+      }
 
       stage = 'workspace-returned';
 

@@ -1,12 +1,12 @@
 import { canUseClientPortal } from "../../../../packages/supabase-shared/src/client-portal-policy.mjs";
 import { requireCustomerIdentity } from "../../core/request-auth";
 import { resolveStoreContext } from "../../core/store-context";
-import { supabaseServer } from "../../core/supabase";
+import { identityDb } from "../../core/identity-db";
 import { canAi } from "../../../../packages/ai-core/policy.mjs";
 
 export async function requireCustomerAi(request:Request,ability:string,requestedStore?:string|null) {
   const identity=await requireCustomerIdentity(request);
-  const {data,error}=await supabaseServer.from("users").select("user_id,status,roles(role_name)")
+  const {data,error}=await identityDb.from("users").select("user_id,status,roles(role_name)")
     .eq("user_id",identity.userId).maybeSingle();
   const relation=data?.roles as unknown as {role_name?:string}|{role_name?:string}[]|null;
   const role=Array.isArray(relation)?relation[0]?.role_name:relation?.role_name;

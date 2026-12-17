@@ -24,7 +24,7 @@ export function resumeMultiCursor(store,id){
 /** Several authorized tenant outboxes multiplexed into one SSE response (e.g. a
  * platform Admin without a selected store). Every store is read through its own
  * session-checked gateway call; any denial or failure closes the stream. */
-export async function canonicalMultiEventStream({request,stores,pollMs=5000,durationMs=50000,clock=Date.now}) {
+export async function canonicalMultiEventStream({request,stores,pollMs=5000,durationMs=(process.env.VERCEL==='1'?20000:50000),clock=Date.now}) {
   if(!Array.isArray(stores)||stores.length<1||stores.length>MAX_MULTI_STORES)throw Object.assign(Error('Invalid store set'),{status:stores?.length>MAX_MULTI_STORES?503:400});
   const ids=new Set();for(const s of stores){uuid(s.storeId);if(ids.has(s.storeId)||typeof s.read!=='function')throw Object.assign(Error('Invalid store set'),{status:400});ids.add(s.storeId);}
   const last=request.headers.get('last-event-id');
@@ -60,7 +60,7 @@ export async function canonicalMultiEventStream({request,stores,pollMs=5000,dura
   },cancel(){clean();}});
   return new Response(stream,{headers:{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'private, no-cache, no-transform','X-Accel-Buffering':'no'}});
 }
-export async function canonicalEventStream({request,storeId,read,pollMs=2500,durationMs=50000,clock=Date.now}) {
+export async function canonicalEventStream({request,storeId,read,pollMs=2500,durationMs=(process.env.VERCEL==='1'?20000:50000),clock=Date.now}) {
   // Head is always checked, even on reconnect: revoked membership must not get
   // a successful connection. Do not replay old rows on a fresh subscription.
   const head=validateEventHead((await read({head:'1'})).cursor).cursor;

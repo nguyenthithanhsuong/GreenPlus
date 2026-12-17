@@ -6,9 +6,15 @@ import { portalActor } from "../../../../../backend/core/manager-scope";
 import { NextResponse } from "next/server";
 import { AppError, toErrorMessage } from "../../../../../backend/core/errors";
 import { storesManagementFacade } from "../../../../../backend/modules/stores/facades/stores-management.facade";
+import { StoresManagementRepository } from "../../../../../backend/modules/stores/stores-management.repository";
 import { controlPlaneDb } from "../../../../../backend/core/identity-db";
+import {
+  extractAdminToken,
+  portalTenantDb,
+} from "../../../../../backend/core/portal-tenant-db";
 import { syncCanonicalControl } from "../../../../../backend/core/canonical-control-sync";
 import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { enrichStoresWithTenancy } from "../../../../../backend/modules/stores/store-tenancy.service";
 import { logger } from "@/lib/logger";
 
 type Context = {
@@ -39,7 +45,26 @@ export async function PUT(request: Request, context: Context) {
       longitude?: number | string | null;
       openingTime?: string | null;
       closingTime?: string | null;
+      tier?: unknown;
+      slot?: unknown;
+      schema?: unknown;
+      database?: unknown;
     };
+
+    if (
+      body.tier !== undefined ||
+      body.slot !== undefined ||
+      body.schema !== undefined ||
+      body.database !== undefined
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Không hỗ trợ thay đổi gói lưu trữ (tier) trực tiếp khi chỉnh sửa cửa hàng; cần quy trình chuyển dữ liệu riêng.",
+        },
+        { status: 400 },
+      );
+    }
 
     if (typeof body.address !== "string" &&
         (body.latitude !== undefined || body.longitude !== undefined))
@@ -122,7 +147,8 @@ export async function PUT(request: Request, context: Context) {
       duration_ms: Date.now() - start,
     });
 
-    return NextResponse.json(updated, { status: 200 });
+    const enriched = await enrichStoresWithTenancy(request, actor, [updated]);
+    return NextResponse.json(enriched.items[0] ?? updated, { status: 200 });
   } catch (error) {
     if (error instanceof AppError) {
       logger.error("Update store failed", { storeId, message: error.message });
@@ -149,7 +175,26 @@ export async function PATCH(request: Request, context: Context) {
     ({ storeId } = await context.params);
     const body = (await request.json()) as {
       status?: "active" | "inactive" | "closed";
+      tier?: unknown;
+      slot?: unknown;
+      schema?: unknown;
+      database?: unknown;
     };
+
+    if (
+      body.tier !== undefined ||
+      body.slot !== undefined ||
+      body.schema !== undefined ||
+      body.database !== undefined
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Không hỗ trợ thay đổi gói lưu trữ (tier) trực tiếp; cần quy trình chuyển dữ liệu riêng.",
+        },
+        { status: 400 },
+      );
+    }
 
     if (typeof body.status === "undefined") {
       logger.warn("Patch store status failed - missing status", { storeId });
@@ -212,9 +257,45 @@ export async function DELETE(request: Request, context: Context) {
 
     const start = Date.now();
     if (selectBackend() === "docker-multitenant") {
-      await controlPlaneDb().from("store_members").delete().eq("store_id", storeId);
+      const existing = await new StoresManagementRepository().findById(storeId);
+      if (!existing) {
+        return NextResponse.json({ error: "Store not found" }, { status: 404 });
+      }
+      const enriched = await enrichStoresWithTenancy(request, actor, [existing]).catch(() => null);
+      if (enriched?.items[0]?.routing_status === "healthy") {
+        const sessionToken = extractAdminToken(request);
+        if (sessionToken) {
+          const tenant = portalTenantDb(sessionToken, storeId);
+          const { count: orderCount, error: orderErr } = await tenant
+            .from("orders")
+            .select("order_id", { count: "exact", head: true });
+          if (!orderErr && (orderCount ?? 0) > 0) {
+            return NextResponse.json(
+              { error: "Không thể xóa cửa hàng đã phát sinh đơn hàng; hãy chuyển trạng thái ngừng hoạt động" },
+              { status: 409 },
+            );
+          }
+        }
+      }
+      const { data: deletedOk, error: delErr } = await controlPlaneDb().rpc(
+        "gp_admin_delete_store",
+        { p_store_id: storeId },
+      );
+      if (delErr) {
+        if (delErr.code === "23503") {
+          return NextResponse.json(
+            { error: "Không thể xóa cửa hàng đang có nhân sự hoặc dữ liệu gắn trực tiếp" },
+            { status: 409 },
+          );
+        }
+        throw new Error(delErr.message);
+      }
+      if (!deletedOk) {
+        return NextResponse.json({ error: "Store not found" }, { status: 404 });
+      }
+    } else {
+      await storesManagementFacade.deleteStore(storeId);
     }
-    await storesManagementFacade.deleteStore(storeId);
     await syncCanonicalControl(request, { deletedStoreId: storeId });
 
     logger.info("Delete store success", {
