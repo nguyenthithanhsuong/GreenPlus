@@ -1,0 +1,1724 @@
+Use Cases
+Actors
+STT
+Actor
+Mô tả vai trò
+1
+Admin
+(Admin hệ thống)
+Quản trị toàn nền tảng: tạo, tạm ngưng, xóa tenant; cấp phát cơ sở dữ liệu; phê duyệt đối tác; kiểm duyệt nội dung; cấu hình tham số chung; giám sát nhật ký và cảnh báo bảo mật; không can thiệp nghiệp vụ bán hàng hằng ngày của tenant.
+2
+Manager
+(Chủ chuỗi/cửa hàng)
+Quản lý một hoặc nhiều tenant/store được phân quyền; quản lý sản phẩm, giá, kho theo lô, đơn hàng, nhân sự, phân công giao vận; cấu hình phí vận chuyển và điểm thưởng; xem báo cáo theo từng store và hợp nhất các store được phân quyền; dùng kho tri thức chatbot xem phân tích tồn kho/hạn sử dụng, duyệt đề xuất khuyến mãi từ AI.
+3
+Employee
+(Nhân viên chi nhánh)
+Làm việc tại store được gán: nhận danh sách lấy hàng, quét QR đối chiếu lô, nhập/xuất kho, đóng gói, phân công shipper và xử lý đơn theo quyền được cấp.
+4
+Shipper
+(Nhân viên giao hàng)
+Dùng ứng dụng di động: bật/tắt trạng thái sẵn sàng, nhận hoặc từ chối đơn, xem lộ trình đa điểm, gửi vị trí, cập nhật trạng thái giao, chụp ảnh minh chứng, thu COD, xem lịch sử và đối soát.
+5
+Customer
+(Khách hàng)
+Mua sắm trên Web và di động: chọn cửa hàng, tìm kiếm, quét QR, đặt hàng, thanh toán, theo dõi shipper, đánh giá, khiếu nại, đặt hàng định kỳ, hỏi chatbot, nhận gợi ý thực đơn, tích điểm và tham gia cộng đồng.
+
+
+Danh sách Use Case
+ID
+Tên use case
+Tác nhân chính / Tích hợp ngoài
+Nền tảng
+Nội dung / Mô tả
+NHÓM 1: ADMIN (WEB ADMIN/MANAGER) VÀ CÁC USE CASE DÙNG CHUNG
+1.1 Dùng chung: xác thực và tài khoản
+UC01
+Đăng nhập
+Tác nhân chính: Admin, Manager, Employee, Shipper, Customer
+
+Tích hợp ngoài: OAuth Provider
+Web, Mobile
+Mọi vai trò đăng nhập bằng email/mật khẩu. 
+Google OAuth2 áp dụng cho Manager, Shipper và Customer; 
+Admin dùng email/mật khẩu và bắt buộc 2FA; Employee dùng email/mật khẩu. Facebook ở mức mở rộng. Sau xác thực, hệ thống kiểm tra 2FA nếu áp dụng, Rate Limiting khi sai nhiều lần và cấp access/refresh token.
+UC02
+Quên và đặt lại mật khẩu
+Mọi người dùng
+Web, Mobile
+Yêu cầu liên kết đặt lại qua email, đặt mật khẩu mới.
+UC03
+Thiết lập và xác thực 2FA (TOTP)
+Mọi người dùng
+Web, Mobile
+Bật 2FA bằng TOTP/app xác thực, nhập mã 6 số khi đăng nhập. Cơ chế khôi phục dùng khả năng của nhà cung cấp Auth; không mặc định yêu cầu tự xây hệ thống recovery code riêng. Đề xuất bắt buộc với Admin và Manager.
+UC04
+Quản lý tài khoản cá nhân và thiết bị đăng nhập
+Mọi người dùng
+Web, Mobile
+Sửa hồ sơ, đổi mật khẩu, bật 2FA (UC03); xem danh sách thiết bị, đăng xuất từng thiết bị hoặc tất cả; quản lý sổ địa chỉ qua UC42.
+UC05
+Nhận và quản lý thông báo đẩy
+Tác nhân chính: Customer, Shipper
+ Tích hợp ngoài: FCM / Push Provider
+Mobile
+Đăng ký token thiết bị, nhận thông báo đơn hàng/giao hàng/khuyến mãi; bật/tắt từng loại. Push Notification tách biệt với Realtime đồng bộ trạng thái trong ứng dụng.
+UC06
+Đổi giao diện sáng/tối
+Mọi người dùng
+Web, Mobile
+Chọn chế độ sáng, tối hoặc theo hệ thống.
+1.2 Quản trị nền tảng, tenant/store và người dùng
+UC07
+Quản lý tenant/store
+Admin
+Web
+Tạo tenant/store trong Shared Database: tạo bản ghi stores, khởi tạo store_settings mặc định và gán Manager đầu tiên; tạm ngưng, kích hoạt, xóa tenant/store. Không tạo database/schema riêng, không chạy migration/seed riêng cho từng tenant.
+UC08
+Quản lý người dùng
+Admin, Manager
+Web
+Theo phạm vi store được phân quyền; gán Employee/Shipper vào store; Admin quản lý Manager, Manager quản lý Employee/Shipper trong các store mình được phép quản lý.
+UC09
+Quản lý vai trò
+Admin
+Web
+Thêm vai trò Shipper; cập nhật ma trận phân quyền; Admin quản lý ở mức nền tảng.
+UC10
+Cấu hình cửa hàng (tenant/store)
+Manager, Admin
+Web
+Cập nhật thông tin vận hành của store: địa chỉ/tọa độ, giờ mở cửa, bán kính giao hàng và trạng thái hoạt động. Việc tạo/xóa tenant/store thuộc UC07.
+UC11
+Chuyển cửa hàng đang làm việc
+Manager, Employee
+Web
+Manager/Employee chọn store hiện tại trong danh sách store được gán; mọi dữ liệu nghiệp vụ sau đó hiển thị theo store_id đã chọn và được kiểm tra lại quyền trước mỗi request.
+UC12
+Quản lý nhà cung cấp
+Admin, Manager
+Web
+Dữ liệu theo store; Admin phê duyệt hồ sơ đối tác, Manager quản lý danh sách trong các store được phân quyền.
+1.3 Quản lý bán hàng và giao vận
+UC13
+Quản lý danh mục
+Manager
+Web
+Dữ liệu theo store; thao tác chính thuộc Manager.
+UC14
+Quản lý sản phẩm
+Manager, Employee
+Web
+Dữ liệu theo store; Manager quản lý, Employee thao tác theo quyền được gán.
+UC15
+Quản lý bảng giá
+Manager
+Web
+Dữ liệu theo store.
+UC16
+Quản lý kho và lô hàng
+Manager, Employee
+Web
+Dữ liệu theo store; mọi thao tác nhập/xuất kho phải gắn store_id.
+UC17
+Quản lý đơn hàng và giao vận
+Manager, Employee
+Web
+Thêm phân công shipper (UC18), theo dõi vị trí shipper theo thời gian thực, xem ảnh minh chứng, đồng bộ trạng thái thời gian thực.
+UC18
+Phân công hoặc gợi ý phân công shipper
+Manager, Employee
+Web
+Gán đơn cho shipper sẵn sàng; gợi ý theo khoảng cách.
+UC19
+Cấu hình quy tắc phí vận chuyển
+Manager
+Web
+Đặt bậc giá theo km, phí tối thiểu, ngưỡng miễn phí.
+UC20
+Kiểm duyệt nội dung
+Admin
+Web
+Giữ nguyên; áp dụng thêm cho nội dung đăng từ ứng dụng di động.
+UC21
+Quản lý khiếu nại
+Tác nhân chính: Manager, Admin
+ Tích hợp ngoài: AI Service
+Web
+Xử lý khiếu nại; hệ thống tự động gắn nhãn loại và mức ưu tiên bằng AI khi khách gửi khiếu nại (UC49).
+UC22
+Phân tích khách hàng
+Manager, Admin
+Web
+Lọc theo store và xem hợp nhất các store mà người dùng được phân quyền.
+UC23
+Báo cáo và thống kê
+Manager, Admin
+Web
+Báo cáo theo từng store và hợp nhất các store được phân quyền (doanh thu, kho, khách hàng, so sánh store); thêm báo cáo giao vận.
+1.4 Nhật ký và bảo mật
+UC24
+Xem và lọc nhật ký audit
+Admin, Manager
+Web
+Lọc theo người dùng, thời gian, đối tượng; xem nội dung trước/sau thay đổi.
+UC25
+Quản lý cảnh báo bảo mật
+Admin, Manager
+Web
+Cấu hình quy tắc và kênh cảnh báo; ghi nhận đăng nhập sai nhiều lần, thiết bị hoặc vị trí lạ. Security rule được đánh giá và cảnh báo được lưu tin cậy trước; việc gửi notification có thể xử lý bất đồng bộ sau khi cảnh báo đã được persist.
+UC26
+Phát lại/hoàn tác thao tác từ nhật ký
+Admin
+Web
+Dùng Command cho các thao tác nội bộ nằm trong danh sách cho phép để phát lại/hoàn tác. Đây là phạm vi mở rộng; không replay mù các thao tác thanh toán, gọi dịch vụ ngoài hoặc hành động không thể đảo ngược; yêu cầu idempotency/compensation.
+1.5 AI và điểm thưởng phía vận hành
+UC27
+Xem phân tích tồn kho và hạn sử dụng.
+Tác nhân chính: Manager. Tích hợp ngoài: AI Service.
+Web
+Xem cảnh báo tồn thấp, cận hạn, tồn dư. Xem dự báo nhu cầu và ngày dự kiến hết hàng theo sản phẩm/lô, dựa trên lịch sử mua hàng. 
+UC28
+Xem và duyệt đề xuất khuyến mãi thông minh
+Tích hợp ngoài: AI Service.
+Web
+AI đề xuất sản phẩm/lô cần khuyến mãi, mức giảm, thời gian và lý do. Manager chấp nhận, chỉnh sửa hoặc từ chối, rồi hệ thống tạo chương trình khuyến mãi. Tác nhân chính: Manager. 
+UC29
+Quản lý kho tri thức chatbot
+Manager
+Web
+Thêm, sửa câu hỏi thường gặp và chính sách làm nguồn trả lời cho chatbot; xem nhật ký hội thoại.
+UC30
+Phân tích tồn kho/hạn dùng định kỳ và cập nhật đề xuất.
+Tác nhân chính: Hệ thống (scheduled job)
+ Tích hợp ngoài: AI Service
+Backend
+Tác vụ định kỳ tổng hợp tồn kho, hạn sử dụng, lịch sử đơn hàng, chạy mô hình, lưu cảnh báo và đề xuất khuyến mãi, rồi gửi thông báo cho Manager. Huấn luyện lại mô hình theo chu kỳ.
+UC31
+Cấu hình quy tắc tích điểm, hạng, voucher
+Manager
+Web
+Đặt tỷ lệ tích điểm, ngưỡng hạng, tạo voucher. huyến mãi theo sản phẩm/lô (UC28) và voucher hoạt động độc lập; quy tắc kết hợp cần được xác định rõ
+NHÓM 2: SHIPPER (MOBILE SHIPPER)
+UC32
+Bật/tắt trạng thái sẵn sàng nhận đơn
+Shipper
+Mobile
+Shipper chuyển trạng thái online/offline.
+UC33
+Nhận hoặc từ chối đơn được phân công
+Shipper
+Mobile
+Nhận thông báo đơn mới, chấp nhận hoặc từ chối trong thời gian quy định.
+UC34
+Xem lộ trình giao hàng đa điểm
+Tác nhân chính: Shipper
+ Tích hợp ngoài: Map API
+Mobile
+Xem thứ tự điểm giao và đường đi trên bản đồ.
+UC35
+Cập nhật trạng thái giao hàng và minh chứng
+Shipper
+Mobile
+Xác nhận đã giao kèm ảnh/OTP, thu COD hoặc ghi nhận giao thất bại và lý do.
+UC36
+Liên hệ khách hàng
+Shipper, Customer
+Mobile
+Gọi hoặc nhắn tin với khách trong quá trình giao.
+UC37
+Xem lịch sử giao hàng và đối soát COD
+Shipper, Manager
+Mobile, Web
+Danh sách đơn đã giao, tiền COD đã thu và đối soát.
+NHÓM 3: CLIENT (WEB CLIENT VÀ MOBILE CUSTOMER)
+3.1 Tài khoản và mua sắm
+UC38
+Đăng ký tài khoản
+Anon
+Web, Mobile
+Thêm đăng ký bằng Google; hỗ trợ trên di động.
+UC39
+Khám phá và tra cứu sản phẩm
+Customer, Anon
+Web, Mobile
+Hiển thị theo cửa hàng đã chọn (UC40); thêm quét QR bằng camera trên di động (UC41). Hiển thị nhãn khuyến mãi/giá giảm" (tùy chọn)
+UC40
+Chọn cửa hàng mua hàng
+Customer, Anon
+Web, Mobile
+Chọn store/cửa hàng phù hợp hoặc gần nhất; danh mục, giá và tồn kho hiển thị theo store đã chọn.
+UC41
+Quét QR truy xuất bằng camera
+Customer, Anon
+Mobile
+Quét mã trên bao bì để xem nguồn gốc, lô hàng, chứng chỉ; Core phải có kiểm tra tính toàn vẹn dữ liệu (checksum/valid-invalid). Xác minh chữ ký số/chứng thư nâng cao là phạm vi mở rộng.
+UC42
+Quản lý sổ địa chỉ và chọn địa chỉ trên bản đồ
+Tác nhân chính: Customer
+ Tích hợp ngoài: Map API
+Web, Mobile
+Lưu nhiều địa chỉ có tọa độ, đặt địa chỉ mặc định.
+3.2 Đặt hàng và theo dõi đơn
+UC43
+Đặt hàng
+Tác nhân chính: Customer
+ Tích hợp ngoài: Map API
+Web, Mobile
+Chọn địa chỉ trên bản đồ (UC42), tính phí vận chuyển theo khoảng cách thực giữa store và địa chỉ giao, áp dụng voucher/điểm (UC53). Áp dụng giá khuyến mãi đang hiệu lực của sản phẩm/lô.
+UC44
+Thanh toán
+Tác nhân chính: Customer
+ Tích hợp ngoài: Payment Gateway
+Web, Mobile
+Cài đặt theo Strategy + Registry; thêm dùng điểm/voucher; xử lý idempotent. p dụng giá khuyến mãi đang hiệu lực của sản phẩm/lô.
+UC45
+Quản lý đơn hàng cá nhân
+Customer
+Web, Mobile
+Theo dõi trạng thái đơn, nhận thông báo đẩy (UC05), theo dõi shipper (UC46).
+UC46
+Theo dõi vị trí shipper theo thời gian thực
+Customer
+Web, Mobile
+Xem vị trí shipper trên bản đồ và trạng thái đơn cập nhật tức thời (phía Manager/Employee xem trong UC17).
+UC47
+Đăng ký mua định kỳ
+Tác nhân chính: Customer
+ Tích hợp ngoài: Scheduler
+Web, Mobile
+Hỗ trợ trên di động; gửi thông báo trước khi giao.
+UC48
+Đánh giá sản phẩm
+Customer
+Web, Mobile
+Giữ nguyên chức năng; chạy thêm trên di động.
+UC49
+Gửi khiếu nại
+Customer
+Web, Mobile
+Gửi được từ di động; khiếu nại được phân loại tự động bằng AI (xem UC21).
+UC50
+Tương tác cộng đồng
+Customer
+Web, Mobile
+Giữ nguyên chức năng; chạy thêm trên di động.
+3.3 AI và điểm thưởng
+UC51
+Hỏi đáp với AI Chatbot
+Tác nhân chính: Customer / Anon
+ Tích hợp ngoài: AI Service
+Web, Mobile
+Hỏi về đơn hàng, chính sách đổi trả, sản phẩm.
+UC52
+Nhận gợi ý thực đơn GreenCreator
+Tác nhân chính: Customer
+ Tích hợp ngoài: AI Service
+Web, Mobile
+Gợi ý món và công thức từ giỏ hàng hoặc nguyên liệu tìm kiếm; thêm các nguyên liệu còn thiếu vào giỏ.
+UC53
+Xem điểm thưởng, hạng thành viên và dùng điểm/voucher
+Customer
+Web, Mobile
+Xem số điểm, hạng, lịch sử tích điểm; đổi điểm hoặc nhập voucher khi thanh toán.
+
+Phân loại phạm vi triển khai
+Nhóm
+Chính
+Nâng Cao
+Multi-Tenant
+Shared DB + Shared Schema; Tenant = Store; store_id + RLS + kiểm tra quyền theo store.
+Tự động hóa quản trị/provisioning phức tạp ngoài nhu cầu đồ án.
+Auth & bảo mật
+Email/password, OAuth cần thiết, Rate Limiting, RBAC, 2FA cho Admin/Manager.
+Facebook OAuth, phát hiện bất thường nâng cao, cơ chế recovery riêng nếu thật sự cần.
+QR truy xuất
+Quét camera thật + kiểm tra checksum/tính toàn vẹn.
+Chữ ký số/chứng thư/PKI nâng cao.
+Giao vận
+Shipper app, trạng thái đơn, vị trí, phí ship theo khoảng cách, bằng chứng giao.
+Tối ưu lộ trình/phân công thông minh ở mức thuật toán nâng cao.
+AI
+AI Inventory & Promotion (cảnh báo tồn/cận hạn, dự báo nhu cầu cơ bản, đề xuất khuyến mãi để Manager duyệt), Chatbot, GreenCreator đều có phiên bản chạy được
+Làm sâu model/evaluation, RAG/personalization, khuyến mãi cá nhân hóa theo khách, hoặc tự động áp dụng khuyến mãi không cần Manager duyệt
+Loyalty & UI
+Cộng/xem/dùng điểm cơ bản; Light/Dark mode.
+Tier/voucher/rule engine phức tạp; theme branding theo tenant.
+Audit/Logging
+Ghi audit, lọc, xem before/after, cảnh báo cơ bản.
+Replay/undo Command theo allowlist, có idempotency/compensation.
+
+Ma trận phân quyền
+
+UC
+Chức năng
+Admin
+Manager
+Employee
+Shipper
+Customer
+Ghi chú
+1.1
+Dùng chung: xác thực và tài khoản
+UC01
+Đăng nhập bằng email/mật khẩu
+X
+X
+X
+X
+X
+Tài khoản Admin/Manager/Employee/Shipper do hệ thống hoặc Manager cấp
+UC01
+Đăng nhập Google (OAuth2)
+—
+X
+—
+X
+X
+Google OAuth2: Manager, Shipper, Customer. Admin dùng email + 2FA; Employee dùng email/mật khẩu.
+UC02
+Quên và đặt lại mật khẩu (dòng mới thêm)
+X
+X
+X
+X
+X
+Yêu cầu liên kết đặt lại qua email
+UC03
+Thiết lập và dùng 2FA
+X
+X
+X
+X
+X
+
+
+UC04
+Hồ sơ cá nhân, đổi mật khẩu
+RU
+RU
+RU
+RU
+RU
+Chỉ dữ liệu của chính mình
+UC04
+Quản lý phiên và thiết bị đăng nhập
+RD
+RD
+RD
+RD
+RD
+Chỉ của chính mình
+UC05
+Nhận thông báo đẩy
+—
+—
+—
+X
+X
+Push mobile qua FCM; Web dùng realtime/in-app alert khi cần.
+UC06
+Đổi giao diện sáng/tối
+X
+X
+X
+X
+X
+Core: Light/Dark mode cơ bản.
+1.2
+Quản trị nền tảng, tenant/store và người dùng
+UC07
+Quản lý tenant/store (tạo, tạm ngưng, xóa)
+CRUD
+—
+—
+—
+—
+Chỉ Admin
+UC08
+Quản lý người dùng
+CRUD
+CRUD
+—
+—
+—
+Admin: tài khoản Manager; Manager: Employee/Shipper trong các store được phân quyền.
+UC09
+Quản lý vai trò và phân quyền
+CRUD
+R
+—
+—
+—
+
+
+UC10
+Cấu hình thông tin cửa hàng
+R
+RU
+—
+—
+R
+Manager cập nhật store được phân quyền; Customer/Guest chỉ đọc thông tin cửa hàng để mua sắm.
+UC11
+Chuyển cửa hàng làm việc
+—
+X
+X
+—
+—
+Manager/Employee chỉ chuyển giữa các store được gán.
+UC12
+Phê duyệt hồ sơ đối tác (nông trại, nhà cung cấp)
+X
+—
+—
+—
+—
+
+
+UC12
+Nhà cung cấp/nông trại
+R
+CRUD
+R
+—
+—
+
+
+1.3
+Quản lý bán hàng và giao vận
+UC13
+Danh mục sản phẩm
+R
+CRUD
+R
+—
+R
+Customer đọc qua UC39
+UC14
+Sản phẩm
+R
+CRUD
+R
+—
+R
+Customer đọc qua UC39
+UC15
+Bảng giá
+R
+CRUD
+R
+—
+R
+Customer đọc qua UC39
+UC16
+Kho và lô hàng
+R
+CRUD
+RU
+—
+—
+Employee nhập/xuất kho, cập nhật lô
+UC17 (+UC45)
+Xem đơn hàng
+R
+R
+R
+R
+R
+Shipper: đơn được giao; Customer: đơn của mình
+UC17
+Xử lý đơn (xác nhận, soạn hàng, đóng gói)
+—
+U
+U
+—
+—
+
+
+UC17 (+UC45)
+Hủy đơn
+—
+X
+X
+—
+X
+Customer chỉ hủy khi đơn chưa xử lý
+UC17 (+UC46)
+Xem vị trí shipper theo thời gian thực
+—
+R
+R
+—
+R
+Customer chỉ xem đơn của mình khi đang giao
+UC18
+Phân công shipper
+—
+X
+X
+—
+—
+
+
+UC19
+Cấu hình quy tắc phí vận chuyển
+R
+CRUD
+—
+—
+—
+
+
+UC20
+Kiểm duyệt nội dung
+X
+—
+—
+—
+—
+
+
+UC21 (+UC49)
+Khiếu nại
+RU
+RU
+R
+—
+CR
+Admin xử lý khi chuyển cấp
+UC21
+Nhãn phân loại khiếu nại bằng AI
+R
+R
+R
+—
+—
+
+
+UC22
+Phân tích khách hàng
+R
+R
+—
+—
+—
+
+
+UC23
+Báo cáo theo store
+R
+R
+—
+—
+—
+Admin xem toàn nền tảng; Manager chỉ các store được phân quyền.
+UC23
+Báo cáo hợp nhất các store được phân quyền
+R
+R
+—
+—
+—
+
+
+1.4
+Nhật ký và bảo mật
+UC24
+Xem nhật ký audit
+R
+R
+—
+—
+—
+Manager chỉ xem audit trong các store được phân quyền.
+UC25
+Nhận cảnh báo đăng nhập bất thường
+R
+R
+—
+—
+—
+Admin: toàn nền tảng; Manager: tenant
+UC25
+Cấu hình quy tắc cảnh báo bảo mật
+CRUD
+R
+—
+—
+—
+
+
+UC26
+Phát lại/hoàn tác thao tác từ nhật ký
+X
+—
+—
+—
+—
+Phạm vi mở rộng; chỉ thao tác allowlist, tránh replay payment/external side effects.
+1.5
+AI và điểm thưởng phía vận hành
+
+
+
+
+
+
+
+
+
+
+
+
+UC27
+Xem phân tích tồn kho và hạn sử dụng
+R
+R
+—
+—
+—
+Theo store được phân quyền
+UC28
+Duyệt/áp dụng đề xuất khuyến mãi
+—
+X
+—
+—
+—
+Manager xác nhận trước khi áp dụng. Phần tự động áp dụng là Extension.
+UC28
+Quản lý chương trình khuyến mãi
+R
+CRUD
+—
+—
+R
+Customer chỉ thấy khuyến mãi đang hiệu lực.
+UC29
+Kho tri thức chatbot (FAQ, chính sách)
+R
+CRUD
+—
+—
+—
+
+
+UC31
+Cấu hình quy tắc tích điểm, hạng, voucher
+R
+CRUD
+—
+—
+—
+Core: quy tắc tích điểm cơ bản; tier/voucher nâng cao có thể để Extension.
+2
+Shipper (Mobile Shipper)
+UC32
+Bật/tắt trạng thái sẵn sàng nhận đơn (dòng mới thêm)
+—
+—
+—
+X
+—
+
+
+UC33
+Nhận hoặc từ chối đơn
+—
+—
+—
+X
+—
+
+
+UC34
+Gửi vị trí
+—
+—
+—
+X
+—
+Chỉ khi đang giao
+UC35
+Cập nhật trạng thái giao, ảnh minh chứng, thu COD
+—
+—
+—
+U
+—
+Chỉ đơn được giao
+UC36
+Liên hệ khách hàng (dòng mới thêm)
+—
+—
+—
+X
+X
+Chỉ trong quá trình giao
+UC37
+Đối soát COD
+—
+RU
+—
+R
+—
+Shipper chỉ xem của mình
+3.1
+Tài khoản và mua sắm
+UC38
+Đăng ký tài khoản khách hàng
+—
+—
+—
+—
+—
+Actor thực hiện là Anon (trạng thái chưa đăng nhập); sau đăng ký thành công tạo tài khoản Customer.
+UC40
+Chọn cửa hàng mua hàng
+—
+—
+—
+—
+X
+
+
+UC41
+Tra cứu QR truy xuất
+X
+X
+X
+—
+X
+
+
+UC42
+Sổ địa chỉ giao hàng
+—
+—
+—
+—
+CRUD
+
+
+3.2
+Đặt hàng và theo dõi đơn
+UC43
+Giỏ hàng
+—
+—
+—
+—
+CRUD
+
+
+UC43
+Tính phí vận chuyển theo khoảng cách
+—
+—
+—
+—
+X
+Gọi dịch vụ bản đồ
+UC43, UC44
+Đặt hàng và thanh toán
+—
+—
+—
+—
+X
+Admin, Manager chỉ xem giao dịch
+UC47
+Đơn đặt định kỳ
+—
+R
+R
+—
+CRUD
+
+
+UC48
+Đánh giá sản phẩm
+RD
+R
+—
+—
+CRUD
+Customer sửa/xóa đánh giá của mình; Admin xóa vi phạm
+UC50
+Bài viết và video cộng đồng
+RUD
+R
+—
+—
+CRUD
+Customer chỉ sửa/xóa bài của mình
+3.3
+AI và điểm thưởng
+UC51
+Hỏi đáp với chatbot
+—
+—
+—
+—
+X
+Guest bị giới hạn số lượt
+UC52
+Gợi ý thực đơn GreenCreator
+—
+—
+—
+—
+X
+
+
+UC53
+Xem và dùng điểm/voucher
+—
+—
+—
+—
+RX
+Core: xem/dùng điểm cơ bản; đổi voucher nâng cao có thể để Extension.
+
+
+Design Patterns
+Các Design Pattern 
+Các Design Pattern
+Pattern
+Tầng
+Nơi sử dụng
+Facade
+Backend
+Điểm vào/orchestration cho use case phức tạp như Order, Auth, Batch,...
+State
+Backend
+Kiểm soát chuyển trạng thái của Order, Delivery, Batch.
+Supplier, Account, Promotion chỉ cần enum + validation.
+Strategy
+Backend
+Tách từng cách làm thành class riêng: PaymentStrategy, ShippingFeeStrategy, SubscriptionStrategy, PromotionStrategy.
+Observer
+Backend
+Sau commit, phát sự kiện (order_placed, stock_low, batch_near_expiry, promotion_suggested) để Notification, Loyalty, Cache xử lý. 
+Audit log quan trọng phải ghi trong transaction, không chỉ dựa vào Observer.
+Decorator
+Backend và Frontend
+Bọc thêm tính năng mà không sửa code gốc:
+Backend dùng cho logging/audit, 
+Frontend dùng cho auth wrapper.
+Chain of Responsibility
+Backend
+Chuỗi kiểm tra: RateLimit → VerifyJWT → ResolveStoreContext → PermissionCheck
+Chuỗi logging validate → sanitize → persist → alert. 
+Command
+Backend
+Đóng gói hành động nội bộ để audit, thử lại hoặc hoàn tác. Chỉ cho thao tác trong allowlist, không replay thanh toán hoặc dịch vụ ngoài.
+Template Method
+Backend
+Khung chung validate → build → write → afterWrite cho các logger. Dùng khi có hai logger; nếu một thì dùng LoggingService đơn giản.
+Builder
+Frontend
+Dựng bộ lọc báo cáo có nhiều tham số tùy chọn. 
+Strategy + Registry
+Backend + Frontend
+"Danh bạ" chọn Strategy theo tên, như payment.registry.ts. 
+Frontend chỉ chọn và hiển thị phương thức; ackend mới xử lý nghiệp vụ chính.
+Adapter
+Backend
+Bọc API bên thứ ba (Map, Payment, Push, AI Service) để domain không phụ thuộc trực tiếp SDK hay endpoint cụ thể.
+
+
+Kết hợp
+Ví dụ:
+Use Case: "Khách hàng đặt hàng và thanh toán"
+
+Client chọn phương thức thanh toán
+  └─ [Strategy + Registry - FE] chỉ chọn/hiển thị, không quyết định kết quả thanh toán
+  │
+  ▼
+Request
+  │
+  ▼
+[Chain of Responsibility / Middleware]
+RateLimit → VerifyJWT → ResolveStoreContext → PermissionCheck
+  │
+  ▼
+[Facade] OrderFacade.placeOrder()
+  │
+  ├─ 1. [State] OrderState.canTransition()
+  ├─ 2. [Strategy] PromotionStrategy → ShippingFeeStrategy → PaymentStrategy
+  │        └─ [Adapter] Map / Payment provider (gọi dịch vụ ngoài)
+  ├─ 3. [Repository] đọc/ghi scope store_id + RLS (đọc promotions đang hiệu lực)
+  └─ 4. [Decorator / LoggingService] ghi audit đồng bộ cho thao tác nhạy cảm
+  │
+  ▼
+COMMIT transaction
+  │
+  ▼
+[Observer] emit order_placed → Notification / Loyalty / Search-Cache
+        └─ [Adapter] Push provider (gửi thông báo)
+• [Command - Extension]: chỉ cho thao tác allowlist, idempotent/compensatable 
+• [Template Method - Conditional]: chỉ khi có nhiều logger chung skeleton; nếu không dùng LoggingService 
+
+
+
+Luồng và vai trò từng Pattern:
+Bước
+Mô tả
+Pattern
+1
+Khách chọn phương thức thanh toán. Frontend chỉ lo việc chọn và hiển thị, không quyết định kết quả thanh toán.
+Strategy+Registry (FE, giới hạn)
+2
+Request đi qua từng lớp kiểm tra: giới hạn tần suất → JWT → xác định store → kiểm tra quyền. store_id chỉ được dùng sau khi quyền được xác nhận.
+Middleware / Chain
+3
+OrderFacade nhận yêu cầu và điều phối cả quy trình đặt hàng, Controller không phải gọi từng service.
+Facade
+4
+OrderState kiểm tra bước chuyển trạng thái có hợp lệ không.
+State
+5
+Backend tính giá sau khuyến mãi, phí ship và xử lý thanh toán bằng các Strategy; việc gọi Map/Payment bên ngoài đi qua Adapter.
+Strategy + Adapter
+6
+Repository đọc/ghi dữ liệu luôn kèm store_id; RLS chặn truy cập chéo store ở tầng DB.
+Repository + Multi-Tenant
+7
+Thao tác nhạy cảm được ghi audit ngay, có thể qua chuỗi sanitize → persist → alert.
+Decorator + Chain
+8
+Chỉ sau khi transaction thành công mới phát sự kiện; Notification, Loyalty, Cache tự xử lý, gửi push qua Adapter.
+Observer
+9
+Replay/hoàn tác bằng Command là phạm vi mở rộng, chỉ cho thao tác trong allowlist, không áp dụng cho thanh toán/dịch vụ ngoài.
+Command (Extension)
+
+
+CSDL
+Quyết định:
+Kiến trúc Multi-Tenant chốt: Shared Database + Shared Schema. Tenant = Store và store_id là khóa tenant. Không tạo database/schema riêng cho từng tenant; Catalog DB cũ được thay bằng bảng stores + store_settings trong cùng CSDL.
+Các bảng nghiệp vụ theo tenant phải có store_id NOT NULL (19 bảng hiện có và các bảng mới): Suppliers, Categories, Products, Batches, Inventory, Inventory_Transactions, Prices, Carts, Cart_Items, Orders, Order_Items, Payments, Deliveries, Reviews, Complaints, Subscriptions, Posts, Post_Interactions, Post_Medias. Index/unique constraint theo tenant phải ưu tiên ghép store_id (ví dụ unique(store_id, sku) khi phù hợp).
+Users là định danh toàn cục. Manager/Employee/Shipper liên kết với store qua store_members; một user có thể thuộc nhiều store. Customer là user toàn cục và chọn store khi mua hàng; không bắt buộc tạo store_members cho mọi Customer. Cột Users.store_id cũ chỉ giữ như store mặc định nếu thực sự cần, nếu không thì bỏ.
+Roles có thể dùng store_id NULL cho role hệ thống. Mọi truy vấn tenant-scoped phải kiểm tra store context ở tầng ứng dụng và được bảo vệ thêm bằng PostgreSQL RLS để ngăn truy cập chéo store (defense in depth).
+Luồng xác định store và kiểm tra quyền
+Mỗi request sau xác thực phải xác định current_store_id từ lựa chọn hiện tại/đối tượng nghiệp vụ, sau đó kiểm tra user có quyền trên store đó (store_members hoặc ownership của dữ liệu) trước khi truy vấn. Không tin store_id do client gửi nếu chưa kiểm tra quyền.
+Luồng chuẩn: Request → RateLimit → VerifyJWT → ResolveStoreContext → PermissionCheck → Business Logic → Repository (luôn scope store_id) → PostgreSQL RLS kiểm tra lần cuối.
+
+
+Bảng mới (Tenant):
+Bảng
+Mục đích
+Cột chính
+store_members
+Quan hệ N-N giữa user nội bộ (Manager/Employee/Shipper) và store; mỗi membership có role/status.
+store_id, user_id, role_id, status, unique (store_id, user_id)
+store_settings
+Cấu hình riêng từng store trong Shared DB; thay vai trò Catalog DB theo hướng cũ.
+store_id (PK), theme, logo_url, currency, shipping_config (jsonb), payment_config (jsonb, mã hóa), feature_flags (jsonb)
+audit_logs
+Log thao tác theo store; dữ liệu nhạy cảm phải được ghi tin cậy, không chỉ phụ thuộc Observer bất đồng bộ.
+id, store_id, actor_id, action, entity, entity_id, payload (jsonb), created_at
+platform_admins
+Super Admin cấp nền tảng, nhìn xuyên store
+user_id
+stores
+Bảng tenant/store trung tâm trong Shared DB; lưu metadata và trạng thái cửa hàng.
+id, name, status, address, latitude, longitude, opening_hours, delivery_radius, created_at
+user_devices
+Quản lý thiết bị/token để gửi Push Notification cho Customer/Shipper.
+id, user_id, device_id, platform, push_token, enabled, last_seen_at
+inventory_alerts
+Lưu vấn đề mà hệ thống/AI phát hiện: lô sắp hết hạn, tồn thấp, tồn dư; kèm mức độ nghiêm trọng và ngày dự kiến hết hàng. Cũng là nguồn để gửi thông báo cho Manager.
+store_id, product_id, batch_id, type (low_stock / near_expiry / overstock), severity, days_to_expiry, predicted_stockout_date, status, created_at
+promotion_suggestions
+Lưu đề xuất khuyến mãi của AI (giảm bao nhiêu %, cho lô nào, khi nào, lý do, hiệu quả kỳ vọng) và trạng thái Manager đã duyệt, từ chối hay để hết hạn. Đây là bảng để đo hiệu quả AI: tỷ lệ chấp nhận, so sánh dự báo và thực tế theo model_version.
+store_id, product_id, batch_id, suggested_discount_pct, start/end đề xuất, reason, expected_sell_through, model_version, status (pending / accepted / rejected / expired), decided_by, decided_at
+promotions
+Lưu khuyến mãi thật đang hoặc sẽ áp dụng. Giỏ hàng và thanh toán chỉ đọc bảng này. source cho biết khuyến mãi do Manager tạo tay hay đến từ AI, suggestion_id giúp truy vết ngược.
+store_id, scope (product / batch), product_id, batch_id, discount_type, discount_value, start_at, end_at, source (manual / ai_suggestion), suggestion_id, status
+
+
+Giao diện
+
+Mã
+Màn hình
+Nền tảng
+UC
+Nội dung chính / Ghi chú
+NHÓM 1: ADMIN (WEB ADMIN/MANAGER)
+1.1 Tài khoản và bảo mật
+AD-01
+Đăng nhập Admin/Manager
+Web
+UC01
+Admin đăng nhập bằng email/mật khẩu + 2FA; Manager có thể dùng email/mật khẩu hoặc Google. Hiển thị trạng thái khóa tạm khi sai nhiều lần.
+AD-02
+Nhập mã 2FA
+Web
+UC03
+Ô nhập mã TOTP 6 số; quy trình khôi phục theo khả năng Auth provider, không mặc định yêu cầu recovery code tự xây.
+AD-03
+Quên/đặt lại mật khẩu
+Web
+UC02
+Nhập email, đặt mật khẩu mới.
+AD-04
+Cài đặt tài khoản
+Web
+UC04, UC06
+Thêm công tắc giao diện sáng/tối.
+AD-05
+Cài đặt 2FA
+Web
+UC03
+Quét QR ứng dụng xác thực, xác nhận TOTP; hiển thị hướng dẫn khôi phục phù hợp Auth provider.
+AD-06
+Phiên và thiết bị đăng nhập
+Web
+UC04
+Danh sách thiết bị, đăng xuất từng thiết bị hoặc tất cả.
+1.2 Tenant/Store và người dùng
+AD-07
+Danh sách tenant
+Web
+UC07
+Tên store/tenant, trạng thái, Manager phụ trách, ngày tạo; bộ lọc.
+AD-08
+Tạo tenant
+Web
+UC07
+Biểu mẫu tạo tenant/store trong Shared DB: thông tin cửa hàng → store_settings mặc định → gán Manager. Không có bước tạo DB/migration/seed riêng.
+AD-09
+Chi tiết tenant
+Web
+UC07
+Trạng thái, thông tin cửa hàng và Manager; nút tạm ngưng/kích hoạt/xóa có xác nhận. Không hiển thị thông tin kết nối DB riêng.
+AD-10
+Cấu hình cửa hàng (tenant/store)
+Web
+UC10
+Cập nhật địa chỉ/tọa độ, giờ mở cửa, bán kính giao hàng và trạng thái vận hành. Tạo/xóa store thực hiện ở UC07.
+AD-11
+Cửa hàng của tôi
+Web
+UC10
+Manager xem và sửa thông tin store hiện tại trong phạm vi được phân quyền.
+AD-12
+Bộ chuyển cửa hàng
+Web
+UC11
+Hiển thị store hiện tại; chỉ cho chọn trong các store được gán. Đổi store cập nhật current_store_id cho toàn bộ trang.
+AD-13
+Quản lý người dùng
+Web
+UC08
+Màn chính, thêm, chi tiết; tạo Employee/Shipper và gán store.
+AD-14
+Quản lý vai trò
+Web
+UC09
+Màn chính và thêm; cập nhật bảng quyền theo ma trận mới.
+AD-15
+Quản lý nhà cung cấp
+Web
+UC12
+Màn chính và thêm; dữ liệu theo store, Admin phê duyệt hồ sơ đối tác.
+1.3 Danh mục, sản phẩm, giá, kho
+AD-16
+Quản lý danh mục
+Web
+UC13
+Màn chính và thêm mới; dữ liệu luôn theo store hiện tại.
+AD-17
+Quản lý sản phẩm
+Web
+UC14
+Màn chính và thêm mới; dữ liệu luôn theo store hiện tại.
+AD-18
+Quản lý lô hàng
+Web
+UC16
+Màn chính, thêm mới, tra cứu, hiển thị hạn sử dụng, nhãn cận hạn.
+AD-19
+Quản lý tồn kho
+Web
+UC16
+Màn chính và lịch sử giao dịch kho, hiển thị nhãn cảnh báo tồn thấp/dư thừa từ AI.
+AD-20
+Quản lý giá
+Web
+UC15
+Màn chính, thêm giá mới, chỉnh sửa.
+1.4 Đơn hàng và giao vận
+AD-21
+Quản lý đơn hàng
+Web
+UC17
+Màn chính và chi tiết; thêm nút phân công shipper, trạng thái cập nhật thời gian thực.
+AD-22
+Quản lý giao hàng
+Web
+UC17
+Màn chính và chi tiết; thêm ảnh minh chứng, thu COD, vị trí shipper.
+AD-23
+Phân công shipper
+Web
+UC18
+Danh sách đơn chờ, shipper sẵn sàng, gợi ý theo khoảng cách.
+AD-24
+Bản đồ giao hàng thời gian thực
+Web
+UC17
+Vị trí các shipper và đơn đang giao.
+AD-25
+Cấu hình phí vận chuyển
+Web
+UC19
+Bậc giá theo km, phí tối thiểu, ngưỡng miễn phí; xem thử phí.
+AD-26
+Đối soát COD
+Web
+UC37
+Tiền COD theo shipper và theo ngày.
+1.5 Khiếu nại, nội dung, báo cáo
+AD-27
+Quản lý khiếu nại
+Web
+UC21
+Màn chính và chi tiết; hiển thị nhãn phân loại và mức ưu tiên do AI gắn.
+AD-28
+Green Creator (kiểm duyệt nội dung)
+Web
+UC20
+Màn chính, chi tiết bài đăng, tạo bài đăng mới.
+AD-29
+Dashboard
+Web
+UC23
+Hiển thị theo store đang chọn; thêm bộ chuyển store, thêm widget "cảnh báo tồn/cận hạn".
+AD-30
+Dashboard hợp nhất các store
+Web
+UC23
+Tổng hợp và so sánh các store mà Manager/Admin được phân quyền.
+AD-31
+Báo cáo tài chính
+Web
+UC23
+Lọc theo store và xem hợp nhất các store được phân quyền.
+AD-32
+Phân tích khách hàng
+Web
+UC22
+Lọc theo store và xem hợp nhất trong phạm vi quyền.
+1.6 Nhật ký và bảo mật
+AD-33
+Nhật ký audit
+Web
+UC24
+Danh sách, bộ lọc theo người dùng, thời gian, đối tượng.
+AD-34
+Chi tiết nhật ký
+Web
+UC24, UC26
+So sánh dữ liệu trước/sau; replay/undo chỉ hiển thị cho thao tác allowlist và ở phạm vi mở rộng.
+AD-35
+Cảnh báo bảo mật
+Web
+UC25
+Danh sách cảnh báo đăng nhập bất thường, trạng thái xử lý.
+AD-36
+Cấu hình quy tắc cảnh báo
+Web
+UC25
+Ngưỡng, sự kiện nhạy cảm, kênh nhận cảnh báo.
+1.7 AI và điểm thưởng
+AD-37
+Dashboard AI tồn kho & khuyến mãi
+Web
+UC27, UC28
+Danh sách cảnh báo tồn thấp/cận hạn, biểu đồ nhu cầu dự báo, danh sách đề xuất khuyến mãi (mức giảm, lý do, kết quả kỳ vọng), nút chấp nhận/chỉnh sửa/từ chối. Ghi rõ nguồn dữ liệu và độ chính xác.
+AD-38
+Kho tri thức chatbot
+Web
+UC29
+Danh sách câu hỏi thường gặp và chính sách, thêm/sửa.
+AD-39
+Nhật ký hội thoại chatbot
+Web
+UC29
+Xem hội thoại để cải thiện câu trả lời.
+AD-40
+Quy tắc tích điểm và hạng
+Web
+UC31
+Tỷ lệ tích điểm, ngưỡng hạng.
+AD-41
+Quản lý voucher
+Web
+UC31
+Tạo voucher, giới hạn thời gian và số lượng.
+AD-42
+Quản lý chương trình khuyến mãi
+Web
+
+
+anh sách, chi tiết, tạo thủ công hoặc từ đề xuất AI, thời gian, trạng thái
+NHÓM 2: SHIPPER (MOBILE SHIPPER)
+SH-01
+Đăng nhập
+Mobile
+UC01, UC02
+Email/mật khẩu hoặc Google; liên kết quên mật khẩu.
+SH-02
+Nhập mã 2FA
+Mobile
+UC03
+Ô nhập 6 số.
+SH-03
+Trang chủ
+Mobile
+UC32
+Công tắc sẵn sàng nhận đơn, thống kê trong ngày, đơn đang xử lý.
+SH-04
+Đề nghị đơn mới
+Mobile
+UC33
+Thông tin đơn rút gọn, khoảng cách, đếm ngược; nút nhận/từ chối. Cần nổi bật vì phải phản hồi nhanh.
+SH-05
+Danh sách đơn đang giao
+Mobile
+UC34
+Thứ tự các điểm giao, trạng thái từng điểm.
+SH-06
+Bản đồ lộ trình đa điểm
+Mobile
+UC34
+Lộ trình, vị trí hiện tại, dẫn đường; chạy nền để gửi vị trí (cần xin quyền vị trí chạy nền).
+SH-07
+Chi tiết điểm giao
+Mobile
+UC34, UC36
+Thông tin khách, hàng cần giao, số tiền COD, gọi hoặc nhắn khách.
+SH-08
+Xác nhận giao hàng
+Mobile
+UC35
+Chụp ảnh minh chứng, nhập OTP, xác nhận thu COD.
+SH-09
+Giao thất bại
+Mobile
+UC35
+Chọn lý do, ảnh tùy chọn.
+SH-10
+Lịch sử giao hàng
+Mobile
+UC37
+Danh sách đơn đã giao, lọc theo ngày.
+SH-11
+Đối soát COD và thu nhập
+Mobile
+UC37
+Tiền đã thu, đã nộp, còn lại.
+SH-12
+Trung tâm thông báo
+Mobile
+UC05
+Đơn mới, thay đổi đơn.
+SH-13
+Hồ sơ và phương tiện
+Mobile
+UC04
+Thông tin cá nhân, biển số xe.
+SH-14
+Cài đặt
+Mobile
+UC04, UC06
+Bảo mật, thiết bị đăng nhập, giao diện, quyền vị trí.
+NHÓM 3: CUSTOMER (WEB CLIENT VÀ MOBILE CUSTOMER)
+3.1 Tài khoản và cài đặt
+CU-01
+Đăng nhập
+Web, Mobile
+UC01
+Thêm nút Google, bước nhập 2FA, thông báo bị khóa tạm.
+CU-02
+Đăng ký
+Web, Mobile
+UC38
+Thêm đăng ký bằng Google.
+CU-03
+Quên/đặt lại mật khẩu
+Web, Mobile
+UC02
+Nhập email, thông báo đã gửi liên kết.
+CU-04
+Nhập mã 2FA
+Web, Mobile
+UC03
+Ô nhập mã TOTP 6 số; quy trình khôi phục theo Auth provider.
+CU-05
+Profile / Thông tin cá nhân
+Web, Mobile
+UC04
+Gộp hai màn hình Profile và Thông tin cá nhân của Đồ án 1 nếu thấy hợp lý.
+CU-06
+Đổi mật khẩu
+Web, Mobile
+UC04
+Giữ nguyên.
+CU-07
+Bảo mật tài khoản
+Web, Mobile
+UC03, UC04
+Bật/tắt 2FA, danh sách thiết bị đăng nhập, đăng xuất tất cả.
+CU-08
+Khóa tài khoản
+Web
+UC04
+Giữ nguyên.
+CU-09
+Cài đặt chung
+Web, Mobile
+UC05, UC06
+Light/Dark mode (Core), bật/tắt từng loại thông báo. Push token chỉ đăng ký trên thiết bị Mobile hỗ trợ.
+CU-10
+Trung tâm thông báo
+Mobile
+UC05
+Danh sách thông báo, đánh dấu đã đọc.
+CU-11
+Splash / Giới thiệu
+Mobile
+—
+Giới thiệu ngắn ba giá trị Tiện lợi - Minh bạch - Tương tác; xin quyền vị trí và thông báo kèm lời giải thích.
+3.2 Cửa hàng, sản phẩm, QR
+CU-12
+Chọn cửa hàng
+Web, Mobile
+UC40
+Danh sách và bản đồ store, khoảng cách, giờ mở cửa; đổi được sau.
+CU-13
+Trang chủ
+Web, Mobile
+UC39
+Hiển thị theo store đã chọn; thêm lối vào chatbot và GreenCreator AI. Thêm nhãn khuyến mãi và giá giảm.
+CU-14
+Danh sách danh mục
+Web, Mobile
+UC39
+Giữ nguyên.
+CU-15
+Sản phẩm trong danh mục
+Web, Mobile
+UC39
+Lọc theo chứng chỉ, khoảng giá, tìm kiếm. 
+CU-16
+Chi tiết sản phẩm
+Web, Mobile
+UC39, UC48
+Hiển thị tồn kho theo store, lô, hạn dùng, đánh giá.
+CU-17
+Quét QR
+Web, Mobile
+UC41
+Dùng camera thật; xử lý khi từ chối quyền; hiển thị trạng thái kiểm tra checksum/tính toàn vẹn. Chữ ký số nâng cao là Extension.
+3.3 Giỏ hàng và thanh toán
+CU-18
+Giỏ hàng
+Web, Mobile
+UC43
+Giữ ghi chú “Đi chợ hộ”; đồng bộ giỏ hàng giữa Web và App.
+CU-19
+Sổ địa chỉ
+Web, Mobile
+UC42
+Danh sách địa chỉ, đặt mặc định.
+CU-20
+Chọn địa chỉ trên bản đồ
+Web, Mobile
+UC42
+Ghim vị trí, tìm kiếm địa chỉ, xác nhận tọa độ.
+CU-21
+Thanh toán
+Web, Mobile
+UC43, UC44
+Thêm phí vận chuyển theo khoảng cách (hiển thị cách tính), voucher/điểm. Thêm hiển thị giá khuyến mãi áp dụng
+CU-22
+Kết quả thanh toán
+Web, Mobile
+UC44
+Thành công, thất bại, đang chờ cổng thanh toán.
+3.4 Đơn hàng
+CU-23
+Danh sách đơn hàng
+Web, Mobile
+UC45
+Tab theo trạng thái.
+CU-24
+Chi tiết đơn hàng
+Web, Mobile
+UC45, UC46
+Mốc thời gian trạng thái, thông tin shipper khi đang giao.
+CU-25
+Theo dõi shipper trên bản đồ
+Web, Mobile
+UC46, UC36
+Vị trí thời gian thực, thời gian dự kiến, nút liên hệ shipper.
+CU-26
+Đơn đặt định kỳ
+Web, Mobile
+UC47
+Thêm tạm dừng/tiếp tục; hiển thị trên Mobile.
+CU-27
+Lịch sử giao dịch
+Web, Mobile
+UC45
+Giữ nguyên.
+CU-28
+Đánh giá sản phẩm
+Web, Mobile
+UC48
+Giữ nguyên, thêm vào Mobile.
+CU-29
+Khiếu nại và phản hồi
+Web, Mobile
+UC49
+Gộp hai màn Khiếu nại và Phản hồi/Khiếu nại của Đồ án 1; chọn đơn, mô tả, ảnh minh chứng.
+3.5 Cộng đồng (Green Creator)
+CU-30
+Green Creator - bảng tin
+Web, Mobile
+UC50
+Bài viết, video, bộ lọc.
+CU-31
+Chi tiết bài đăng
+Web, Mobile
+UC50
+Nội dung, tương tác, bình luận.
+CU-32
+Tạo bài đăng
+Web, Mobile
+UC50
+Soạn bài, tải ảnh/video.
+3.6 AI và điểm thưởng
+CU-33
+Chatbot
+Web, Mobile
+UC51
+Hội thoại, gợi ý câu hỏi nhanh, nút chuyển cho nhân viên khi chatbot không trả lời được.
+CU-34
+GreenCreator AI - nhập nguyên liệu
+Web, Mobile
+UC52
+Nhập nguyên liệu hoặc lấy từ giỏ hàng, chọn số khẩu phần.
+CU-35
+GreenCreator AI - gợi ý và công thức
+Web, Mobile
+UC52
+Danh sách gợi ý, chi tiết công thức, nút thêm nguyên liệu còn thiếu vào giỏ.
+CU-36
+Điểm thưởng và hạng
+Web, Mobile
+UC53
+Số điểm, hạng, lịch sử tích điểm.
+CU-37
+Đổi thưởng / voucher
+Web, Mobile
+UC53
+Danh sách voucher, đổi điểm.
+ĐẠI HỌC QUỐC GIA TP. HỒ CHÍ MINH
+TRƯỜNG ĐẠI HỌC
+CÔNG NGHỆ THÔNG TIN 
+CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
+Độc Lập - Tự Do - Hạnh Phúc
+
+
+ĐỀ CƯƠNG CHI TIẾT
+
+TÊN TIẾNG VIỆT: GreenPlus v2.0- Ứng dụng chợ số thông minh cho thực phẩm sạch
+TÊN TIẾNG ANH: GreenPlus v2.0 - Smart E-Grocery Platform for Organic Produce
+Cán bộ hướng dẫn: ThS. Trần Anh Dũng
+Thời gian thực hiện: Từ tháng 09/2026 đến tháng 12/2026
+Sinh viên thực hiện:
+Nguyễn Thị Thanh Sương - 22521268
+Huỳnh Hữu Nghĩa - 23521011
+Nội dung đề tài:
+Lý do tiếp tục phát triển đề tài đề tài
+Kế thừa và khắc phục giới hạn của nền tảng Web: Ở Đồ án 1, hệ thống GreenPlus đã giải quyết tốt bài toán đi chợ thông minh trên nền tảng Web. Tuy nhiên, Web Client thiếu khả năng tận dụng phần cứng thiết bị (Camera, Push Notifications realtime) để giữ chân người dùng. Việc chuyển đổi và mở rộng sang Native Mobile App (iOS/Android) bằng Flutter là bước tiến tất yếu để tăng mức độ tương tác, điều phối giao vận và cá nhân hóa trải nghiệm.
+Mở rộng mô hình kinh doanh sang Chuỗi chi nhánh (Multi-branch): Qua thực tế vận hành Đồ án 1, nhóm nhận thấy nhu cầu thực tế của các doanh nghiệp thực phẩm không chỉ dừng lại ở mô hình kết nối nông dân đơn lẻ (Farmer Hub), mà cần khả năng mở rộng theo chuỗi cửa hàng/chi nhánh (nhượng quyền hoặc mở rộng quy mô kinh doanh). Do đó, việc nâng cấp kiến trúc hệ thống sang Multi-tenant (Database-per-Tenant) là yêu cầu cốt lõi để phân tách dữ liệu, báo cáo độc lập cho từng chi nhánh mà vẫn đảm bảo quản lý tập trung.
+Tăng cường tính minh bạch và chống gian lận dữ liệu: Dù hệ thống mã QR truy xuất nguồn gốc đã có từ Đồ án 1, nhưng dữ liệu lưu trên CSDL vẫn có rủi ro bị can thiệp. Ở Đồ án 2, nhóm tập trung nâng cấp cơ chế bảo mật dữ liệu bằng hệ thống Advanced Logging (lưu vết kiểm toán), kết hợp kiểm tra tính toàn vẹn (checksum) và ký số dữ liệu QR nhằm đảm bảo tính minh bạch, phát hiện chỉnh sửa bất thường và ngăn chặn gian lận.
+Tối ưu hóa lợi nhuận và nâng tầm trải nghiệm bằng AI: Trong bối cảnh chuỗi cung ứng nông sản thường xuyên biến động, việc tích hợp AI kiểm soát tồn kho, theo dõi hạn sử dụng và phân tích lịch sử mua hàng sẽ giúp các chủ cửa hàng (Manager) chủ động thiết lập chiến lược khuyến mãi linh hoạt, giảm tỷ lệ hao hụt. Đồng thời, việc tích hợp trợ lý gợi ý thực đơn (GreenCreator AI) và AI Chatbot CSKH 24/7 sẽ giúp nâng cao trải nghiệm mua sắm, biến ứng dụng thành một hệ sinh thái chăm sóc sức khỏe dinh dưỡng thay vì chỉ là nơi mua bán đơn thuần.
+Mục tiêu
+Nâng cấp toàn diện Kiến trúc hệ thống và Cơ sở dữ liệu:
+Chuyển đổi sang mô hình Multi-tenancy (Database-per-Tenant) kết hợp Catalog DB trung tâm, đảm bảo bảo mật và tối ưu hóa hiệu năng truy vấn cho từng chi nhánh.
+Áp dụng Connection Pooling để chống quá tải DB.
+Tái cấu trúc mã nguồn (Refactoring) bằng các Design Patterns nâng cao (Builder, Decorator, Strategy, Registry, Chain of Responsibility, Command, Template Method).
+Tăng cường Bảo mật và Định danh người dùng:
+Triển khai hệ thống bảo mật đa lớp với OAuth2, 2FA, JWT Refresh token và cơ chế chống Brute-force (Rate Limiting).
+Xây dựng hệ sinh thái Đa nền tảng (Cross-platform):
+Phát triển ứng dụng Mobile chuyên dụng cho Shipper và Khách hàng bằng framework Flutter, phát hành thực tế trên Google Play.
+Tích hợp các công nghệ thông minh và AI:
+Phát triển hệ thống Trợ lý thực đơn (GreenCreator AI) tự động đề xuất công thức nấu ăn.
+Triển khai mô hình Machine Learning kiểm soát tồn kho, theo dõi hạn sử dụng và phân tích lịch sử mua hàng để đề xuất chiến lược khuyến mãi (AI Inventory & Dynamic Promotion).
+Tích hợp AI Chatbot hỗ trợ CSKH 24/7.
+Tối ưu Vận hành & Trải nghiệm (UX/UI):
+Tích hợp API bản đồ tính phí vận chuyển theo khoảng cách thực tế.
+Hệ thống tích điểm thành viên (Loyalty Points) và cá nhân hóa giao diện (Light/Dark mode).
+Phạm vi
+Nền tảng hỗ trợ:
+Web Admin & Manager (Next.js): Hệ thống quản trị tập trung dành cho quản trị viên và chủ các chuỗi cửa hàng (hỗ trợ quản lý đa chi nhánh).
+Web Client (Next.js): Phiên bản web hỗ trợ khách hàng mua sắm thực phẩm đa nền tảng.
+Mobile App Client (Flutter): Ứng dụng mua sắm trên thiết bị di động (Android/iOS) cho khách hàng.
+Mobile App Shipper (Flutter): Ứng dụng điều phối giao vận dành riêng cho nhân viên giao hàng.
+Chức năng chính của hệ thống được nâng cấp:
+Hệ thống Quản trị & Vận hành (Web Admin/Manager):
+Quản lý chuỗi chi nhánh (Multi-branch): Phân tách và hiển thị báo cáo doanh thu, kho bãi, tệp khách hàng riêng biệt cho từng chi nhánh/cửa hàng.
+Logging linh hoạt (Advanced Logging): Áp dụng mẫu thiết kế để ghi vết mọi thao tác thay đổi dữ liệu, luồng xử lý tự động phân loại và cảnh báo vi phạm bảo mật.
+Tính phí vận chuyển động: Tích hợp API bản đồ (Google Maps/Mapbox) để tính phí giao hàng chính xác dựa trên tọa độ GPS thực tế.
+AI Kiểm soát tồn kho & Khuyến mãi (AI Inventory & Dynamic Promotion): Bảng dashboard riêng cung cấp dữ liệu phân tích tồn kho, hạn sử dụng sản phẩm và lịch sử mua hàng của khách để hỗ trợ thiết lập chiến lược khuyến mãi linh hoạt.
+Hệ thống Giao vận (Shipper Mobile App):
+Bản đồ định tuyến: Tối ưu hóa lộ trình giao hàng đa điểm.
+Cập nhật trạng thái Realtime: Tương tác trực tiếp với khách hàng và quản lý kho qua ứng dụng.
+Hệ thống Khách hàng (Web/App Client):
+Trợ lý AI GreenCreator: Phân tích giỏ hàng hoặc nguyên liệu đang tìm kiếm để tự động sinh ra các gợi ý mâm cơm dinh dưỡng và hướng dẫn nấu.
+AI Chatbot: Tự động phân loại khiếu nại, giải đáp thắc mắc về đơn hàng, chính sách đổi trả.
+Hệ thống Loyalty: Tích lũy điểm thưởng qua mỗi đơn hàng và qua các hoạt động tương tác cộng đồng.
+Cá nhân hóa giao diện: Chuyển đổi Theme màu sắc (Dark/Light).
+Kiến trúc & Bảo mật (Backend/DevOps):
+Quản lý Multi-tenant tự động hóa định tuyến CSDL.
+Đăng nhập một chạm (Social Login) và 2FA.
+Đối tượng sử dụng
+Quản trị viên hệ thống (Admin): Ngoài các quyền cũ, Admin giờ đây quản lý hệ thống phân tán Multi-tenant, cấu hình tập trung các chuỗi chi nhánh, giám sát log hệ thống (qua hệ thống cảnh báo Observer), và kiểm soát bảo mật (phát hiện đăng nhập bất thường). 
+Chủ cửa hàng/Chi nhánh (Manager): Được cung cấp không gian quản trị độc lập (Tenant riêng). Manager sử dụng các công cụ AI để lên chiến lược tồn kho, phân tích hiệu suất chi nhánh của mình qua các báo cáo thống kê chuyên sâu. 
+Nhân viên giao hàng (Shipper): Sử dụng ứng dụng Mobile riêng biệt (Flutter app) để tiếp nhận đơn, sử dụng bản đồ điều hướng thông minh, cập nhật trạng thái giao hàng tức thời và liên lạc trực tiếp với khách. 
+Khách mua hàng (Customer): Trải nghiệm hệ sinh thái liền mạch giữa Web và Mobile App. Khách hàng được phục vụ bởi AI Chatbot, sử dụng AI Assistant để lên thực đơn, tùy biến giao diện mua sắm và tham gia vào hệ thống tích lũy điểm thưởng (Loyalty). 
+Phương pháp thực hiện
+Tìm hiểu công nghệ mở rộng:
+Mobile App: Flutter (Dart).
+Database: PostgreSQL (Kiến trúc Multi-tenant Database-per-Tenant) với Supabase.
+Deployment: Google Play Store (App Mobile)
+Tái cấu trúc mã nguồn (Refactoring) & Thiết kế Kiến trúc:
+Sử dụng Builder Pattern: Cấu trúc hóa các query chuỗi hoặc URL phức tạp.
+Sử dụng Decorator Pattern: Bọc các component hoặc service để thêm tính năng (như logging, authentication) mà không phá vỡ logic cốt lõi.
+Sử dụng Strategy + Registry Pattern: Module hóa các phương thức thanh toán, phương thức giao hàng.
+Sử dụng Chain of Responsibility, Command, Template Method: Hoàn thiện module hệ thống Logging linh hoạt và có khả năng truy xuất lịch sử (replay) thao tác.
+Phát triển CSDL Multi-Tenant: Thiết kế Catalog DB để ánh xạ thông tin kết nối, áp dụng cơ chế Connection Pooling để tái sử dụng kết nối từ ứng dụng đến hệ thống PostgreSQL.
+Phát triển Mobile App: Áp dụng framework Flutter với kiến trúc phân tầng (Clean Architecture), tích hợp Realtime qua WebSockets.
+Tích hợp Trí tuệ Nhân tạo: Triển khai các microservices Python/FastAPI nhỏ để chạy mô hình và tích hợp các API LLM (OpenAI/Gemini) cho tính năng Chatbot và GreenCreator AI.
+Kiểm thử Toàn diện (Testing Strategy):
+Unit Test (Jest, Vitest, Flutter Test): Kiểm thử logic nghiệp vụ độc lập.
+Integration Test (Postman, Supertest): Đảm bảo luồng dữ liệu đa module hoạt động trơn tru.
+Automated & E2E Test (Cypress, Playwright, Flutter Integration Test): Tự động hóa kịch bản người dùng.
+Nền tảng công nghệ
+Thiết kế UI/UX: Figma
+Frontend Web:
+Next.js 14/15 (App Router): Framework kiến trúc & Rendering 
+Zustand: Quản lý dữ liệu từ Server (Server-state) 
+TanStack Query v5: Quản lý trạng thái Client (Client-state)
+Tailwind CSS: Styling & Responsive Design
+Shadcn/UI: Hệ thống Component tái sử dụng
+Frontend Mobile:
+Flutter (Dart)
+Backend & API server: Cơ sở dữ liệu
+Cơ sở dữ liệu: PostgreSQL (Kiến trúc Multi-tenant Database-per-Tenant) với Supabase.
+Microservices AI: Python, FastAPI, Docker (Phục vụ mô hình AI và tích hợp LLM).
+Bảo mật & Định danh: Supabase Auth (OAuth2, 2FA, JWT), Rate Limiting.
+Realtime & Lưu trữ: Supabase Realtime, Supabase Storage.
+Quản lý kết nối: Connection Pooling (PgBouncer/Supavisor).
+Công cụ khác:
+CI/CD: GitHub Actions tự động hóa kiểm thử và triển khai. 
+Deployment: Vercel (Web frontend), Google Play Store (App Mobile), Docker. 
+Observability: Sentry (Theo dõi lỗi Runtime, Crash App), Better Stack (Theo dõi Uptime, Logs). 
+Kết quả mong đợi
+Về Kiến trúc Hệ thống & Mã nguồn
+Kiến trúc Multi-tenant: Chuyển đổi thành công sang mô hình Database-per-Tenant, giúp cô lập dữ liệu từng chi nhánh, tối ưu hiệu năng truy xuất PostgreSQL và sẵn sàng mở rộng quy mô (scale) không giới hạn.
+Mã nguồn "Clean Code": Áp dụng triệt để Design Patterns (Strategy, Decorator, Builder...) để tách biệt logic nghiệp vụ, triệt tiêu "code smell", giúp hệ thống dễ dàng bảo trì và mở rộng module mới.
+Về Bảo mật & Quản trị Rủi ro
+Bảo mật đa lớp: Bảo vệ dữ liệu tuyệt đối qua xác thực OAuth2, 2FA và cơ chế xoay vòng JWT.
+Ngăn chặn tấn công & Giám sát: Tích hợp Rate Limiting vô hiệu hóa tấn công brute-force, kết hợp Advanced Logging ghi vết các thao tác nhạy cảm để phát hiện và cảnh báo bất thường tức thời.
+Về Hệ sinh thái Đa nền tảng
+Khép kín vòng đời O2O: Phát hành thành công 2 ứng dụng di động độc lập hoạt động mượt mà thực tế (Customer App & Shipper App).
+Đồng bộ Real-time: Đảm bảo nhất quán dữ liệu 100% qua WebSockets giữa nền tảng Web và App, đặc biệt ở các trạng thái tồn kho, thao tác giỏ hàng và định vị tọa độ giao nhận.
+Về Ứng dụng AI & Trải nghiệm Người dùng
+AI trợ lý thông minh: Tích hợp GreenCreator gợi ý thực đơn từ nguyên liệu và AI Chatbot hỗ trợ 24/7, giúp tăng mức độ tương tác, tỷ lệ chốt đơn và giữ chân khách hàng.
+AI Kiểm soát tồn kho & Khuyến mãi (ML): Cung cấp mô hình phân tích tồn kho, hạn sử dụng và lịch sử mua hàng, hỗ trợ Manager thiết lập chiến lược khuyến mãi linh hoạt và giảm rủi ro hàng tồn/hết hạn.
+Về Quy trình Phát triển (DevOps & Testing)
+Chuẩn hóa CI/CD: Vận hành trơn tru luồng tự động kiểm thử và triển khai liên tục lên Vercel và Google Play mà không gây gián đoạn dịch vụ.
+Bao phủ Test tự động: Hệ thống được bảo vệ bằng các kịch bản Unit Test, Integration Test và E2E Test, giảm thiểu tối đa lỗi hồi quy (regression bugs).
+Kế hoạch thực hiện:
+Giai đoạn
+Thời gian
+Công việc
+Kết quả
+Phân tích & Thiết kế kiến trúc v2.0 
+28/09 – 04/10/2026 
+Nghiên cứu yêu cầu nâng cấp. Thiết kế lại UI/UX cho Mobile App trên Figma. Thiết kế kiến trúc Multi-tenant và sơ đồ luồng dữ liệu mới. 
+Tài liệu đặc tả yêu cầu v2.0, bản thiết kế Figma (App & Web), sơ đồ kiến trúc hệ thống và ERD mới. 
+Tái cấu trúc (Refactoring) & CSDL 
+05/10 – 11/10/2026 
+Áp dụng Design Patterns (Builder, Decorator, Strategy...) để tối ưu mã nguồn Web hiện tại. Thiết lập Multi-tenant DB, Connection Pooling trên Supabase. Tích hợp Advanced Logging. 
+Mã nguồn Web được tối ưu (Clean Code), hạ tầng CSDL sẵn sàng cho việc mở rộng đa chi nhánh. 
+Phát triển Mobile App (Khung sườn & Core)
+12/10 - 1/11/2026
+Dùng Flutter xây dựng giao diện và khung sườn luồng tính năng cốt lõi cho Customer App (Mua sắm) và Shipper App (Nhận đơn). Cấu hình luồng giỏ hàng và danh mục.
+Hai ứng dụng Mobile cơ bản có thể chạy giả lập, hoàn thiện luồng đăng nhập và giỏ hàng. 
+Tích hợp API, Định danh & Đồng bộ Real-time
+2/11 - 15/11/2026
+Tích hợp API Bản đồ (Google Maps/Mapbox) định tuyến cho Shipper. Cấu hình WebSockets (Supabase Realtime) đồng bộ trạng thái đơn hàng xuyên suốt Web và App. 
+Luồng giao vận hoạt động mượt mà, định vị và phí ship tính chuẩn xác, dữ liệu đồng bộ Real-time. 
+Phát triển AI & Tính năng nâng cao 
+16/11 - 29/11/2026
+Triển khai Microservices Python/FastAPI: Huấn luyện và tích hợp mô hình AI kiểm soát tồn kho, xem hạn và phân tích lịch sử mua để đề xuất chiến lược khuyến mãi. Tích hợp AI Chatbot và Trợ lý thực đơn GreenCreator AI
+Các tính năng AI hoạt động thực tế trên ứng dụng, đưa ra gợi ý thực đơn, đề xuất khuyến mãi và cảnh báo tồn kho/hạn sử dụng chính xác.
+Kiểm thử Toàn diện & CI/CD 
+30/11 - 13/12/2026
+Viết kịch bản kiểm thử (Unit, Integration, E2E Test) trên Jest/Flutter Test. Cấu hình CI/CD (GitHub Actions). Kiểm tra bảo mật (Rate Limiting) và hiệu năng đa chi nhánh.
+Hệ thống đạt độ ổn định cao, không có lỗi nghiêm trọng (Critical Bugs), tự động hóa luồng Deploy. 
+Triển khai & Viết Báo cáo 
+14/12 - 26/12/2026
+Đưa Web lên Vercel, đưa App lên Google Play (thử nghiệm). Hoàn thiện tài liệu, quay video demo hệ thống và chuẩn bị slide bảo vệ đồ án. 
+Sản phẩm Public, báo cáo hoàn chỉnh sẵn sàng cho buổi bảo vệ đồ án. 
+
+Hướng phát triển đề tài
+Ứng dụng công nghệ Chuỗi khối (Blockchain Traceability 2.0): Nâng cấp hệ thống lưu vết audit log hiện tại lên nền tảng Blockchain nhằm đảm bảo toàn bộ thông tin từ khâu gieo trồng, thu hoạch đến vận chuyển đạt độ minh bạch tuyệt đối và không thể đảo ngược/sửa đổi.
+Mở rộng mô hình Franchise (Nhượng quyền thương mại): Phát triển nền tảng Multi-tenant cho phép mở rộng cho nhiều chuỗi cửa hàng/thương hiệu thực phẩm sạch khác nhau kinh doanh độc lập trên cùng một hệ thống nền tảng.
+Tích hợp công nghệ Thực tế tăng cường & Thực tế ảo (AR/VR):
+Trải nghiệm AR Food Lab: Cho phép người dùng quét sản phẩm thực tế bằng camera điện thoại để hiển thị mô hình 3D của nông trại sản xuất hoặc hiển thị lớp thông tin dinh dưỡng (Nutrition Layer) trực quan.
+Virtual Farm Tour (VR 360): Kết nối VR 360 cho phép khách hàng "tham quan ảo" quy trình canh tác thực tế tại các nông trại đối tác ngay tại nhà.
+Trợ lý AI giọng nói & Tích hợp IoT:
+AI Smart Kitchen Assistant (Voice): Tích hợp giáo viên/trợ lý ảo hướng dẫn nấu ăn bằng giọng nói, giúp người dùng theo dõi công thức trong bếp mà không cần thao tác cảm ứng bằng tay.
+Smart Subscription & Tủ lạnh thông minh: Kết nối với các thiết bị tủ lạnh thông minh IoT để tự động nhận biết nguyên liệu sắp hết và đề xuất danh sách đi chợ theo gói đăng ký định kỳ.
+Kết nối Doanh nghiệp & Chứng chỉ Xanh (Green Certification): Cấp chứng chỉ số cho người dùng có đóng góp tích cực cho cộng đồng sống xanh, mở ra cơ hội kết nối việc làm hoặc ưu đãi từ các doanh nghiệp thực phẩm đối tác.
+
+Xác nhận của CBHD
+(Ký tên và ghi rõ họ tên)
+TP. HCM, ngày 13 tháng 09 năm 2026
+Nhóm Sinh viên
+(Ký tên và ghi rõ họ tên)
+
+
+
+
+Sinh viên 1
+Sinh viên 2
+ThS. Trần Anh Dũng
+Nguyễn Thị Thanh Sương
+Huỳnh Hữu Nghĩa
+
+
+
+Hướng đi mới tôi muốn đi khi deploy vercel
+Thêm 1 trang mới:
+Admin: 3000
+Manager/Employee: 3001
+Shipper: 3002
+Customer: 3003
+
+Admin shared trong code/giữa supabase online và docker
+và chuyên dùng để kiểm soát các metric chung/chuyển đổi giữa docker và supabase online mà kkhoong cần cấu hình ngoaif/đổi lại biến
+nói chung scan và sửa lại hết
+

@@ -349,26 +349,28 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
         if(!Array.isArray(records)||records.length!==1)return json(res,404,{error:'Tenant not active'});
         const route=canonicalRoute(records[0],store);
         const rpc=async(name,data)=>{const r=await fetcher(route.url+'rpc/'+name,{method:'POST',headers:{Authorization:`Bearer ${businessJwt(route,actor,policy.portal,jwtSecret)}`,'Content-Type':'application/json','Content-Profile':route.schema,'Accept-Profile':route.schema},body:JSON.stringify(data),redirect:'error',signal:AbortSignal.timeout(8000)});if(!r.ok){let detail;try{detail=await r.json();}catch{}throw Object.assign(Error('Canonical business action rejected'),{rpcCode:detail?.code});}return r.json();};
-        if(['checkout','checkout-selected','buy-now'].includes(op)){
+        if(['shipping-quote','checkout','checkout-selected','buy-now'].includes(op)){
           // Only a centrally owned saved address is accepted; the gateway, not the caller, calculates the fee.
           const rows=await lookup('gp_customer_addresses',{select:'id,user_id,address,latitude,longitude',id:`eq.${payload.addressId}`,user_id:`eq.${actor.userId}`,limit:'2'});
           if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==payload.addressId||rows[0].user_id!==actor.userId)return json(res,403,{error:'Address not owned'});
           const a=rows[0],destination={latitude:Number(a.latitude),longitude:Number(a.longitude)};
-          if(a.latitude===null||a.longitude===null||typeof a.address!=='string'||a.address.length<5||a.address.length>255)return json(res,400,{error:'Address unavailable'});
+          if(a.latitude==null||a.longitude==null||!Number.isFinite(destination.latitude)||!Number.isFinite(destination.longitude)||Math.abs(destination.latitude)>90||Math.abs(destination.longitude)>180||typeof a.address!=='string'||a.address.length<5||a.address.length>255)return json(res,400,{error:'Address unavailable'});
           const shipping=await rpc('gp_canonical_shipping',{});if(!shipping||typeof shipping!=='object'||Array.isArray(shipping))throw Error('Shipping configuration unavailable');
-          let quote;try{quote=quoteShipping(shipping.config,shipping.latitude==null||shipping.longitude==null?null:{latitude:Number(shipping.latitude),longitude:Number(shipping.longitude)},destination);}catch{return json(res,422,{error:'Shipping quote unavailable'});}
+          let quote;try{quote=quoteShipping(shipping.config,shipping.latitude==null||shipping.longitude==null?null:{latitude:Number(shipping.latitude),longitude:Number(shipping.longitude)},destination);}catch(error){return json(res,error instanceof RangeError?422:503,{error:'Shipping quote unavailable'});}
+          if(op==='shipping-quote')return json(res,200,{fee:quote.fee,distanceKm:quote.distance_km,distanceKind:quote.distance_kind,currency:quote.currency});
           const {addressId,...rest}=payload;payload={...rest,p_address:a.address,p_fee:quote.fee,p_lat:destination.latitude,p_lon:destination.longitude};
         }
         let result;try{result=await rpc(policy.rpc,payload);}catch(error){
+          if(op==='client-order-cancel'||op==='admin-order-status'){if(error?.rpcCode==='40001')return json(res,409,{error:'Reservation changed; refresh and retry',code:'ORDER_CONFLICT'});}
           if(op==='client-cart'){const status=error?.rpcCode==='P0002'?404:['22023','23514'].includes(error?.rpcCode)?400:503;return json(res,status,{error:status===404?'Cart item or product not found':status===400?'Cart request rejected':'Cart operation unavailable',code:status===404?'CART_NOT_FOUND':status===400?'INVALID_CART':'CART_UNAVAILABLE'});}
           if(['checkout','checkout-selected','buy-now'].includes(op)){const status=error?.rpcCode==='P0002'?404:error?.rpcCode==='40001'?409:error?.rpcCode==='P0001'?409:['22023','23514'].includes(error?.rpcCode)?400:503;return json(res,status,{error:status===404?'Selected product or cart item not found':status===409?'Stock changed during checkout; refresh and try again':status===400?'Checkout request rejected':'Checkout unavailable',code:status===404?'CHECKOUT_NOT_FOUND':status===409?'CHECKOUT_CONFLICT':status===400?'INVALID_CHECKOUT':'CHECKOUT_UNAVAILABLE'});}
           throw error;
         }
-        if(['delivery-status','shipper-delivery-detail','admin-delivery-detail','admin-delivery-assign','admin-delivery-status','client-order-detail','admin-order-detail','admin-order-status'].includes(op)&&result?.error){
+        if(['delivery-status','shipper-delivery-detail','admin-delivery-detail','admin-delivery-assign','admin-delivery-status','client-order-detail','client-order-cancel','client-order-note','admin-order-detail','admin-order-status'].includes(op)&&result?.error){
           const errors={not_found:[404,'DELIVERY_NOT_FOUND'],conflict:[409,'DELIVERY_CONFLICT'],invalid_transition:[409,op==='admin-order-status'?'INVALID_ORDER_TRANSITION':'INVALID_STATUS_TRANSITION'],invalid_status:[400,'INVALID_ORDER_STATUS'],order_not_delivering:[409,'ORDER_NOT_DELIVERING'],shipper_unavailable:[400,'SHIPPER_NOT_AVAILABLE']};
-          if(op==='client-order-detail')errors.not_found=[404,'ORDER_NOT_FOUND'];
+          if(['client-order-detail','client-order-note','client-order-cancel'].includes(op)){errors.not_found=[404,'ORDER_NOT_FOUND'];errors.conflict=[409,'ORDER_CONFLICT'];errors.invalid_transition=[409,'INVALID_ORDER_TRANSITION'];}
           if(['admin-order-detail','admin-order-status'].includes(op))errors.not_found=[404,'ORDER_NOT_FOUND'];
-          const update=['delivery-status','admin-delivery-assign','admin-delivery-status','admin-order-status'].includes(op);
+          const update=['client-order-note','client-order-cancel','delivery-status','admin-delivery-assign','admin-delivery-status','admin-order-status'].includes(op);
           const [status,code]=errors[result.error]??[503,update?'DELIVERY_UPDATE_FAILED':'DELIVERY_READ_FAILED'];
           return json(res,status,{error:['client-order-detail','admin-order-detail'].includes(op)?'Order unavailable':update?'Business operation rejected':'Delivery detail unavailable',code});
         }

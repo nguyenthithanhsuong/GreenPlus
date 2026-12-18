@@ -1,3 +1,6 @@
+import { AppError } from "../../core/errors";
+import { requireStorePermissionForUser } from "../../core/authorization";
+import { activeTenantScope } from "../../core/tenant-store";
 import { createServiceRoleSupabaseClient } from "../../core/supabase";
 import {OrderDetailRow, OrderItemRow, OrderListRow, OrderStatus, PaymentMethod, PaymentStatus} from "./order-tracking.types";
 
@@ -103,9 +106,30 @@ export class OrderTrackingRepository {
     return data ? this.toOrderDetailRow(data as OrderDbRow) : null;
   }
 
+  async cancelReservedOrder(orderId:string,note?:string):Promise<OrderDetailRow> {
+    const {data:order,error:readError}=await this.supabase.from("orders").select("order_id,store_id").eq("order_id",orderId).maybeSingle();
+    if(readError)throw new AppError("Không thể đọc đơn hàng",503);
+    if(!order)throw new AppError("Order not found",404);
+    const scope=activeTenantScope();
+    if(scope){
+      if(!scope.storeIds.includes(order.store_id))throw new AppError("Store access denied",403);
+      await requireStorePermissionForUser(scope.userId,order.store_id,"orders.update_status");
+    }
+    const {data,error}=await this.supabase.rpc("gp_cancel_reserved_order",{
+      p_order:orderId,p_store:order.store_id,p_customer:null,p_note:note??"",p_staff:true,
+    });
+    if(error)throw new AppError("Không thể hủy đơn hàng",error.code==="40001"?409:error.code==="22023"?400:503);
+    if(data?.error)throw new AppError(data.error==="not_found"?"Order not found":"Đơn đã giao, đã thanh toán hoặc cần đối soát tồn kho; không thể hủy",data.error==="not_found"?404:409);
+    if(data?.status!=="cancelled")throw new AppError("Invalid cancellation response",503);
+    const updated=await this.findOrderById(orderId);
+    if(!updated)throw new AppError("Order not found",404);
+    return updated;
+  }
+
   async updateOrderStatus(input: {
     orderId: string;
     status: OrderStatus;
+    expectedStatus: OrderStatus;
   }): Promise<OrderDetailRow | null> {
     const { data, error } = await this.supabase
       .from("orders")
@@ -114,6 +138,7 @@ export class OrderTrackingRepository {
         updated_at: new Date().toISOString(),
       })
       .eq("order_id", input.orderId)
+      .eq("status", input.expectedStatus)
       .select(
         "order_id,user_id,order_date,status,total_amount,delivery_address,delivery_fee,note,created_at,users(name,phone),payments(method,status),order_items(order_item_id,order_id,product_id,batch_id,quantity,price,products(name),note)",
       )
@@ -151,10 +176,10 @@ export class OrderTrackingRepository {
     const { error } = await this.supabase
       .from("orders")
       .update({
-        status: input.status,
         note: input.note?.trim() || null,
       })
-      .eq("order_id", input.orderId);
+      .eq("order_id", input.orderId)
+      .eq("status", input.status);
 
     if (error) {
       throw new Error(error.message);

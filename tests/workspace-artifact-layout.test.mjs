@@ -81,7 +81,7 @@ test('ports are consistent between dev, start, prewarm, Docker, nginx and CI', (
     assert.match(config.scripts.start,new RegExp(`-p ${port}$`));
     assert.match(read(`web-${name}/tsconfig.json`),new RegExp(`\\.cache/tsbuild/web-${name}\\.tsbuildinfo`));
     assert.match(read('scripts/prewarm-dev.mjs'),new RegExp(`folder: "web-${name}", port: ${port}`));
-    assert.match(read('nginx/nginx.conf'),new RegExp(`server web-${name}:${port};`));
+    assert.match(read('nginx/nginx.conf'),new RegExp(`server web-${name}:${port} resolve;`));
     assert.match(read(`web-${name}/Dockerfile`),new RegExp(`EXPOSE ${port}`));
   }
   for (const [name,port] of [['admin',3000],['shipper',3001],['client',3002]]) {

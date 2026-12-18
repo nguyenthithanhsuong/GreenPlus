@@ -2,7 +2,7 @@
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 BEGIN;
 SET LOCAL search_path = extensions, public, pg_catalog;
-SELECT plan(17);
+SELECT plan(29);
 SELECT ok(NOT has_function_privilege('anon','public.checkout_cart_with_coordinates(uuid,uuid,text,text,numeric,text,text,numeric,numeric)','EXECUTE'),'anon denied');
 SELECT ok(NOT has_function_privilege('authenticated','public.checkout_cart_with_coordinates(uuid,uuid,text,text,numeric,text,text,numeric,numeric)','EXECUTE'),'authenticated denied direct actor spoofing');
 SELECT ok(has_function_privilege('service_role','public.checkout_cart_with_coordinates(uuid,uuid,text,text,numeric,text,text,numeric,numeric)','EXECUTE'),'server allowed');
@@ -48,5 +48,23 @@ SELECT lives_ok($$SELECT pg_temp.gp_checkout()$$,'retry succeeds after injected 
 SELECT is((SELECT delivery_latitude FROM public.orders WHERE user_id=pg_temp.gp_id('customer')),10.1234567::numeric,'coordinates committed');
 SELECT is((pg_temp.gp_checkout()->>'order_id')::uuid,(SELECT order_id FROM public.orders WHERE user_id=pg_temp.gp_id('customer')),'same idempotency key returns same order');
 SELECT throws_ok($$SELECT pg_temp.gp_checkout(11,106)$$,'22023','checkout coordinates conflict or order not found','different coordinates denied');
+-- Atomic cancellation: scope, stock, payment, retries, and conflict checks.
+SELECT ok(NOT has_function_privilege('anon','public.gp_cancel_reserved_order(uuid,uuid,uuid,text,boolean)','EXECUTE'),'anonymous cannot cancel');
+SELECT ok(NOT has_function_privilege('authenticated','public.gp_cancel_reserved_order(uuid,uuid,uuid,text,boolean)','EXECUTE'),'authenticated cannot spoof actor');
+CREATE FUNCTION pg_temp.gp_cancel(store uuid DEFAULT NULL,customer uuid DEFAULT NULL) RETURNS jsonb LANGUAGE sql AS $$
+ SELECT public.gp_cancel_reserved_order((SELECT order_id FROM public.orders WHERE user_id=pg_temp.gp_id('customer')),coalesce(store,pg_temp.gp_id('store')),coalesce(customer,pg_temp.gp_id('customer')),'test',false)
+$$;
+SELECT is(pg_temp.gp_cancel(pg_temp.gp_id('other_store'))->>'error','not_found','wrong tenant cannot cancel');
+SELECT is(pg_temp.gp_cancel(NULL,pg_temp.gp_id('manager'))->>'error','not_found','wrong owner cannot cancel');
+UPDATE public.payments SET status='paid' WHERE store_id=pg_temp.gp_id('store');
+SELECT is(pg_temp.gp_cancel()->>'error','conflict','settled payment is not cancelled');
+UPDATE public.payments SET status='pending' WHERE store_id=pg_temp.gp_id('store');
+SELECT is((SELECT quantity_reserved FROM public.inventory WHERE inventory_id=pg_temp.gp_id('inventory')),2,'reservation remains before authorized cancel');
+SELECT is(pg_temp.gp_cancel()->>'status','cancelled','customer cancels own unpaid order');
+SELECT is((SELECT status::text FROM public.payments WHERE store_id=pg_temp.gp_id('store')),'cancelled','payment cancelled atomically');
+SELECT is((SELECT quantity_available FROM public.inventory WHERE inventory_id=pg_temp.gp_id('inventory')),10,'available stock restored');
+SELECT is((SELECT quantity_reserved FROM public.inventory WHERE inventory_id=pg_temp.gp_id('inventory')),0,'reservation released');
+SELECT is(pg_temp.gp_cancel()->>'status','cancelled','retry returns existing cancellation');
+SELECT is((SELECT quantity_available FROM public.inventory WHERE inventory_id=pg_temp.gp_id('inventory')),10,'retry never double-restocks');
 SELECT * FROM finish();
 ROLLBACK;

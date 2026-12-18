@@ -12,7 +12,11 @@ if (process.env.NODE_ENV === "development" && !process.env.GREENPLUS_ACCOUNT_ORI
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: resolve(process.cwd(), ".."),
-  reactCompiler: true,
+  reactCompiler: process.env.NODE_ENV !== "development",
+  experimental: {
+    turbopackFileSystemCacheForDev: true,
+    turbopackFileSystemCacheForBuild: true,
+  },
   async headers() {
     return [{
       source: "/sw.js",

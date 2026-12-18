@@ -4,6 +4,21 @@
 
 ---
 
+## Delta 2026-12-18 — thay đổi trên snapshot 17/12
+
+Các mục lịch sử bên dưới giữ nguyên định nghĩa kiến trúc/ports. Bản đồ bổ sung (đã kiểm tra đường dẫn thực):
+
+| Chức năng | Entry point / transport / data |
+|---|---|
+| Shipping quote | [route.ts](web-client/src/app/api/shipping/quote/route.ts) → Online shipping service hoặc canonical action `shipping-quote` → [gateway.mjs](docker/three-tier/canonical/gateway.mjs) → owned identity address + tenant shipping RPC. |
+| Hủy đơn | [Client cancel route](web-client/src/app/api/orders/%5BorderId%5D/cancel/route.ts) → scoped business RPC hoặc Online OrderRepository → [migration 0027](supabase/migrations/0027_atomic_order_cancellation.sql) (orders + payments + inventory transaction). Admin status dùng cùng RPC. |
+| Lịch sử thanh toán và ghi chú | [payment route](web-client/src/app/api/payments/route.ts), [order route](web-client/src/app/api/orders/%5BorderId%5D/route.ts) → [business.mjs](docker/three-tier/canonical/business.mjs), owner/store claims. |
+| Migration | [manifest](docker/three-tier/full-schema/manifest.json) và [pinned lock](scripts/ci/supabase-migrations.lock.json): 27 migration, 54 bảng; [dynamic upgrade](scripts/three-tier-canonical-dynamic.mjs) chỉ thêm verified prefix, require suspension; [identity upgrade](scripts/three-tier-canonical-identity.mjs). |
+| Dev/cache | [dev-cache.mjs](scripts/dev-cache.mjs), [dev-prewarm.mjs](scripts/dev-prewarm.mjs), [docker-dev.mjs](scripts/docker-dev.mjs); .greenplus/cache metadata, .next/dev/cache compiler files, BuildKit Next cache mounts. |
+| Verification | [PATCH_README_20261218.md](PATCH_README_20261218.md): 36 focused test files 210 pass and 5 static checks; current live DB/hosted gates NOT TESTED/BLOCKED. |
+
+---
+
 ## 1. Tổng quan Kiến trúc Dual-Backend & Cấu trúc Thư mục Repository
 
 GreenPlus V2.0 vận hành đồng thời **2 backend nghiệp vụ độc lập** từ cùng một mã nguồn 3 portal (`web-admin`, `web-client`, `web-shipper`), điều khiển ở tầng server bởi `GREENPLUS_DOCKER` thông qua `selectBackend()` trong [backend-provider.mjs](file:///f:/2026-2027/GreenPlus/GreenPlus/packages/supabase-shared/src/backend-provider.mjs):

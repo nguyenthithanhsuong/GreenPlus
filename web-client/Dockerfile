@@ -8,7 +8,7 @@ COPY web-client/package.json ./web-client/package.json
 COPY web-shipper/package.json ./web-shipper/package.json
 COPY packages/supabase-shared/package.json ./packages/supabase-shared/package.json
 COPY packages/tenant-routing/package.json ./packages/tenant-routing/package.json
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --prefer-offline --no-audit --no-fund
 
 FROM node:24-alpine AS builder
 WORKDIR /app
@@ -41,7 +41,7 @@ ENV NEXT_PUBLIC_WEB_SHIPPER_URL=$NEXT_PUBLIC_WEB_SHIPPER_URL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # The dummy key is never baked into the runtime image.
-RUN SUPABASE_SERVICE_ROLE_KEY=ci-build-only-not-a-real-key npm run build -w web-client \
+RUN --mount=type=cache,id=gp-web-client-next,target=/app/web-client/.next/cache,sharing=locked SUPABASE_SERVICE_ROLE_KEY=ci-build-only-not-a-real-key npm run build -w web-client \
     && test -f web-client/.next/standalone/web-client/server.js
 
 FROM node:24-alpine AS runner

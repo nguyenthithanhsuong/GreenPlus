@@ -31,8 +31,9 @@ test('cold start starts only stopped containers in dependency order, not init/mi
  assert.deepEqual(m.calls.filter(x=>x[0]==='start').map(x=>x.slice(1)),[['shared-db'],['shared-rest'],['gateway'],['storage']].map(g=>g.map(s=>m.byService.get(s))));
 });
 test('missing service blocks before any start rather than auto-building or migrating',async()=>{
- const m=mock({missing:['storage'],stopped:['shared-db']});await assert.rejects(startExisting({runDocker:m.runDocker,env:{},withAI:false}),/npm run update/);
+ const m=mock({missing:['storage'],stopped:['shared-db']});await assert.rejects(startExisting({runDocker:m.runDocker,env:{},withAI:false}),/Run the appropriate Docker prepare command\./);
  assert.ok(m.calls.every(x=>x[0]==='compose'&&x.includes('ps')));
+ assert.throws(()=>resolveExistingServices('',['gateway'],{onMissing:'Run npm run update.'}),/Run npm run update\./);
 });
 test('unhealthy containers block; Compose NDJSON and duplicate IDs fail safely',async()=>{
  const m=mock({unhealthy:['shared-db']});await assert.rejects(startExisting({runDocker:m.runDocker,env:{},withAI:false,waitMs:0}),/not ready/);

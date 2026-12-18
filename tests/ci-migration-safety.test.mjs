@@ -8,11 +8,12 @@ const rows=inventoryMigrations();
 const fakeList = (appliedCount) => `LOCAL         | REMOTE        | TIME (UTC)\n${rows.map((r,i)=>`${r.version} | ${i<appliedCount?r.version:''} | unknown`).join('\n')}`;
 
 test('baseline source 0001-0021 is immutable by manifest, not by filenames alone',()=>{
- assert.equal(rows.length,26);
+ assert.equal(rows.length,27);
  assert.equal(verifyImmutableBaseline(rows),true);
  assert.throws(()=>verifyImmutableBaseline([{...rows[0],sha256:'f'.repeat(64)},...rows.slice(1)]),/Historical migration edited/);
  assert.throws(()=>verifyImmutableBaseline(rows.slice(1)),/Removed baseline/);
  assert.throws(()=>planRemoteMigrations(rows,fakeList(25)),/manual deployment/);
+ assert.throws(()=>planRemoteMigrations(rows,fakeList(26)),/manual deployment/);
 });
 test('history parser accepts CLI ASCII and unicode delimiters',()=>{
  assert.deepEqual(parseMigrationList('LOCAL │ REMOTE │ UTC\n0001 │ 0001 │ date\n0002 │      │ date').map(x=>x.remote),['0001',null]);
@@ -26,12 +27,12 @@ test('history parser accepts CLI ASCII and unicode delimiters',()=>{
  assert.throws(()=>parseMigrationList('Successfully deployed 0019'),/Unable to parse/);
  assert.throws(()=>parseMigrationList('Local | Remote | Time (UTC)\n `0001 | `0001` | `0001`'),/Unrecognized local/);
 });
-test('Supabase CLI v3 Markdown migration table verifies 26/26 without weakening mismatch checks',()=>{
+test('Supabase CLI v3 Markdown migration table verifies 27/27 without weakening mismatch checks',()=>{
  const cliOutput = `Target: project greenplus (production)\nWARN: auth config deprecated\nInitialising login role...\n\n   Local  | Remote | Time (UTC)\n  --------|--------|------------\n${rows.map(r => `   \`${r.version}\` | \`${r.version}\` | \`${r.version}\``).join('\n')}`;
- assert.deepEqual(planRemoteMigrations(rows,cliOutput), {applied:26,pending:[]});
+ assert.deepEqual(planRemoteMigrations(rows,cliOutput), {applied:27,pending:[]});
  const altered = cliOutput.replace('`0025` | `0025`', '`0025` | `9999`');
  assert.throws(()=>planRemoteMigrations(rows,altered), /diverges/);
- const truncated = cliOutput.replace('`0026` | `0026`', '`0026` |        ');
+ const truncated = cliOutput.replace('`0027` | `0027`', '`0027` |        ');
  assert.throws(()=>planRemoteMigrations(rows,truncated), /manual deployment/);
 });
 
@@ -41,7 +42,7 @@ test('no remote history, divergent history, and missing old revisions are blocke
  assert.throws(()=>planRemoteMigrations(rows,fakeList(18)),/manual deployment/);
  assert.throws(()=>planRemoteMigrations(rows,fakeList(19)),/manual deployment/);
  assert.throws(()=>planRemoteMigrations(rows,fakeList(21)),/manual deployment/);
- assert.deepEqual(planRemoteMigrations(rows,fakeList(26)),{applied:26,pending:[]});
+ assert.deepEqual(planRemoteMigrations(rows,fakeList(27)),{applied:27,pending:[]});
 });
 test('auto-safe migrations allow only explicitly labeled nullable additive columns',()=>{
  const good='-- greenplus:autodeploy-safe\nBEGIN;\nALTER TABLE public.products ADD COLUMN IF NOT EXISTS extra_note text NULL;\nCOMMIT;';

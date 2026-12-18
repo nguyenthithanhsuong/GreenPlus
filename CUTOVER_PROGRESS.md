@@ -5,6 +5,12 @@
 
 ---
 
+## Checkpoint mới — 2026-12-18 (patch trên ZIP 17/12)
+
+**Staging candidate; chưa đủ điều kiện cutover.** Bằng chứng bên dưới ngày 17/12 là lịch sử, không chứng nhận revision này. Patch xử lý báo phí Docker, hủy đơn transactional + hoàn tồn kho, lịch sử thanh toán/ghi chú đơn Docker, migration 0027 và cache/dev quick start. 36 file test, 210 pass, 0 fail/timeout; 5 static checks pass. 26 migration cũ giữ nguyên byte. Chưa chạy PostgreSQL/pgTAP, Docker live, typecheck/build, UI E2E D1/D2 hoặc hosted D3/D4 vì môi trường không có Docker/psql/dependencies/quyền truy cập. Không nâng `applicationParity` và không đánh dấu 53 UC hoàn tất. Xem [PATCH_README_20261218.md](PATCH_README_20261218.md) cho hướng dẫn upgrade, kết quả test theo file và các gap cutover.
+
+---
+
 ## 1. Khoảng kiểm chứng & Kết quả thực thi cuối cùng
 
 ### Batch 1 — Unit/Contract & Workspace Typechecks

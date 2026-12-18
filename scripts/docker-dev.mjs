@@ -1,11 +1,26 @@
 
  // Start the selected application backend and all requested GreenPlus portals.
+import { spawn } from 'node:child_process';
 import {
-  ensureAI,
+  aiComposeEnvironment,
   aiConfigured,
-  startExisting,
   localServiceEnv,
 } from './docker-ops.mjs';
+
+import {
+  buildAiServiceSpec,
+  buildCanonicalServiceSpecs,
+  checkDockerDaemon,
+  defaultCheckTcp,
+  defaultRunDocker,
+  resumeActiveDynamicTenants,
+  resumeServicePlan,
+} from './docker-inspect.mjs';
+
+import {
+  inspectDependencyCache,
+  inspectNextCaches,
+} from './dev-cache.mjs';
 
 import { runWorkspace } from './dev-workspace.mjs';
 
@@ -581,6 +596,357 @@ function configuredDockerWebEnv(base) {
 }
 
 // ============================================================
+// CLI, PROVISIONER & NON-BUILD RUNTIME PREPARATION
+// ============================================================
+
+export function parseDevCliArgs(argv = []) {
+  let portal = null;
+  let prewarm = false;
+
+  for (const arg of argv) {
+    const portalMatch = String(arg).match(/^--portal=(admin|shipper|client)$/);
+    if (portalMatch) {
+      if (portal) {
+        throw new Error('Specify at most one --portal=admin|shipper|client flag.');
+      }
+      portal = portalMatch[1];
+      continue;
+    }
+
+    if (arg === '--prewarm') {
+      prewarm = true;
+      continue;
+    }
+
+    throw new Error('Use npm run dev [-- --portal=admin|shipper|client] [--prewarm]');
+  }
+
+  return { portal, prewarm };
+}
+
+export async function verifyProvisionerHealth(url, fetcher = fetch, timeoutMs = 3000) {
+  try {
+    const response = await fetcher(url, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) {
+      return false;
+    }
+    const payload = await response.json().catch(() => null);
+    return (
+      payload?.status === 'live' &&
+      payload?.service === 'canonical-provision-orchestrator'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function ensureProvisionOrchestrator({
+  port = 4210,
+  host = '127.0.0.1',
+  identityKey,
+  gatewayBase = 'http://127.0.0.1:4200',
+  childEnv,
+  createServerFn = createProvisionServer,
+  fetcher = fetch,
+  timeoutMs = 3000,
+} = {}) {
+  const healthUrl = `http://${host}:${port}/health`;
+  const provisionUrl = `http://${host}:${port}/v1/provision`;
+  const server = createServerFn({
+    identityKey,
+    gatewayBase,
+    childEnv,
+  });
+
+  const listenResult = await new Promise((resolveListen, rejectListen) => {
+    const onError = (error) => {
+      server.off('listening', onListening);
+      resolveListen({ ok: false, error });
+    };
+    const onListening = () => {
+      server.off('error', onError);
+      resolveListen({ ok: true });
+    };
+    server.once('error', onError);
+    server.once('listening', onListening);
+    try {
+      server.listen(port, host);
+    } catch (error) {
+      server.off('error', onError);
+      server.off('listening', onListening);
+      rejectListen(error);
+    }
+  });
+
+  if (listenResult.ok) {
+    const healthy = await verifyProvisionerHealth(healthUrl, fetcher, timeoutMs);
+    if (!healthy) {
+      await new Promise(resolveClose => server.close(resolveClose)).catch(() => {});
+      throw new Error(
+        `Provision Orchestrator bound to ${host}:${port} but failed /health verification; refusing to advertise an unverified URL.`,
+      );
+    }
+    return {
+      mode: 'started',
+      server,
+      url: provisionUrl,
+      healthUrl,
+      port,
+    };
+  }
+
+  if (listenResult.error?.code === 'EADDRINUSE') {
+    const existingOk = await verifyProvisionerHealth(healthUrl, fetcher, timeoutMs);
+    if (existingOk) {
+      return {
+        mode: 'reused',
+        server: null,
+        url: provisionUrl,
+        healthUrl,
+        port,
+      };
+    }
+    throw new Error(
+      `Provision Orchestrator port ${port} is occupied by a non-GreenPlus process; refusing to advertise an unverified URL.`,
+    );
+  }
+
+  throw new Error(
+    `Provision Orchestrator failed to listen on ${host}:${port}: ${listenResult.error?.message || listenResult.error?.code || 'unknown error'}`,
+  );
+}
+
+function logServiceSummary(snapshots, log) {
+  const list = Object.values(snapshots ?? {});
+  if (!list.length) return;
+  const reused = list.filter(s => s.action === 'reused').length;
+  const resumed = list.filter(s => s.action === 'resumed').length;
+  log(`[GreenPlus] Docker summary: ${reused} reused, ${resumed} resumed (0 builds, 0 pulls, 0 volume resets).`);
+  for (const s of list) {
+    const portInfo = s.port ? ` :${s.port}` : '';
+    const cacheInfo = s.cacheStatus ? ` [${s.cacheStatus}]` : '';
+    const idInfo = s.shortId ? ` (${s.shortId})` : '';
+    log(
+      `[GreenPlus]  - ${s.service}${idInfo}${portInfo}: ${s.status} / health=${s.health} (${s.startupDurationMs}ms)${cacheInfo}`,
+    );
+  }
+}
+
+export async function prepareDockerMultitenantRuntime({
+  rootDir = root,
+  base = {},
+  webEnv,
+  aiEnv = aiComposeEnvironment(),
+  aiIsConfigured = aiConfigured(),
+  runDocker = defaultRunDocker,
+  fetcher = fetch,
+  checkTcp = defaultCheckTcp,
+  inspectDeps = inspectDependencyCache,
+  inspectNext = inspectNextCaches,
+  createServerFn = createProvisionServer,
+  ensureProvisioner = ensureProvisionOrchestrator,
+  resumePlan = resumeServicePlan,
+  resumeDynamic = resumeActiveDynamicTenants,
+  log = console.log,
+  warn = console.warn,
+} = {}) {
+  const deps = inspectDeps(rootDir);
+  const next = inspectNext(rootDir);
+  log(`[GreenPlus] Dependency cache: ${deps.status} | Next caches: admin=${next['web-admin'].status}, shipper=${next['web-shipper'].status}, client=${next['web-client'].status}`);
+  if (['DRIFTED','UNVERIFIED'].includes(deps.status)) {
+    warn(`[GreenPlus] ${deps.hint}`);
+  }
+  if (deps.status === 'MISSING') {
+    throw new Error(deps.hint);
+  }
+
+  const daemon = checkDockerDaemon({ runDocker });
+  if (!daemon.available) {
+    throw new Error(`Docker Desktop/daemon is unavailable: ${daemon.error}. Start Docker Desktop and retry.`);
+  }
+
+  const requireAI = base.GREENPLUS_REQUIRE_AI_DOCKER === 'true';
+  const stages = buildCanonicalServiceSpecs({
+    aiEnv,
+    aiConfigured: aiIsConfigured,
+    requireAI,
+    includeExtras: true,
+    requireDbAdmin: false,
+    gatewayKey: webEnv.GREENPLUS_CANONICAL_GATEWAY_KEY,
+    storageKey: webEnv.GREENPLUS_STORAGE_HTTP_KEY,
+  });
+
+  const planResult = await resumePlan(stages, {
+    runDocker,
+    fetcher,
+    checkTcp,
+  });
+  logServiceSummary(planResult.snapshots, log);
+
+  const dynamicTenants = resumeDynamic({ runDocker });
+  if (dynamicTenants.checked && (dynamicTenants.resumed.length || dynamicTenants.reused.length)) {
+    log(
+      `[GreenPlus] Dynamic tenants: ${dynamicTenants.reused.length} reused, ${dynamicTenants.resumed.length} resumed.`,
+    );
+  }
+
+  const aiSnap = planResult.snapshots['ai-assist'];
+  let withAI = false;
+  if (aiSnap && (aiSnap.status === 'HEALTHY' || aiSnap.status === 'RUNNING')) {
+    withAI = true;
+    webEnv.GREENPLUS_AI_RUNTIME = 'docker';
+    if (aiSnap.sourceDrift) {
+      warn(
+        '[GreenPlus] AI source/Dockerfile changed since image build; reusing existing ai-assist container. Run npm run docker:ai:update to rebuild.',
+      );
+    }
+  } else {
+    webEnv.GREENPLUS_AI_RUNTIME = 'serverless';
+    const aiReason = aiSnap?.reason || 'Optional AI Docker unavailable';
+    const recovery = aiSnap?.status === 'DISABLED' ? '' : ' Run npm run docker:ai:update when you want local AI Docker.';
+    warn(`[GreenPlus] AI Assist (${aiSnap?.status ?? 'DISABLED'}): ${aiReason}; using serverless fallback.${recovery}`);
+  }
+
+  const dbAdminSnap = planResult.snapshots['db-admin'];
+  if (dbAdminSnap && ['MISSING', 'NEEDS_UPDATE', 'UNHEALTHY', 'ERROR'].includes(dbAdminSnap.status)) {
+    warn(`[GreenPlus] Optional pgAdmin (${dbAdminSnap.status}): ${dbAdminSnap.reason || 'not running'}.`);
+  }
+
+  let provisioner = null;
+  const provisionPort = Number(webEnv.GREENPLUS_PROVISIONER_PORT || 4210);
+  if (!webEnv.GREENPLUS_PROVISIONER_URL) {
+    provisioner = await ensureProvisioner({
+      port: provisionPort,
+      host: '127.0.0.1',
+      identityKey: webEnv.GREENPLUS_CANONICAL_IDENTITY_KEY,
+      gatewayBase: webEnv.GREENPLUS_CANONICAL_GATEWAY_URL || 'http://127.0.0.1:4200',
+      childEnv: webEnv,
+      createServerFn,
+      fetcher,
+    });
+    webEnv.GREENPLUS_PROVISIONER_URL = provisioner.url;
+    log(
+      `[GreenPlus] Provision Orchestrator (${provisioner.mode}): http://127.0.0.1:${provisionPort}`,
+    );
+  }
+
+  return {
+    webEnv,
+    withAI,
+    snapshots: planResult.snapshots,
+    dynamicTenants,
+    provisioner,
+    cacheReport: { deps, next },
+  };
+}
+
+export async function prepareSupabaseOnlineRuntime({
+  rootDir = root,
+  base = {},
+  webEnv,
+  aiEnv = aiComposeEnvironment(),
+  aiIsConfigured = aiConfigured(),
+  runDocker = defaultRunDocker,
+  fetcher = fetch,
+  checkTcp = defaultCheckTcp,
+  inspectDeps = inspectDependencyCache,
+  inspectNext = inspectNextCaches,
+  resumePlan = resumeServicePlan,
+  log = console.log,
+  warn = console.warn,
+} = {}) {
+  const deps = inspectDeps(rootDir);
+  const next = inspectNext(rootDir);
+  log(`[GreenPlus] Dependency cache: ${deps.status} | Next caches: admin=${next['web-admin'].status}, shipper=${next['web-shipper'].status}, client=${next['web-client'].status}`);
+  if (['DRIFTED','UNVERIFIED'].includes(deps.status)) {
+    warn(`[GreenPlus] ${deps.hint}`);
+  }
+  if (deps.status === 'MISSING') {
+    throw new Error(deps.hint);
+  }
+
+  let withAI = false;
+  const snapshots = {};
+
+  if (!aiIsConfigured || base.GREENPLUS_ONLINE_AI_DOCKER === 'false') {
+    webEnv.GREENPLUS_AI_RUNTIME = 'serverless';
+    snapshots['ai-assist'] = {
+      service: 'ai-assist',
+      label: 'AI Assist',
+      port: 8100,
+      status: 'DISABLED',
+      health: 'none',
+      cacheStatus: 'DISABLED',
+      reason: 'Optional AI Docker disabled; using serverless AI.',
+    };
+    log('[GreenPlus] Optional AI Assist: DISABLED (using serverless AI; Docker not required).');
+  } else {
+    const daemon = checkDockerDaemon({ runDocker });
+    if (!daemon.available) {
+      webEnv.GREENPLUS_AI_RUNTIME = 'serverless';
+      snapshots['ai-assist'] = {
+        service: 'ai-assist',
+        label: 'AI Assist',
+        port: 8100,
+        status: 'DISABLED',
+        health: 'none',
+        cacheStatus: 'DOCKER_UNAVAILABLE',
+        reason: `Docker unavailable (${daemon.error}); using serverless AI fallback.`,
+      };
+      warn('[GreenPlus] Optional AI Docker skipped because Docker daemon is unavailable; continuing with serverless AI.');
+    } else {
+      const result = await resumePlan(
+        [[buildAiServiceSpec({ aiEnv, aiConfigured: true, requireAI: false })]],
+        { runDocker, fetcher, checkTcp },
+      );
+      Object.assign(snapshots, result.snapshots);
+      const aiSnap = result.snapshots['ai-assist'];
+      if (aiSnap && (aiSnap.status === 'HEALTHY' || aiSnap.status === 'RUNNING')) {
+        withAI = true;
+        webEnv.GREENPLUS_AI_RUNTIME = 'docker';
+        logServiceSummary(result.snapshots, log);
+        if (aiSnap.sourceDrift) {
+          warn('[GreenPlus] AI source changed since image build; reusing existing ai-assist. Run npm run docker:ai:update when ready.');
+        }
+      } else {
+        webEnv.GREENPLUS_AI_RUNTIME = 'serverless';
+        warn(
+          `[GreenPlus] Optional AI Assist (${aiSnap?.status ?? 'MISSING'}): ${aiSnap?.reason || 'not ready'}; Supabase Online continuing with serverless AI. Run npm run docker:ai:update if needed.`,
+        );
+      }
+    }
+  }
+
+  return {
+    webEnv,
+    withAI,
+    withLab: false,
+    withExtras: false,
+    snapshots,
+    cacheReport: { deps, next },
+  };
+}
+
+function triggerOptionalBackgroundPrewarm({ rootDir, portal, enabled, log }) {
+  if (!enabled) return null;
+  const args = [resolve(rootDir, 'scripts/dev-prewarm.mjs'), ...(portal ? [`--portal=${portal}`] : [])];
+  log('[GreenPlus] Scheduling background incremental route prewarm...');
+  const child = spawn(process.execPath, args, {
+    cwd: rootDir,
+    stdio: ['ignore', 'ignore', 'pipe'],
+    windowsHide: true,
+  });
+  child.stderr?.setEncoding('utf8');
+  child.stderr?.on('data', chunk => {
+    const trimmed = String(chunk).trim();
+    if (trimmed) console.warn(`[prewarm] ${trimmed}`);
+  });
+  return child;
+}
+
+// ============================================================
 // MAIN STARTUP
 // ============================================================
 
@@ -637,26 +1003,8 @@ export async function main() {
 
     stage = 'select-portal';
 
-    const portalArg = process.argv
-      .slice(2)
-      .find(arg =>
-        /^--portal=(admin|shipper|client)$/.test(arg)
-      );
-
-    if (
-      process.argv.length > 2 &&
-      (
-        !portalArg ||
-        process.argv.slice(2).length !== 1
-      )
-    ) {
-      throw new Error(
-        'Use npm run dev [-- --portal=admin|shipper|client]'
-      );
-    }
-
-    const portal =
-      portalArg?.split('=')[1] ?? null;
+    const { portal, prewarm } = parseDevCliArgs(process.argv.slice(2));
+    const prewarmEnabled = prewarm || base.GREENPLUS_PREWARM === 'true';
 
     console.log(
       `[GreenPlus] Selected portals: ${
@@ -685,72 +1033,16 @@ export async function main() {
 
       const webEnv = configuredDockerWebEnv(base);
 
-      // ------------------------------------------------------
-      // AI Service
-      // ------------------------------------------------------
+      stage = 'inspect-and-resume-docker';
 
-      stage = 'configure-ai';
-
-      const withAI = aiConfigured();
-
-      console.log(
-        `[GreenPlus] AI Docker configured: ${withAI}`
-      );
-
-      if (withAI) {
-        stage = 'start-ai-container';
-
-        console.log(
-          '[GreenPlus] Checking AI container...'
-        );
-
-        const aiState = ensureAI();
-
-        console.log(
-          `[GreenPlus] AI container state: ${aiState}`
-        );
-
-        if (aiState === 'created') {
-          console.log(
-            '[GreenPlus] AI container was missing; built and started ai-assist.'
-          );
-        }
-
-        if (aiState === 'updated') {
-          console.log(
-            '[GreenPlus] AI container configuration changed; rebuilt and recreated ai-assist.'
-          );
-        }
-      } else {
-        webEnv.GREENPLUS_AI_RUNTIME = 'serverless';
-
-        console.warn(
-          '[GreenPlus] AI Docker is disabled because GREENPLUS_AI_SERVICE_KEY is not configured.'
-        );
-      }
-
-      // ------------------------------------------------------
-      // Docker infrastructure
-      // ------------------------------------------------------
-
-      stage = 'start-canonical-services';
-
-      console.log(
-        '[GreenPlus] Starting existing canonical Docker services...'
-      );
-
-      await startExisting({
-        canonical: true,
-        withAI,
-        withExtras: true,
+      const prepared = await prepareDockerMultitenantRuntime({
+        rootDir: root,
+        base,
+        webEnv,
       });
 
       console.log(
-        '[GreenPlus] Canonical Docker service startup completed.'
-      );
-
-      console.log(
-        '[GreenPlus] Docker development ready: canonical three-tier data, identity, Storage, AI when configured, and the selected GreenPlus portals.'
+        '[GreenPlus] Docker development ready: canonical three-tier data, identity, Storage, optional AI, and selected GreenPlus portals.'
       );
 
       console.log(
@@ -761,30 +1053,10 @@ export async function main() {
         `[GreenPlus] Storage: ${webEnv.GREENPLUS_STORAGE_PUBLIC_ORIGIN}`
       );
 
-      if (withAI) {
+      if (prepared.withAI) {
         console.log(
           '[GreenPlus] AI Service: http://127.0.0.1:8100'
         );
-      }
-
-      let provisionServer = null;
-      const provisionPort = Number(webEnv.GREENPLUS_PROVISIONER_PORT || 4210);
-      if (!webEnv.GREENPLUS_PROVISIONER_URL) {
-        webEnv.GREENPLUS_PROVISIONER_URL = `http://127.0.0.1:${provisionPort}/v1/provision`;
-        provisionServer = createProvisionServer({
-          identityKey: webEnv.GREENPLUS_CANONICAL_IDENTITY_KEY,
-          childEnv: webEnv,
-        });
-        await new Promise((resolveStart) => {
-          provisionServer.once('error', () => {
-            provisionServer = null;
-            resolveStart();
-          });
-          provisionServer.listen(provisionPort, '127.0.0.1', () => {
-            console.log(`[GreenPlus] Provision Orchestrator: http://127.0.0.1:${provisionPort}`);
-            resolveStart();
-          });
-        });
       }
 
       // ------------------------------------------------------
@@ -815,19 +1087,31 @@ export async function main() {
         } seconds.`
       );
 
+      const prewarmChild = triggerOptionalBackgroundPrewarm({
+        rootDir: root,
+        portal,
+        enabled: prewarmEnabled,
+        log: console.log,
+      });
+
       try {
         await runWorkspace({
           root,
-          withAI,
+          withAI: prepared.withAI,
           withLab: true,
           withExtras: true,
           canonical: true,
           portal,
           webEnv,
+          serviceSnapshots: prepared.snapshots,
+          cacheReport: prepared.cacheReport,
         });
       } finally {
-        if (provisionServer) {
-          provisionServer.close();
+        if (prewarmChild && !prewarmChild.killed) {
+          try { prewarmChild.kill(); } catch {}
+        }
+        if (prepared.provisioner?.server) {
+          prepared.provisioner.server.close();
         }
       }
 
@@ -866,60 +1150,13 @@ export async function main() {
       '[GreenPlus] Supabase Online configuration validated.'
     );
 
-    // --------------------------------------------------------
-    // AI Service
-    // --------------------------------------------------------
+    stage = 'prepare-online-runtime';
 
-    stage = 'start-ai-container';
-
-    console.log(
-      '[GreenPlus] Checking AI container...'
-    );
-
-    const aiState = ensureAI();
-
-    console.log(
-      `[GreenPlus] AI container state: ${aiState}`
-    );
-
-    if (aiState === 'created') {
-      console.log(
-        '[GreenPlus] AI container was missing; built and started ai-assist.'
-      );
-    }
-
-    if (aiState === 'updated') {
-      console.log(
-        '[GreenPlus] AI container configuration changed; rebuilt and recreated ai-assist.'
-      );
-    }
-
-    // --------------------------------------------------------
-    // Docker infrastructure
-    // --------------------------------------------------------
-
-    stage = 'start-online-support-services';
-
-    console.log(
-      '[GreenPlus] Starting Docker support services...'
-    );
-
-    await startExisting({
-      withAI: true,
-      withExtras: false,
+    const onlinePrepared = await prepareSupabaseOnlineRuntime({
+      rootDir: root,
+      base,
+      webEnv,
     });
-
-    console.log(
-      '[GreenPlus] Docker support service startup completed.'
-    );
-
-    console.log(
-      '[GreenPlus] Docker development ready: three-tier data services + AI; web portals use Supabase Online.'
-    );
-
-    console.log(
-      '[GreenPlus] AI Docker service: http://127.0.0.1:8100 (packages/ai-core is a library, not a container).'
-    );
 
     // --------------------------------------------------------
     // Web workspace
@@ -949,14 +1186,29 @@ export async function main() {
       } seconds.`
     );
 
-    await runWorkspace({
-      root,
-      withAI: true,
-      withLab: true,
-      withExtras: false,
+    const prewarmChild = triggerOptionalBackgroundPrewarm({
+      rootDir: root,
       portal,
-      webEnv,
+      enabled: prewarmEnabled,
+      log: console.log,
     });
+
+    try {
+      await runWorkspace({
+        root,
+        withAI: onlinePrepared.withAI,
+        withLab: false,
+        withExtras: false,
+        portal,
+        webEnv,
+        serviceSnapshots: onlinePrepared.snapshots,
+        cacheReport: onlinePrepared.cacheReport,
+      });
+    } finally {
+      if (prewarmChild && !prewarmChild.killed) {
+        try { prewarmChild.kill(); } catch {}
+      }
+    }
 
     stage = 'workspace-returned';
 

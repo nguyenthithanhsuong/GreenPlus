@@ -1,3 +1,6 @@
+import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { canonicalAction } from "../../../../../packages/supabase-shared/src/canonical-request.mjs";
+import { businessResponse } from "../../../../../packages/supabase-shared/src/business-api.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AppError } from "../../../../backend/core/errors";
@@ -38,6 +41,12 @@ export const GET = withSentry(async (request: Request) => {
       );
     }
 
+    if (selectBackend() === "docker-multitenant") {
+      try {
+        const items = await canonicalAction(request,"client",store.storeId)("client-payment-history",{});
+        return NextResponse.json({items},{headers:{"Cache-Control":"no-store"}});
+      } catch(error) { return businessResponse(request,error); }
+    }
     const start = Date.now();
 
     const items = await orderFacade.trackMyPaymentHistory(

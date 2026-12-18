@@ -17,3 +17,10 @@ backup_data.sql
 backup_schema.sql
 backups/
 **/*.sql.bak
+
+# Local persistent dev state must not enter image context.
+.greenplus
+.cache
+artifacts
+logs
+**/*.tsbuildinfo

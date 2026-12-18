@@ -99,11 +99,11 @@ export async function checkContainers(targets, composeArgs, env, { configOnly = 
   for (const target of targets) {
     const row = rows.find(r => r.Service === target.service);
     if (!row) {
-      failures.push(`${target.service}: container not created (run npm run docker:update:${targets.length === 1 ? target.key : 'web'}${targets.length === 1 ? target.key : 'web'})`);
+      failures.push(`${target.service}: container not created (run npm run docker:update:${targets.length === 1 ? target.key : 'web'})`);
       continue;
     }
     if (row.State !== 'running') {
-      failures.push(`${target.service}: state=${row.State} (run npm run docker:update:${targets.length === 1 ? target.key : 'web'}${targets.length === 1 ? target.key : 'web'})`);
+      failures.push(`${target.service}: state=${row.State} (run npm run docker:update:${targets.length === 1 ? target.key : 'web'})`);
       continue;
     }
     const health = await probeEndpoint(target.port, '/api/health').catch(e => ({ ok: false, status: 0, error: e.message }));

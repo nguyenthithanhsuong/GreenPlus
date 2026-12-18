@@ -36,7 +36,7 @@ function aiSourceHash(){
  for(const path of files)hash.update(path.slice(source.length+1)).update('\0').update(readFileSync(path)).update('\0');
  return hash.digest('hex');
 }
-function aiComposeEnvironment(){
+export function aiComposeEnvironment(){
  const file=existsSync(resolve(root,'.env.local'))?parseEnv(readFileSync(resolve(root,'.env.local'),'utf8')):{};
  return {...file,...process.env,GREENPLUS_AI_SOURCE_HASH:aiSourceHash()};
 }

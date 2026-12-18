@@ -11,7 +11,7 @@ const manifest = JSON.parse(read('docker/three-tier/full-schema/manifest.json'))
 const hash = (filename,data) => pinnedMigrationSha256(filename,data);
 
 test('canonical Docker PG17 manifest pins all twenty-six Supabase migration bytes', () => {
-  assert.equal(manifest.migrations.length,26);
+  assert.equal(manifest.migrations.length,27);
   assert.doesNotThrow(assertManifest);
   for(const m of manifest.migrations)assert.equal(hash(m.name,read(`supabase/migrations/${m.name}`)),m.sha256);
 });
@@ -111,6 +111,6 @@ test('runtime does not push Supabase, delete Docker volumes or claim services ar
 test('--plan completes without Docker and --check refuses missing Docker CLI',()=>{
   const plan=spawnSync(process.execPath,['scripts/three-tier-full-schema.mjs','--plan'],{cwd:root,encoding:'utf8'});
   assert.equal(plan.status,0,plan.stderr);
-  assert.match(plan.stdout,/26 migrations, 54 tables/);
+  assert.match(plan.stdout,/27 migrations, 54 tables/);
   assert.match(plan.stdout,/pro_a, pro_b/);
 });

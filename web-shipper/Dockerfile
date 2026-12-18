@@ -8,7 +8,7 @@ COPY web-client/package.json ./web-client/package.json
 COPY web-shipper/package.json ./web-shipper/package.json
 COPY packages/supabase-shared/package.json ./packages/supabase-shared/package.json
 COPY packages/tenant-routing/package.json ./packages/tenant-routing/package.json
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --prefer-offline --no-audit --no-fund
 
 FROM node:24-alpine AS builder
 WORKDIR /app
@@ -27,7 +27,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # Supabase service role and session secret are intentionally NOT Docker build args.
 # They must only be supplied to the running container.
-RUN npm run build -w web-shipper \
+RUN --mount=type=cache,id=gp-web-shipper-next,target=/app/web-shipper/.next/cache,sharing=locked npm run build -w web-shipper \
     && test -f web-shipper/.next/standalone/web-shipper/server.js
 
 FROM node:24-alpine AS runner

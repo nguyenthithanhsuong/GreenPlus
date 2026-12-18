@@ -8,6 +8,9 @@ import { chatPreferences } from './chat-levels.mjs';
 
 const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const STOP = new Set('toi ban minh cua la co khong va cho voi trong nhu nao the duoc gi ve hay mot den khi thuong shop greenplus hang khach chinh sach quy dinh can kiem truoc'.split(' '));
+for (const word of ["dang", "hien", "hien_tai"]) {
+  STOP.add(word);
+}
 // High-impact actions require explicit knowledge: do not map account cancellation
 // to password changes merely because both mention an account. Fail to human support.
 const ACTIONS_REQUIRE_EXACT = new Set(['huy','xoa','khoa','rut','hoan_tac']);

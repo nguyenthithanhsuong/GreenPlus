@@ -132,6 +132,14 @@ test('selected-cart and buy-now route through scoped transactional checkout RPCs
       'Content-Type': 'application/json',
     };
     const endpoint = `${base}/v1/app/tenants/${store}/actions/`;
+    const shipping = await fetch(endpoint+'shipping-quote',{method:'POST',headers,body:JSON.stringify({addressId})});
+    assert.equal(shipping.status,200);
+    assert.deepEqual(await shipping.json(),{fee:15000,distanceKm:0,distanceKind:'straight_line_estimate',currency:'VND'});
+    assert.equal(checkoutCalls,0);
+    for(const payload of [{addressId,fee:0},{addressId,latitude:10},{addressId:itemId}]){
+      const denied=await fetch(endpoint+'shipping-quote',{method:'POST',headers,body:JSON.stringify(payload)});
+      assert.equal(denied.status,payload.addressId===itemId?403:400);
+    }
     const selected = await fetch(endpoint + 'checkout-selected', {
       method: 'POST',
       headers,
@@ -224,4 +232,56 @@ test('Docker buy-now exits before any Supabase-backed address or shipping calls'
   assert.ok(dockerBranch >= 0);
   assert.ok(onlineAddressRead > dockerBranch);
   assert.ok(onlineShipping > dockerBranch);
+});
+
+test('client order actions route only signed owner/tenant claims; reject forged actor, status and fee',async()=>{
+  let rpcCalls=0;
+  const replies={
+    gp_canonical_client_order_cancel:{order_id:productId,status:'cancelled',payment_status:'cancelled'},
+    gp_canonical_client_order_note:{order_id:productId,message:'Order updated successfully'},
+    gp_canonical_client_payment_history:[{payment_id:itemId,order_id:productId,amount:15000,payment_status:'pending'}],
+  };
+  const fetcher=async(input,init={})=>{
+    const url=new URL(input);
+    if(url.hostname==='canonical-identity-rest')return response(identityFixture(url.pathname.slice(1),Object.fromEntries(url.searchParams)));
+    if(url.hostname==='canonical-catalog-rest')return response([{store_id:store,tier:'regular',slot:'shared',status:'ACTIVE'}]);
+    const claims=JSON.parse(Buffer.from(init.headers.Authorization.split(' ')[1].split('.')[1],'base64url'));
+    assert.equal(claims.user_id,user);
+    assert.equal(claims.store_id,store);
+    assert.equal(claims.portal,'client');
+    const rpc=url.pathname.split('/').at(-1);
+    const payload=JSON.parse(init.body);
+    rpcCalls++;
+    if(rpc==='gp_canonical_client_order_cancel'&&payload.p_order!==productId)return response({error:'not_found'});
+    if(rpc==='gp_canonical_client_order_note')assert.deepEqual(payload,{p_order:productId,p_note:'note'});
+    assert.ok(Object.hasOwn(replies,rpc));
+    return response(replies[rpc]);
+  };
+  await serve(createCanonicalGateway({key,jwtSecret,identityKey,identitySecret,fetcher}),async base=>{
+    const headers={'x-greenplus-identity-key':identityKey,'x-greenplus-session':token,'x-greenplus-portal':'client','Content-Type':'application/json'};
+    const post=(action,payload,h=headers)=>fetch(base+`/v1/app/tenants/${store}/actions/${action}`,{method:'POST',headers:h,body:JSON.stringify(payload)});
+    for(const [action,payload] of [
+      ['client-order-cancel',{orderId:productId,userId:itemId}],
+      ['client-order-cancel',{orderId:productId,status:'completed'}],
+      ['client-order-note',{orderId:productId,note:'note',deliveryFee:0}],
+      ['client-payment-history',{userId:itemId}],
+    ])assert.equal((await post(action,payload)).status,400);
+    assert.equal(rpcCalls,0);
+    assert.equal((await post('client-order-cancel',{orderId:productId},{...headers,'x-greenplus-identity-key':'wrong'})).status,401);
+    assert.equal((await post('client-order-cancel',{orderId:itemId})).status,404);
+    assert.deepEqual(await (await post('client-order-cancel',{orderId:productId})).json(),replies.gp_canonical_client_order_cancel);
+    assert.deepEqual(await (await post('client-order-note',{orderId:productId,note:'note'})).json(),replies.gp_canonical_client_order_note);
+    assert.deepEqual(await (await post('client-payment-history',{})).json(),replies.gp_canonical_client_payment_history);
+    assert.equal(rpcCalls,4);
+  });
+  const sql=businessSql('shared','public');
+  assert.match(sql,/gp_cancel_reserved_order\(p_order,\(c->>'store_id'\)::uuid,\(c->>'user_id'\)::uuid,p_note,false\)/);
+  assert.match(sql,/o\.user_id=\(c->>'user_id'\)::uuid/);
+});
+
+test('both checkout surfaces branch to the canonical quote before accessing Supabase business data',()=>{
+  const src=readFileSync(new URL('../web-client/src/app/api/shipping/quote/route.ts',import.meta.url),'utf8');
+  assert.ok(src.indexOf("('shipping-quote'") > -1);
+  assert.ok(src.indexOf("('shipping-quote'") < src.indexOf('await shippingQuote('));
+  assert.ok(src.indexOf("('shipping-quote'") < src.indexOf('readOwnedAddress(getSupabaseServer()'));
 });

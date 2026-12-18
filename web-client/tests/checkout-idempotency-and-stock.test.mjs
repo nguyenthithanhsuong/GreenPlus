@@ -47,27 +47,35 @@ test('tampered cached identifier cannot be reused', () => {
   assert.notEqual(next,original);
 });
 test('active customer checkout sends Idempotency-Key and idempotencyKey', () => {
-  for (const path of ['frontend/orders/components/Orders.tsx']) {
+  for (const path of ['frontend/orders/components/CartPage.tsx','frontend/orders/components/QuickCheckoutDrawer.tsx']) {
     const src=readFileSync(new URL(`../${path}`,import.meta.url),'utf8');
     assert.match(src,/getCheckoutIdempotencyKey\(checkoutContext\)/);
     assert.match(src,/'?"Idempotency-Key"?: idempotencyKey/);
     assert.match(src,/\s+idempotencyKey,\s*\n/);
     assert.match(src,/clearCheckoutIdempotencyKey\(checkoutContext\)/);
-    assert.match(src,/checkoutInFlight\.current/);
+    assert.match(src,/(?:checkoutInFlight|inFlight)\.current/);
   }
 });
 test('payment page operates on an existing order instead of repeating checkout', () => {
   const page = readFileSync(new URL('../src/app/orders/[orderId]/payment/page.tsx', import.meta.url), 'utf8');
   const component = readFileSync(new URL('../frontend/payment/components/OrderPaymentPage.tsx', import.meta.url), 'utf8');
   assert.match(page, /OrderPaymentPage/);
-  assert.match(component, /\/api\/orders\/\$\{encodeURIComponent\(detail\.order_id\)\}\/confirm-payment/);
+  assert.match(component, /\/api\/orders\/\$\{encodeURIComponent\(orderId\)\}/);
+  assert.doesNotMatch(component, /\/confirm-payment|method:\s*["'](?:PUT|POST|PATCH)["']/);
   assert.doesNotMatch(component, /getCheckoutIdempotencyKey\(/);
 });
 
 test('API rejects missing or mismatching keys before geocoding', () => {
-  const src=readFileSync(new URL('../src/app/api/orders/route.ts',import.meta.url),'utf8');
-  assert.ok(src.indexOf('INVALID_IDEMPOTENCY_KEY')<src.indexOf('resolveDeliveryAddress(deliveryAddress)'));
-  assert.match(src,/IDEMPOTENCY_KEY_MISMATCH/);
+  for(const route of ['orders/route.ts','orders/checkout-selected/route.ts','orders/buy-now/route.ts']){
+    const src=readFileSync(new URL('../src/app/api/'+route,import.meta.url),'utf8');
+    const validate=src.indexOf('INVALID_IDEMPOTENCY_KEY');
+    assert.ok(validate>=0,route);
+    for(const call of ['resolveCustomerAddressFallback(deliveryAddress)','readOwnedAddress(']){
+      const index=src.indexOf(call);
+      assert.ok(index>validate,route+': '+call);
+    }
+    assert.match(src,/IDEMPOTENCY_KEY_MISMATCH/);
+  }
 });
 test('batch with 100 units of available stock is sellable', () => {
   assert.equal(isSellableBatch('available','2030-12-31',100,new Date('2026-10-27T00:00:00Z')),true);

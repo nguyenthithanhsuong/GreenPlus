@@ -1,4 +1,4 @@
-﻿import { emitKeypressEvents } from 'node:readline';
+import { emitKeypressEvents } from 'node:readline';
 import { PassThrough as InputStream } from 'node:stream';
 
 import { spawn, fork, spawnSync } from 'node:child_process';
@@ -277,6 +277,99 @@ export function formatTabRows(
   return rows;
 }
 
+export async function inspectPortalPort(
+  port,
+  expectedService,
+  { checkPort = portIsListening, fetcher = fetch, timeoutMs = 2500 } = {},
+) {
+  const listening = await checkPort(port);
+  if (!listening) {
+    return {
+      status: 'FREE',
+      port,
+      expectedService,
+      service: null,
+      ready: false,
+      detail: 'port available',
+    };
+  }
+
+  let detectedService = null;
+  let healthOk = false;
+  let httpStatus = null;
+
+  try {
+    const res = await fetcher(`http://127.0.0.1:${port}/api/health`, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    httpStatus = res.status;
+    const payload = await res.json().catch(() => null);
+    detectedService = typeof payload?.service === 'string' ? payload.service : null;
+    healthOk = res.ok && detectedService === expectedService;
+  } catch (error) {
+    return {
+      status: 'COLLISION',
+      port,
+      expectedService,
+      service: null,
+      detectedService: null,
+      ready: false,
+      detail: `occupied by an unresponsive or non-GreenPlus process (${error?.message || 'probe failed'})`,
+    };
+  }
+
+  if (!healthOk) {
+    return {
+      status: 'COLLISION',
+      port,
+      expectedService,
+      service: detectedService,
+      detectedService,
+      ready: false,
+      detail: detectedService
+        ? `occupied by wrong GreenPlus service "${detectedService}" instead of "${expectedService}"`
+        : `occupied by another application (HTTP ${httpStatus} on /api/health)`,
+    };
+  }
+
+  let ready = false;
+  try {
+    const readyRes = await fetcher(`http://127.0.0.1:${port}/api/ready`, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const readyPayload = await readyRes.json().catch(() => null);
+    ready = readyRes.ok && (!readyPayload?.service || readyPayload.service === expectedService);
+  } catch {
+    ready = false;
+  }
+
+  return {
+    status: 'EXISTING_PORTAL',
+    port,
+    expectedService,
+    service: detectedService,
+    detectedService,
+    ready,
+    detail: ready ? 'healthy & ready' : 'healthy (readiness pending)',
+  };
+}
+
+export function formatTaskTelemetry(task) {
+  const name = task.label ?? task.name;
+  const containerStatus = task.containerStatus ?? task.status ?? 'UNKNOWN';
+  const health = task.health ?? (task.port ? (task.external || task.status === 'RUNNING' ? 'listening' : 'pending') : 'n/a');
+  const port = task.port ? `:${task.port}` : '-';
+  const image = task.image ?? task.shortId ?? '-';
+  const duration =
+    typeof task.startupDurationMs === 'number' && task.startupDurationMs >= 0
+      ? `${task.startupDurationMs}ms`
+      : '-';
+  const cache = task.cacheStatus ?? '-';
+  const err = task.lastError ? ` | Err: ${String(task.lastError).slice(0, 48)}` : '';
+  return `Service=${name} | Status=${containerStatus} | Health=${health} | Port=${port} | Img=${image} | Start=${duration} | Cache=${cache}${err}`;
+}
 export function portIsListening(port) {
   return new Promise(resolvePort => {
     const socket = createConnection({
@@ -535,7 +628,21 @@ export async function runSinglePortal({
   task,
   bin,
   webEnv,
+  inspectPort = inspectPortalPort,
 }) {
+  const portState = await inspectPort(task.port, task.name);
+  if (portState.status === 'EXISTING_PORTAL') {
+    console.log(
+      `[GreenPlus] Verified existing ${task.name} on http://localhost:${task.port} (${portState.detail}); keeping running server and not starting a duplicate.`,
+    );
+    return;
+  }
+  if (portState.status === 'COLLISION') {
+    throw new Error(
+      `Port ${task.port} is already occupied (${portState.detail}); expected ${task.name}. Stop the conflicting process before launching.`,
+    );
+  }
+
   console.log(
     `[GreenPlus] Starting ${task.name} ` +
     `on http://localhost:${task.port} ` +
@@ -599,6 +706,55 @@ export async function runSinglePortal({
 // FULL WORKSPACE
 // ============================================================
 
+export function serviceArgs(task) {
+  if (task.service === 'ai-assist') {
+    return aiArgs;
+  }
+
+  if (task.service === 'canonical-gateway') {
+    return canonicalArgs;
+  }
+
+  if (task.service === 'gateway') {
+    return labArgs;
+  }
+
+  return extrasArgs;
+}
+
+export function buildServiceRestartCommand(task) {
+  if (!task?.service) {
+    throw new Error(`Task ${task?.name ?? 'unknown'} has no Docker service to restart.`);
+  }
+  return ['docker', ...serviceArgs(task), 'restart', task.service];
+}
+
+export function restartDockerService(
+  task,
+  { root = process.cwd(), env = process.env, run = spawnSync, onLine = () => {} } = {},
+) {
+  const [command, ...args] = buildServiceRestartCommand(task);
+  const result = run(command, args, {
+    cwd: root,
+    env: env ?? process.env,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+    timeout: 90000,
+  });
+
+  for (const output of [result.stdout, result.stderr]) {
+    if (!output) continue;
+    for (const message of output.split(/\r?\n/)) {
+      if (message) onLine(message);
+    }
+  }
+
+  if (result.error || result.status !== 0) {
+    throw new Error(`Could not restart Docker service ${task.service}.`);
+  }
+}
+
 export async function runWorkspace({
   root,
   withAI = true,
@@ -609,12 +765,60 @@ export async function runWorkspace({
   webEnv = process.env,
   streamLogs = false,
   canonical = false,
+  serviceSnapshots = {},
+  cacheReport = null,
 } = {}) {
+  const serviceTelemetry = task => {
+    if (task.port) {
+      const nextInfo = cacheReport?.next?.[task.name];
+      const depsInfo = cacheReport?.deps;
+      const cacheParts = [
+        nextInfo ? `.next=${nextInfo.status}` : null,
+        depsInfo ? `deps=${depsInfo.status}` : null,
+      ].filter(Boolean);
+      return {
+        containerStatus: 'LOCAL_PORTAL',
+        health: 'starting',
+        image: 'next-dev',
+        startupDurationMs: null,
+        cacheStatus: cacheParts.length ? cacheParts.join(', ') : null,
+        lastError: null,
+      };
+    }
+    const snap = task.service ? serviceSnapshots?.[task.service] : null;
+    if (snap) {
+      return {
+        containerStatus: snap.status ?? 'UNKNOWN',
+        health: snap.health ?? 'none',
+        port: task.port ?? snap.port ?? null,
+        image: snap.imageName ?? snap.shortId ?? null,
+        shortId: snap.shortId ?? null,
+        startupDurationMs: typeof snap.startupDurationMs === 'number' ? snap.startupDurationMs : null,
+        cacheStatus: snap.cacheStatus ?? (snap.action === 'reused' ? 'CONTAINER_REUSED' : snap.action === 'resumed' ? 'CONTAINER_RESUMED' : null),
+        lastError: snap.lastError ?? snap.error ?? snap.reason ?? null,
+      };
+    }
+    return {
+      containerStatus: task.check ? 'CHECK' : task.worker ? 'WORKER' : 'SERVICE',
+      health: 'n/a',
+      image: null,
+      startupDurationMs: null,
+      cacheStatus: null,
+      lastError: null,
+    };
+  };
+
+  const directSinglePortal = Boolean(
+    includeWeb &&
+    portal &&
+    !withLab &&
+    !withAI
+  );
   const tasks = workspaceTasks(withAI, withLab, {
     includeWeb,
     withExtras,
     includeDockerCheck: withLab,
-    includeSupabaseCheck: true,
+    includeSupabaseCheck: !directSinglePortal,
     canonical,
   })
     .filter(
@@ -625,6 +829,7 @@ export async function runWorkspace({
     )
     .map(task => ({
       ...task,
+      ...serviceTelemetry(task),
 
       logs: [],
       children: [],
@@ -823,6 +1028,22 @@ export async function runWorkspace({
       task.status = 'RUNNING';
     }
 
+    if (logLevel(text) === 'ERROR') {
+      task.lastError = text.slice(0, 120);
+    }
+
+    const readyMatch = text.match(/Ready in\s+([0-9.]+)(ms|s)/i);
+    if (readyMatch) {
+      const value = Number(readyMatch[1]);
+      if (Number.isFinite(value)) {
+        task.startupDurationMs = readyMatch[2].toLowerCase() === 's' ? Math.round(value * 1000) : Math.round(value);
+        task.health = 'healthy';
+        if (task.status === 'RUNNING' || task.status === 'STARTING') {
+          task.containerStatus = 'READY';
+        }
+      }
+    }
+
     task.logs.push(text);
     task.totalLines++;
 
@@ -876,7 +1097,7 @@ export async function runWorkspace({
 
     const rows = Math.max(
       1,
-      height - tabs.length - 6
+      height - tabs.length - 7
     );
 
     return {
@@ -1121,6 +1342,8 @@ export async function runWorkspace({
       ` [${active.status}]` +
       ` | ${active.follow ? 'LIVE' : 'SCROLLING'}`;
 
+    const telemetry = formatTaskTelemetry(active);
+
     const position =
       logs.length === 0
         ? 'No logs yet'
@@ -1156,6 +1379,12 @@ export async function runWorkspace({
       );
 
     const footer = searchMode
+      ? `Search: /${searchInput}_ (Enter to find, Esc to cancel)`
+      : clipboardNotice && Date.now() < clipboardNoticeUntil
+        ? clipboardNotice
+        : searchQuery
+          ? `${status} | Search: "${searchQuery}" (N/Shift+N next/prev, Esc clear)`
+          : status;
 
     const truncate = text =>
       String(text).slice(
@@ -1191,6 +1420,10 @@ export async function runWorkspace({
 
       ANSI.bold +
         truncate(heading) +
+        ANSI.reset,
+
+      ANSI.cyan +
+        truncate(telemetry) +
         ANSI.reset,
     ];
 
@@ -2068,74 +2301,12 @@ if ((str ?? '').toLowerCase() === 'e') {
   // DOCKER SERVICE HELPERS
   // ==========================================================
 
-  function serviceArgs(task) {
-    if (task.service === 'ai-assist') {
-      return aiArgs;
-    }
-
-    if (task.service === 'canonical-gateway') {
-      return canonicalArgs;
-    }
-
-    if (task.service === 'gateway') {
-      return labArgs;
-    }
-
-    return extrasArgs;
-  }
-
   function restartContainer(task) {
-    const args = serviceArgs(task);
-
-    const result = spawnSync(
-      'docker',
-      [
-        ...args,
-        'restart',
-        task.service,
-      ],
-      {
-        cwd: root,
-
-        env: env ?? process.env,
-
-        encoding: 'utf8',
-
-        stdio: [
-          'ignore',
-          'pipe',
-          'pipe',
-        ],
-
-        windowsHide: true,
-
-        timeout: 90000,
-      }
-    );
-
-    for (const output of [
-      result.stdout,
-      result.stderr,
-    ]) {
-      if (!output) continue;
-
-      for (
-        const message of output.split(
-          /\r?\n/
-        )
-      ) {
-        line(task, message);
-      }
-    }
-
-    if (
-      result.error ||
-      result.status !== 0
-    ) {
-      throw new Error(
-        `Could not restart Docker service ${task.service}.`
-      );
-    }
+    restartDockerService(task, {
+      root,
+      env,
+      onLine: message => line(task, message),
+    });
   }
 
   // ==========================================================
@@ -2161,20 +2332,37 @@ if ((str ?? '').toLowerCase() === 'e') {
     }
 
     if (task.port) {
-      if (
-        await portIsListening(task.port)
-      ) {
+      const portState = await inspectPortalPort(task.port, task.name);
+      if (portState.status === 'EXISTING_PORTAL') {
         task.external = true;
-
-        task.status = 'EXTERNAL';
+        task.status = portState.ready ? 'EXTERNAL' : 'STARTING';
+        task.containerStatus = 'EXTERNAL';
+        task.health = portState.ready ? 'healthy' : 'starting';
+        task.cacheStatus = task.cacheStatus || 'PORTAL_REUSED';
 
         line(
           task,
-          `Port ${task.port} is already in use; ` +
-          'keeping the existing server and not starting a duplicate.'
+          `Verified existing ${task.name} on port ${task.port} (${portState.detail}); keeping the existing server and not starting a duplicate.`,
         );
 
         return;
+      }
+
+      if (portState.status === 'COLLISION') {
+        task.external = false;
+        task.status = 'ERROR';
+        task.containerStatus = 'COLLISION';
+        task.health = 'unhealthy';
+        task.lastError = portState.detail;
+
+        line(
+          task,
+          `Port ${task.port} collision for ${task.name}: ${portState.detail}.`,
+        );
+
+        throw new Error(
+          `Port ${task.port} is already occupied (${portState.detail}); expected ${task.name}.`,
+        );
       }
 
       if (stopping) return;
@@ -2239,6 +2427,15 @@ if ((str ?? '').toLowerCase() === 'e') {
       );
 
       return;
+    }
+
+    const snap = task.service ? serviceSnapshots?.[task.service] : null;
+    if (snap) {
+      line(
+        task,
+        `[${snap.action || 'inspect'}] ${snap.service} (${snap.shortId ?? 'no-id'}) status=${snap.status} health=${snap.health} duration=${snap.startupDurationMs ?? 0}ms${snap.cacheStatus ? ` cache=${snap.cacheStatus}` : ''}`,
+      );
+      if (snap.reason) line(task, `[detail] ${snap.reason}`);
     }
 
     const args = serviceArgs(task);

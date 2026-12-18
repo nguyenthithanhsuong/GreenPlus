@@ -10,6 +10,9 @@ FALLBACK_EN = "I couldn't find verified store information for this question. I c
 
 # Reject matches based only on common suffixes such as "hàng" in "khách hàng".
 STOP_WORDS = frozenset("toi ban minh cua la co khong va cho voi trong nhu nao the nao duoc gi ve hoi hay mot may den khi nhu the ra sao tai nhung cac thuong ban hay shop greenplus hang khach minh chinh sach quy dinh can kiem truoc".split())
+STOP_WORDS = STOP_WORDS | frozenset(
+    "dang hien hien_tai".split()
+)
 
 def key_terms(text: str) -> set[str]:
     return {term for term in re.findall(r"[a-z0-9_]+", canonical(text))

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { startExtras, startExisting, aiConfigured, startAI, prepareAI } from './docker-ops.mjs';
 import { connectLocalAdmin } from './three-tier-connect-admin.mjs';
 import { runWorkspace } from './dev-workspace.mjs';
+import { syncDependencyCache } from './dev-cache.mjs';
 import {rootEnv,localRequested,prepareLocalCore,readLocalCore,localWebEnv} from './local-core.mjs';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,6 +49,7 @@ const requiredDevAllFiles = [
   'docker/three-tier/sql/enterprise-b/005_rbac_audit_promotions.sql',
   'supabase/config.toml',
   'supabase/migrations/0026_atomic_checkout_coordinates.sql',
+  'supabase/migrations/0027_atomic_order_cancellation.sql',
   'packages/supabase-shared/src/server-transport.mjs',
   'web-admin/src/app/api/storage/signed-upload/route.ts',
 ];
@@ -58,7 +60,7 @@ export function assertDevAllFiles() {
   if (existsSync(manifest)) {
     try {
       const migrations = JSON.parse(readFileSync(manifest, 'utf8')).migrations;
-      if (!Array.isArray(migrations) || migrations.length !== 26) throw Error('expected 26 reviewed migration entries');
+      if (!Array.isArray(migrations) || migrations.length !== 27) throw Error('expected 27 reviewed migration entries');
       for (const item of migrations) {
         if (typeof item.name !== 'string' || !/^\d{4}_[\w-]+\.sql$/.test(item.name)) throw Error('invalid migration file name');
         const filename = `supabase/migrations/${item.name}`;
@@ -71,7 +73,7 @@ export function assertDevAllFiles() {
   if (missing.length) {
     throw Error(`Incomplete GreenPlus migration patch; missing ${missing.length} required file(s):\n - ${missing.join('\n - ')}\nApply the consolidated DevAll recovery patch in the project root before retrying.`);
   }
-  return requiredDevAllFiles.length + 25;
+  return requiredDevAllFiles.length + 26;
 }
 
 export function updateSteps({ requireParity = false } = {}) {
@@ -109,17 +111,36 @@ function runStep({ script, args }, index, total, local = false) {
     throw Error(`${script} ${args.join(' ')} failed: ${result.error?.message || `exit ${result.status}`}. No Docker volumes were removed.`);
 }
 
+export function parseUpdateCliArgs(args = []) {
+  let update = false;
+  let portal = null;
+  for (const arg of args) {
+    if (arg === '--update') {
+      if (update) throw Error('Duplicate --update flag.');
+      update = true;
+      continue;
+    }
+    const match = String(arg).match(/^--portal=(admin|client|shipper)$/);
+    if (match) {
+      if (portal) throw Error('Specify at most one --portal=admin|client|shipper flag.');
+      portal = match[1];
+      continue;
+    }
+    throw Error('Use npm run dev [-- --portal=admin|client|shipper] or npm run update.');
+  }
+  return { update, portal };
+}
+
 async function main() {
   if (process.env.CI === 'true' || process.env.NODE_ENV === 'production')
     throw Error('dev is local-only; it must not run in CI or production.');
-  const args = process.argv.slice(2);
-  const portal=args[0]?.match(/^--portal=(admin|client|shipper)$/)?.[1]??null;
-  if(args.length&&(args.length!==1||(args[0]!=='--update'&&!portal)))throw Error('Use npm run dev [-- --portal=admin|client|shipper] or npm run update.');
+  const { update: isUpdate, portal } = parseUpdateCliArgs(process.argv.slice(2));
   const base = rootEnv();
   if (base.GREENPLUS_LOCAL_DATA_DIR) process.env.GREENPLUS_LOCAL_DATA_DIR=base.GREENPLUS_LOCAL_DATA_DIR;
   const provider = selectBackend(base);
   if (provider === 'docker-multitenant') {
-    if (args[0] === '--update') {
+    if (isUpdate) {
+      syncDependencyCache(projectRoot);
       const steps=canonicalDockerUpdateSteps();
       for(const [index,step] of steps.entries())runStep(step,index,steps.length);
       startExtras();
@@ -128,14 +149,19 @@ async function main() {
     assertApplicationBackend(base);
   }
   if (provider === 'supabase-online') {
-    if (args[0] === '--update') {runStep({script:'scripts/ci/dev-supabase-compatibility.mjs',args:[]},0,1);return;}
+    if (isUpdate) {
+      syncDependencyCache(projectRoot);
+      runStep({script:'scripts/ci/dev-supabase-compatibility.mjs',args:[]},0,1);
+      return;
+    }
     const webEnv={...base,GREENPLUS_BACKEND:'supabase-online',GREENPLUS_DOCKER:'false',GREENPLUS_TENANCY_DEMO:'false',GREENPLUS_DOCKER_REMOTE_ENABLED:'false',GREENPLUS_DOCKER_INTERNAL_ENABLED:'false',GREENPLUS_TENANT_DATA_READ_PRODUCTS:'false',GREENPLUS_TENANT_DATA_READ_CATEGORIES:'false',GREENPLUS_AI_RUNTIME:'serverless'};
     await runWorkspace({root:projectRoot,withAI:false,withLab:false,portal,webEnv});return;
   }
   const local = localRequested(base);
-  const update = args[0] === '--update';
+  const update = isUpdate;
   const lab = !local || base.GREENPLUS_DOCKER_LAB === 'true';
   if (update) {
+    syncDependencyCache(projectRoot);
     if(local) await prepareLocalCore();
     if(!lab){if(base.GREENPLUS_LOCAL_AI==='true')prepareAI();console.log('[GreenPlus] Local core updated; lab is opt-in. Run npm run dev.');return;}
     assertDevAllFiles();

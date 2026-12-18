@@ -27,6 +27,7 @@
     "0023_restrict_privileged_ai_rpcs.sql": "9f3c402adb11edd7ad75dfd3738f2825fa42a036d3395bea4d1ce06ea1fdab76",
     "0024_account_and_loyalty_security.sql": "1c4a79862385afd92ee9f5e312a9fa6a67fcd5d3e23feee47d622ba779d1ca25",
     "0025_delivery_addresses_guest_security.sql": "07834230daa1c3efff6c7345521fb7da96b861b61d0d28ce828717e483b4b3ef",
-    "0026_atomic_checkout_coordinates.sql": "3da48dfda29514a5734dd3e9221014d137053e429b11208f9606b96214295f8a"
+    "0026_atomic_checkout_coordinates.sql": "3da48dfda29514a5734dd3e9221014d137053e429b11208f9606b96214295f8a",
+    "0027_atomic_order_cancellation.sql": "760ba064634c1cbb73b2e72f2fd91e18f60c34e1e499560f87944bf4eaf1311a"
   }
 }

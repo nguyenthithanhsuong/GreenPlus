@@ -41,14 +41,6 @@ const VALID_SHIPPING_STATUS = new Set<ShippingStatus>([
 export class OrderService {
   private readonly repository = new OrderRepository();
 
-  private isLegacyPaymentStatusConstraintError(error: unknown): boolean {
-    if (!(error instanceof Error)) {
-      return false;
-    }
-
-    return /payments_status_check/i.test(error.message);
-  }
-
   private normalizePaymentStatus(value: string | null): PaymentStatus {
     const lower = (value ?? "unknown").toLowerCase() as PaymentStatus;
     return VALID_PAYMENT_STATUS.has(lower) ? lower : "unknown";
@@ -525,76 +517,10 @@ export class OrderService {
       throw new AppError("orderId is required", 400);
     }
 
-    let order: Awaited<ReturnType<OrderRepository["findOrderById"]>> = null;
-    try {
-      order = await this.repository.findOrderById(
-        input.orderId.trim(),
-        input.storeId,
-      );
-    } catch (error) {
-      throw new AppError(
-        error instanceof Error ? error.message : "Failed to load order",
-        500,
-      );
+    if (input.note !== undefined && (typeof input.note !== "string" || input.note.length > 500)) {
+      throw new AppError("Invalid cancellation note",400);
     }
-
-    if (!order) {
-      throw new AppError("Order not found", 404);
-    }
-
-    if (order.user_id !== input.userId.trim()) {
-      throw new AppError("Access denied for this order", 403);
-    }
-
-    const state = createOrderState(order.status);
-    if (!state.canCancel()) {
-      throw new AppError(
-        "Cancellation failed: only pending or confirmed orders can be cancelled",
-        400,
-      );
-    }
-
-    try {
-      await this.repository.updateOrderStatus(
-        order.order_id,
-        input.storeId,
-        "cancelled",
-      );
-
-      try {
-        await this.repository.updatePaymentStatus({
-          orderId: order.order_id,
-          storeId: input.storeId,
-          status: "cancelled",
-          transactionId: null,
-          paymentDate: null,
-        });
-      } catch (paymentUpdateError) {
-        if (!this.isLegacyPaymentStatusConstraintError(paymentUpdateError)) {
-          throw paymentUpdateError;
-        }
-
-        await this.repository.updatePaymentStatus({
-          orderId: order.order_id,
-          storeId: input.storeId,
-          status: "failed",
-          transactionId: null,
-          paymentDate: null,
-        });
-      }
-    } catch (error) {
-      throw new AppError(
-        error instanceof Error ? error.message : "Failed to cancel order",
-        500,
-      );
-    }
-
-    return {
-      order_id: order.order_id,
-      status: "cancelled",
-      payment_status: "cancelled",
-      message: "Cancellation Successful",
-    };
+    return this.repository.cancelReservedOrder({...input,note:input.note ?? ""});
   }
 
   async confirmPayment(input: ConfirmPaymentInput): Promise<{

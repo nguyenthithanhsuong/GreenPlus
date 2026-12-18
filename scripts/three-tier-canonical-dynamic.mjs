@@ -35,14 +35,24 @@ export function dynamicMigrationSql(p,plan=dynamicMigrationPlan(p.schema)){
  // Entire new scope + separate checksum ledger commits atomically. A retry checks the exact ledger first.
  return `BEGIN;\nSELECT pg_advisory_xact_lock(hashtextextended(${literal('gp-dynamic:'+schema)},0));\nCREATE SCHEMA IF NOT EXISTS greenplus_meta;\nREVOKE ALL ON SCHEMA greenplus_meta FROM PUBLIC,anon,authenticated;\nCREATE TABLE IF NOT EXISTS greenplus_meta.dynamic_schema_migrations(scope text NOT NULL,migration text NOT NULL,source_sha256 text NOT NULL, PRIMARY KEY(scope,migration));\nDO $guard$ BEGIN IF EXISTS(SELECT 1 FROM greenplus_meta.dynamic_schema_migrations WHERE scope=${literal(schema)}) OR EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=${literal(schema)} AND c.relkind IN ('r','p','v','m')) THEN RAISE EXCEPTION 'Scope already has data/history; inspect before retry'; END IF; END $guard$;\nCREATE SCHEMA IF NOT EXISTS "${schema}";\n${plan.map(m=>m.sql+'\nINSERT INTO greenplus_meta.dynamic_schema_migrations VALUES('+[schema,m.name,m.sha256].map(literal).join(',')+');').join('\n')}\nCOMMIT;`;
 }
+// Allow only a verified prefix of the pinned ledger, never rewrite history.
+export function dynamicPendingMigrationSql(schema, actual, plan=dynamicMigrationPlan(schema)){
+ if(!['public','gp_control'].includes(schema)&&!/^pro_[a-f0-9]{32}$/.test(schema))throw Error('Invalid dynamic schema');
+ const rows=actual.split(/\r?\n/).filter(Boolean);
+ const expected=plan.map(m=>`${m.name}|${m.sha256}`);
+ if(!rows.length||rows.length>expected.length||rows.some((r,i)=>r!==expected[i]))throw Error('Dynamic migration history drift');
+ if(rows.length===expected.length)return '';
+ const scope=literal(schema), ledger=rows.join('\n');
+ return `BEGIN;\nSELECT pg_advisory_xact_lock(hashtextextended(${literal('gp-dynamic:'+schema)},0));\nDO $guard$ BEGIN IF (SELECT string_agg(migration||'|'||source_sha256, E'\\n' ORDER BY migration) FROM greenplus_meta.dynamic_schema_migrations WHERE scope=${scope}) IS DISTINCT FROM ${literal(ledger)} THEN RAISE EXCEPTION 'Dynamic history changed; retry'; END IF; END $guard$;\n${plan.slice(rows.length).map(m=>m.sql+'\nINSERT INTO greenplus_meta.dynamic_schema_migrations VALUES('+[schema,m.name,m.sha256].map(literal).join(',')+');').join('\n')}\nCOMMIT;`;
+}
 function migrate(p,secrets){
  psql(p.service,p.db,readFileSync(resolve(root,'docker/three-tier/full-schema/bootstrap.sql'),'utf8'));
  psql(p.service,p.db,"DO $$BEGIN IF NOT EXISTS(SELECT FROM pg_publication WHERE pubname='supabase_realtime') THEN CREATE PUBLICATION supabase_realtime; END IF; END$$;");
  const plan=dynamicMigrationPlan(p.schema),has=psql(p.service,p.db,"SELECT to_regclass('greenplus_meta.dynamic_schema_migrations') IS NOT NULL;");
  const actual=has==='t'?psql(p.service,p.db,`SELECT migration||'|'||source_sha256 FROM greenplus_meta.dynamic_schema_migrations WHERE scope=${literal(p.schema)} ORDER BY migration;`):'';
  const expected=plan.map(m=>`${m.name}|${m.sha256}`).join('\n');
- if(actual&&actual!==expected)throw Error('Dynamic migration history drift');
  if(!actual)psql(p.service,p.db,dynamicMigrationSql(p,plan));
+ else if(actual!==expected){const pending=dynamicPendingMigrationSql(p.schema,actual,plan);if(pending)psql(p.service,p.db,pending);}
  if(psql(p.service,p.db,buildCanonicalVerificationCopySql(p.schema))!=='PASS')throw Error('Dynamic schema verification failed');
  psql(p.service,p.db,`\\set rest_password ${secrets.CANONICAL_REST_PASSWORD}\n`+dataSql(p.databaseKey,[p.schema]));
  psql(p.service,p.db,smokeSql(p.databaseKey,p.schema,Array.from({length:8},()=>randomUUID())));
@@ -80,11 +90,12 @@ async function check(p,secrets,activate=false){
 export function canUpgradeDynamic(state,p){return ['PROVISIONED','SUSPENDED'].some(s=>state===`${p.tier}|${p.slot}|${s}`);}
 async function upgrade(p,secrets){
  if(!canUpgradeDynamic(registry(p),p))throw Error('Suspend active tenant before upgrade; no automatic activation');
- if(p.tier==='enterprise')assertOwner(JSON.parse(run(['container','inspect',p.service]))[0],p,'db');
+ if(p.tier==='enterprise'){const db=JSON.parse(run(['container','inspect',p.service]))[0];assertOwner(db,p,'db');if(!db.State.Running)run(['start',p.service]);}
  const rest=JSON.parse(run(['container','inspect',p.rest]))[0];assertOwner(rest,p,'rest');
  await waitDb(p);
  const plan=dynamicMigrationPlan(p.schema),actual=psql(p.service,p.db,`SELECT migration||'|'||source_sha256 FROM greenplus_meta.dynamic_schema_migrations WHERE scope=${literal(p.schema)} ORDER BY migration;`);
- if(actual!==plan.map(m=>`${m.name}|${m.sha256}`).join('\n')||psql(p.service,p.db,buildCanonicalVerificationCopySql(p.schema))!=='PASS')throw Error('Dynamic migration/schema drift');
+ const pending=dynamicPendingMigrationSql(p.schema,actual,plan);if(pending)psql(p.service,p.db,pending);
+ if(psql(p.service,p.db,buildCanonicalVerificationCopySql(p.schema))!=='PASS')throw Error('Dynamic migration/schema drift');
  psql(p.service,p.db,`\\set rest_password ${secrets.CANONICAL_REST_PASSWORD}\n`+dataSql(p.databaseKey,[p.schema]));
  run([rest.State.Running?'restart':'start',p.rest]);
  await check(p,secrets);

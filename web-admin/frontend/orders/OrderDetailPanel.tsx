@@ -336,7 +336,7 @@ const OrderDetailPanel = ({
               <option value="preparing">preparing</option>
               <option value="delivering">delivering</option>
               <option value="completed">completed</option>
-              <option value="cancelled">cancelled</option>
+              {order?.status !== "delivering" && order?.status !== "completed" && <option value="cancelled">cancelled</option>}
             </select>
             <input
               value={note}

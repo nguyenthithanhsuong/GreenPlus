@@ -1,3 +1,4 @@
+import { AppError } from "../../core/errors";
 import { supabaseServer } from "../../core/supabase";
 import { OrderStatus, PaymentMethod } from "./order.types";
 
@@ -48,6 +49,15 @@ export type PaymentHistoryRow = {
 };
 
 export class OrderRepository {
+  async cancelReservedOrder(input: {userId:string;storeId:string;orderId:string;note:string}): Promise<{order_id:string;status:"cancelled";payment_status:"cancelled";message:string}> {
+    const {data,error}=await supabaseServer.rpc("gp_cancel_reserved_order",{
+      p_order:input.orderId,p_store:input.storeId,p_customer:input.userId,p_note:input.note,p_staff:false,
+    });
+    if(error)throw new AppError("Không thể hủy đơn hàng",error.code==="40001"?409:error.code==="22023"?400:503);
+    if(data?.error)throw new AppError(data.error==="not_found"?"Không tìm thấy đơn hàng":"Không thể hủy đơn ở trạng thái hiện tại; liên hệ cửa hàng",data.error==="not_found"?404:409);
+    if(data?.status!=="cancelled"||data?.order_id!==input.orderId)throw new AppError("Invalid cancellation response",503);
+    return data;
+  }
   async checkoutCart(input: {
     userId: string;
     storeId: string;

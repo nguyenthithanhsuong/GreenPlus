@@ -64,6 +64,7 @@ export class OrderTrackingService {
     }
 
     const currentStatus: OrderStatus = existing.status;
+    if (nextStatus === "cancelled" && currentStatus === "cancelled") return this.repository.cancelReservedOrder(normalizedOrderId,input.note);
     if (!this.statusStrategy.canTransition(currentStatus, nextStatus)) {
       throw new AppError(
         `Cannot transition order from ${currentStatus} to ${nextStatus}`,
@@ -71,13 +72,17 @@ export class OrderTrackingService {
       );
     }
 
+    if (nextStatus === "cancelled") {
+      return this.repository.cancelReservedOrder(normalizedOrderId,input.note);
+    }
     const updated = await this.repository.updateOrderStatus({
       orderId: normalizedOrderId,
       status: nextStatus,
+      expectedStatus: currentStatus,
     });
 
     if (!updated) {
-      throw new AppError("order not found", 404);
+      throw new AppError("Order changed; reload before retrying", 409);
     }
 
     await this.repository.appendTracking({
@@ -85,20 +90,6 @@ export class OrderTrackingService {
       status: nextStatus,
       note: input.note,
     });
-
-    if (nextStatus === "cancelled") {
-      await this.repository.updatePaymentStatus({
-        orderId: normalizedOrderId,
-        status: "cancelled",
-      });
-
-      const refreshed = await this.repository.findOrderById(normalizedOrderId);
-      if (!refreshed) {
-        throw new AppError("order not found", 404);
-      }
-
-      return refreshed;
-    }
 
     if (currentStatus === "preparing" && nextStatus === "delivering") {
       await this.repository.ensureDeliveryForOrder({

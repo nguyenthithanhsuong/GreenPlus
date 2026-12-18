@@ -104,6 +104,10 @@
     {
       "name": "0026_atomic_checkout_coordinates.sql",
       "sha256": "3da48dfda29514a5734dd3e9221014d137053e429b11208f9606b96214295f8a"
+    },
+    {
+      "name": "0027_atomic_order_cancellation.sql",
+      "sha256": "760ba064634c1cbb73b2e72f2fd91e18f60c34e1e499560f87944bf4eaf1311a"
     }
   ]
 }
