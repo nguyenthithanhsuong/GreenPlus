@@ -1,3 +1,4 @@
+import { isStaffRole } from "@/lib/staff-surface";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AuthController } from "../../../../backend/modules/auth/auth.controller";
@@ -49,7 +50,8 @@ export const POST = withSentry(
     const controller = new AuthController(new AuthService());
     const result = await controller.verifySession(accessToken);
 
-    userId = result?.id ?? "";
+    if (!result || !isStaffRole(result.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    userId = result.id;
 
     logger.info("Auth session verification success", {
       userId,

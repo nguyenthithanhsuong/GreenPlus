@@ -9,7 +9,7 @@ import {planPortalPrewarm} from '../scripts/dev-prewarm.mjs';
 test('unrecorded dependencies are unverified; explicit update records actual installed lock; drift invalidates',()=>{
  const root=mkdtempSync(join(tmpdir(),'gp-deps-'));
  try {
-   for(const portal of ['web-admin','web-shipper','web-client']){
+   for(const portal of ['web-admin','web-manager','web-shipper','web-client']){
      mkdirSync(join(root,portal),{recursive:true});
      writeFileSync(join(root,portal,'package.json'),'{}');
    }

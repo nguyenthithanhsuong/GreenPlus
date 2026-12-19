@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { Building2, BrainCircuit, Database, Shield, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { Building2, BrainCircuit, Database, Server, Shield, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import AdminShell from "../../../frontend/shared/AdminShell";
 import AiServiceStatus from "../../../frontend/settings/AiServiceStatus";
 
 type Section = { href: string; title: string; description: string; icon: LucideIcon };
 const sections: Section[] = [
-  { href: "/system/data-sources", title: "Nguồn dữ liệu", description: "Cấu hình riêng không gian Catalog demo và kiểm tra Docker.", icon: Database },
+  { href: "/system/data-sources", title: "Nguồn dữ liệu", description: "Kiểm tra nhà cung cấp dữ liệu nghiệp vụ đang hoạt động.", icon: Database },
+  { href: "/system/infrastructure", title: "Hạ tầng Docker", description: "Xem dịch vụ Canonical và trạng thái tenant.", icon: Server },
   { href: "/settings/stores", title: "Cửa hàng trên nền tảng", description: "Quản lý tenant và trạng thái cửa hàng.", icon: Building2 },
   { href: "/users", title: "Tài khoản", description: "Quản lý người dùng theo phân quyền nền tảng.", icon: Users },
   { href: "/roles", title: "Vai trò và quyền", description: "Xem và quản lý vai trò của hệ thống.", icon: ShieldCheck },

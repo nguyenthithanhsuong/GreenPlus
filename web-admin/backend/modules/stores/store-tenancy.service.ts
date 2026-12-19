@@ -244,17 +244,17 @@ export function resolveProvisionerUrl(env = process.env): string {
     ) {
       throw new AppError("GREENPLUS_PROVISIONER_URL không an toàn", 503);
     }
-    if (env.VERCEL === "1" && (u.protocol !== "https:" || loopback)) {
+    if ((env.VERCEL === "1" || env.GREENPLUS_DOCKER_CONTAINER === "true") && (u.protocol !== "https:" || loopback)) {
       throw new AppError(
-        "Môi trường Vercel cần GREENPLUS_PROVISIONER_URL qua HTTPS tới máy chủ Docker",
+        "Môi trường hiện tại cần GREENPLUS_PROVISIONER_URL qua HTTPS tới máy chủ Docker",
         503,
       );
     }
     return u.toString();
   }
-  if (env.VERCEL === "1") {
+  if (env.VERCEL === "1" || env.GREENPLUS_DOCKER_CONTAINER === "true") {
     throw new AppError(
-      "Môi trường Vercel chưa cấu hình GREENPLUS_PROVISIONER_URL cho Pro/Enterprise",
+      "Môi trường hiện tại chưa cấu hình GREENPLUS_PROVISIONER_URL cho Pro/Enterprise",
       503,
     );
   }

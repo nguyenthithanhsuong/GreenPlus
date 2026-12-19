@@ -20,7 +20,7 @@ function getUrlSection(): InventorySection {
  return tab === "alerts" || tab === "forecast" ? tab : "commerce";
 }
 function getServerSection(): InventorySection { return "commerce"; }
-/** Main Admin Orders/Inventory pages switch to this separate Docker sandbox only. */
+/** Inventory and order inspection inside the explicitly enabled Catalog lab. */
 export default function DockerCommerceWorkspace({kind}:{kind:"inventory"|"orders"}) {
  const [stores,setStores]=useState<Store[]>([]);
  const [storeId,setStoreId]=useState("");
@@ -48,7 +48,7 @@ export default function DockerCommerceWorkspace({kind}:{kind:"inventory"|"orders
  },[]);
  return <AdminShell title={kind==="inventory"?"Quản lý tồn kho":"Quản lý đơn hàng"}
   description="Docker Local Sandbox · dữ liệu mô phỏng chưa thay thế Supabase nghiệp vụ"
-  pageActions={<Link href="/system/data-sources" className="text-sm font-semibold text-emerald-700 underline">Cấu hình nguồn dữ liệu</Link>}>
+  pageActions={<Link href="/settings/tenant-demo" className="text-sm font-semibold text-emerald-700 underline">Catalog lab</Link>}>
   {kind==="inventory" && <CommerceTabs current={section} onChange={id=>setSelectedSection(id as InventorySection)} tabs={[
     { id:"commerce", label:"Tồn kho Docker" },
     ...(role === "manager" ? [

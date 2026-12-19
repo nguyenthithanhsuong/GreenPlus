@@ -2,7 +2,9 @@ import { AppError } from "./errors";
 import { controlPlaneDb } from "./identity-db";
 import { AuthService } from "../modules/auth/auth.service";
 
-export async function portalActor(request: Request) {
+export function portalActor(request: Request): Promise<{ id: string; role: "admin" | "manager" }>;
+export function portalActor(request: Request, options: { allowEmployee: true }): Promise<{ id: string; role: "admin" | "manager" | "employee" }>;
+export async function portalActor(request: Request, options?: { allowEmployee: true }): Promise<{ id: string; role: "admin" | "manager" | "employee" }> {
   const cookie = request.headers.get("cookie") ?? "";
   const token = cookie.match(/(?:^|;\s*)gp_admin_auth=([^;]+)/)?.[1];
   if (!token) throw new AppError("Unauthorized", 401);
@@ -25,9 +27,10 @@ export async function portalActor(request: Request) {
   const role = (
     Array.isArray(relation) ? relation[0]?.role_name : relation?.role_name
   )?.toLowerCase();
-  if (role !== "admin" && role !== "manager")
+  if (role !== identity.role.toLowerCase()) throw new AppError("Forbidden", 403);
+  if (role !== "admin" && role !== "manager" && !(options?.allowEmployee && role === "employee"))
     throw new AppError("Forbidden", 403);
-  return { id: identity.id, role };
+  return { id: identity.id, role: role as "admin" | "manager" | "employee" };
 }
 export async function managerStoreIds(actorId: string): Promise<string[]> {
   const db = controlPlaneDb();

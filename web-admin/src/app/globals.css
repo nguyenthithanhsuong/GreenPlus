@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @source "../../../packages/support-ui";
+@source "../../frontend";
+@source "../";
 
 :root {
   --background: #ffffff;

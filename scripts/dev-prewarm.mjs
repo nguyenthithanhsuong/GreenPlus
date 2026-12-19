@@ -21,16 +21,22 @@ export const PORTALS = [
     port: 3000,
   },
   {
+    name: "Manager/Employee",
+    key: "manager",
+    directory: "web-manager",
+    port: 3001,
+  },
+  {
     name: "Shipper",
     key: "shipper",
     directory: "web-shipper",
-    port: 3001,
+    port: 3002,
   },
   {
     name: "Client",
     key: "client",
     directory: "web-client",
-    port: 3002,
+    port: 3003,
   },
 ];
 
@@ -69,7 +75,7 @@ export function parsePrewarmArgs(argv = process.argv.slice(2)) {
       force = true;
       continue;
     }
-    const match = String(arg).match(/^--portal=(admin|shipper|client)$/);
+    const match = String(arg).match(/^--portal=(admin|manager|shipper|client)$/);
     if (match) {
       portal = match[1];
       continue;
@@ -268,7 +274,9 @@ export function computePortalSourceFingerprints(rootDir, portal, routeFiles = {}
     }
   }
 
-  const portalSharedFingerprint = sha256Files(portalRoot, sharedFiles);
+  // Manager imports the shared staff implementation from web-admin.
+  if (portal.key === "manager") sharedFiles.push(...collectFilesSync(resolve(rootDir, "web-admin")));
+  const portalSharedFingerprint = sha256Files(rootDir, sharedFiles.sort());
   const routeFingerprints = {};
   for (const [route, abs] of Object.entries(routeFiles)) {
     const hash = createHash("sha256");
@@ -282,7 +290,7 @@ export function computePortalSourceFingerprints(rootDir, portal, routeFiles = {}
     routeFingerprints[route] = hash.digest("hex");
   }
 
-  const sourceFingerprint = sha256Files(portalRoot, allPortalFiles);
+  const sourceFingerprint = sha256Files(rootDir, [...new Set([...allPortalFiles, ...sharedFiles])].sort());
   return {
     sourceFingerprint,
     portalSharedFingerprint,

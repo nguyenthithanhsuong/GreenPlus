@@ -17,7 +17,7 @@ type DemoCredentials = {
 };
 
 const credentialsPath = resolve(process.cwd(), "docker", "three-tier", "demo-credentials.json");
-const ports = { admin: 3000, shipper: 3001, client: 3002 } as const;
+const ports = { admin: 3000, manager: 3001, shipper: 3002, client: 3003 } as const;
 const storeKey = "greenplus:selected-store-v2";
 const origin = (portal: keyof typeof ports) => `http://127.0.0.1:${ports[portal]}`;
 

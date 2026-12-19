@@ -19,40 +19,24 @@ async function supabaseDatabaseReady(env,fetcher){
 async function canonicalDatabaseReady(env,fetcher){
   const key=env.GREENPLUS_CANONICAL_GATEWAY_KEY??env.CANONICAL_GATEWAY_KEY;
   const idKey=env.GREENPLUS_CANONICAL_IDENTITY_KEY??env.CANONICAL_IDENTITY_KEY;
+  const hosted=env.VERCEL==='1';
+  if(!/^[a-f0-9]{64}$/.test(idKey??'')||(!hosted&&!/^[a-f0-9]{64}$/.test(key??'')))return false;
   const base=canonicalGatewayBase(env);
   const bridge=canonicalBridgeHeaders(env);
-  // On remote D4 bridge, /ready is excluded from bridge operator routes or /health + /v1/identity/rest/v1/stores proves readiness when gateway key is absent.
-  if(/^[a-f0-9]{64}$/.test(key??'')){
-    const response=await fetcher(base+'/ready',{
-      method:'GET',
-      headers:{'x-greenplus-canonical-key':key,...bridge},
-      cache:'no-store',
-      redirect:'error',
-      signal:AbortSignal.timeout(4000),
-    });
-    if(!response.ok)return false;
-    const payload=await response.json();
-    return payload?.status==='catalog-ready'&&payload?.scopes===5&&payload?.applicationParity===false;
-  }
-  if(/^[a-f0-9]{64}$/.test(idKey??'')){
-    const response=await fetcher(base+'/health',{
-      method:'GET',
-      headers:{...bridge},
-      cache:'no-store',
-      redirect:'error',
-      signal:AbortSignal.timeout(4000),
-    });
-    if(!response.ok)return false;
-    const idResp=await fetcher(base+'/v1/identity/rest/v1/stores?select=store_id&limit=0',{
-      method:'GET',
-      headers:{'x-greenplus-identity-key':idKey,...bridge},
-      cache:'no-store',
-      redirect:'error',
-      signal:AbortSignal.timeout(4000),
-    });
-    return idResp.ok;
-  }
-  return false;
+  const request=(path,headers)=>fetcher(base+path,{
+    method:'GET',headers:{...bridge,...headers},cache:'no-store',redirect:'error',
+    signal:AbortSignal.timeout(4000),
+  });
+  // The HTTPS bridge exposes minimal liveness and authenticated identity reads.
+  const [gateway,identity]=await Promise.all([
+    hosted ? request('/health') : request('/ready',{'x-greenplus-canonical-key':key}),
+    request('/v1/identity/rest/v1/stores?select=store_id&limit=0',{'x-greenplus-identity-key':idKey}),
+  ]);
+  if(!gateway.ok||!identity.ok)return false;
+  const [payload,rows]=await Promise.all([gateway.json(),identity.json()]);
+  if(!Array.isArray(rows)||rows.length!==0)return false;
+  return hosted ? payload?.status==='live'
+    : payload?.status==='catalog-ready'&&payload?.scopes===5&&payload?.applicationParity===false;
 }
 
 export async function supabaseOnlineDatabaseReady(env=process.env,fetcher=fetch){
@@ -83,8 +67,16 @@ export async function supabaseOnlineDatabaseReady(env=process.env,fetcher=fetch)
 
 /** Read-only dependency check. No raw response, URLs, tokens or exception details leave server. */
 export async function databaseReady(env = process.env, fetcher = fetch) {
+  return (await backendReadiness(env, fetcher)).ready;
+}
+
+export async function backendReadiness(env = process.env, fetcher = fetch) {
+  let provider = null;
   try {
-    if(selectBackend(env)==='docker-multitenant')return await canonicalDatabaseReady(env,fetcher);
-    return await supabaseDatabaseReady(env,fetcher);
-  } catch { return false; }
+    provider = selectBackend(env);
+    const ready = provider === 'docker-multitenant'
+      ? await canonicalDatabaseReady(env,fetcher)
+      : await supabaseDatabaseReady(env,fetcher);
+    return { provider, ready };
+  } catch { return { provider, ready: false }; }
 }

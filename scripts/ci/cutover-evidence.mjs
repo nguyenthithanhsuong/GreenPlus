@@ -4,7 +4,8 @@ import { lstatSync, readFileSync, readlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export const matrixPath = 'docs/cutover/ACCEPTANCE_MATRIX.md';
-export const scopes = ['D1', 'D2 Basic', 'D2 Pro', 'D2 Enterprise', 'D3', 'D4', 'Android', 'iOS'];
+const containerModes = ['Containers Online', 'Containers Canonical'];
+export const scopes = ['D1', 'D2 Basic', 'D2 Pro', 'D2 Enterprise', 'D3', 'D4', 'Android', 'iOS', ...containerModes];
 export const readinessChecks = {
   G01: 'Required CI, lint, typecheck, build, unit, HTTP integration, Playwright and security checks',
   G02: 'Fresh and historical-to-current DB migrations, checksums, pgTAP, RLS and rollback',
@@ -17,7 +18,7 @@ export const readinessChecks = {
 };
 
 const numbered = (prefix, total) => Array.from({ length: total }, (_, i) => prefix + String(i + 1).padStart(2, '0'));
-export const requiredIds = [...numbered('UC', 53), ...numbered('A', 33), 'D1', 'D2', 'D3', 'D4', ...Object.keys(readinessChecks)];
+export const requiredIds = [...numbered('UC', 53), ...numbered('A', 33), 'D1', 'D2', 'D3', 'D4', ...Object.keys(readinessChecks), ...numbered('CP', 12)];
 const [d1, basic, pro, enterprise, d3, d4, android, ios] = scopes;
 const docker = [basic, pro, enterprise];
 const local = [d1, ...docker];
@@ -30,10 +31,21 @@ const scoped = {
   A22: [...docker, d4], A23: [...docker, d4], A24: [d1, d3], A27: [d3], A28: [d4],
   D1: [d1], D2: docker, D3: [d3], D4: [d4],
   G02: local, G03: local, G05: web, G06: hosted, G07: [android], G08: [ios],
+  CP01: [...web, ...containerModes],
+  CP02: [...local, ...containerModes],
+  CP03: [...web, ...containerModes, ...mobile],
+  CP04: [...web, ...containerModes],
+  CP05: [...local, ...containerModes],
+  CP06: [...web, ...containerModes],
+  CP07: docker,
+  CP08: web, CP09: web,
+  CP10: [...web, ...containerModes],
+  CP11: local,
+  CP12: [...web, ...containerModes],
 };
 const mobileCases = new Set([...numbered('UC', 6), ...numbered('UC', 53).slice(31), 'A15', 'G01']);
 
-export const requiredScopes = id => scoped[id] ?? (mobileCases.has(id) ? scopes : web);
+export const requiredScopes = id => scoped[id] ?? (mobileCases.has(id) ? [...web, ...mobile] : web);
 
 export function candidateFingerprint(root) {
   const paths = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
@@ -87,6 +99,9 @@ const acceptanceRoles = [
 const releaseRoles = {
   D1: 'AMESC', D2: 'AMESC', D3: 'AMESC', D4: 'AMESCO',
   G01: 'O', G02: 'O', G03: 'O', G04: 'O', G05: 'AO', G06: 'O', G07: 'SC', G08: 'SC',
+  CP01: 'AMESCO', CP02: 'AMESCO', CP03: 'O', CP04: 'AO',
+  CP05: 'AMESCO', CP06: 'AO', CP07: 'AMO', CP08: 'AMO',
+  CP09: 'AMO', CP10: 'AMESCJ', CP11: 'AMESC', CP12: 'O',
 };
 export function requiredRolesFor(id) {
   const codes = releaseRoles[id] ?? (id.startsWith('UC') ? useCaseRoles : acceptanceRoles)[Number(id.match(/\d+$/)?.[0]) - 1];
@@ -94,6 +109,7 @@ export function requiredRolesFor(id) {
 }
 
 const knownRoles = new Set(Object.values(roleNames));
+const portalNames = ['web-admin', 'web-manager', 'web-shipper', 'web-client'];
 const statuses = ['FAIL', 'BLOCKED', 'NOT TESTED'];
 const splitList = value => value.split(',').map(item => item.trim());
 
@@ -119,10 +135,12 @@ function checkEvidence(entry, id, candidate, scope, now) {
   if (!entry) return false;
   const [revision, utc, runScope, kind, roles, requirements, command, exit, expected, observed, negative, artifact] = entry;
   const time = Date.parse(utc);
+  const isContainerMode = containerModes.includes(scope);
   const acceptedKinds = mobile.includes(scope) ? ['device']
-    : hosted.includes(scope) ? ['runtime', 'integration'] : ['runtime', 'database', 'integration', 'ci'];
+    : hosted.includes(scope) || isContainerMode ? ['runtime', 'integration'] : ['runtime', 'database', 'integration', 'ci'];
   const linked = splitList(requirements);
   return revision === candidate && runScope === scope && acceptedKinds.includes(kind)
+    && (!isContainerMode || portalNames.every(portal => observed.split(/[^a-z0-9-]+/i).includes(portal)))
     && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(utc)
     && Number.isFinite(time) && new Date(time).toISOString().replace('.000Z', 'Z') === utc && time <= now
     && exit === '0' && splitList(roles).every(role => knownRoles.has(role))

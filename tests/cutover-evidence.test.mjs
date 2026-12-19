@@ -22,7 +22,9 @@ function fixture(edit = {}) {
     scope === 'Android' || scope === 'iOS' ? 'device' : 'runtime',
     'Admin, Manager, Employee, Shipper, Customer, Guest, System, Operator',
     requiredIds.filter(id => requiredScopes(id).includes(scope)).join(', '),
-    'synthetic command', '0', 'synthetic expectation', 'synthetic readback', 'synthetic denial', 'fixture only',
+    'synthetic command', '0', 'synthetic expectation',
+    'synthetic readback for web-admin, web-manager, web-shipper and web-client',
+    'synthetic denial', 'fixture only',
   ]);
   edit.matrix?.(matrix);
   edit.evidence?.(logs);
@@ -40,6 +42,20 @@ test('current complete evidence is required for every scope and role', () => {
     const report = validateCutoverEvidence(fixture({ matrix: rows => { rows[0][3] = state; } }), candidate, currentTime);
     assert.equal(report.applicationParity, false);
     assert.match(report.errors.join('\n'), /UC01 D1/);
+  }
+});
+
+test('control-plane rows and both real four-portal container scopes are mandatory', () => {
+  const report = validateCutoverEvidence(fixture({
+    matrix: rows => rows.splice(rows.findIndex(([id]) => id === 'CP12'), 1),
+    evidence: rows => {
+      rows.find(entry => entry[3] === 'Containers Online')[4] = 'ci';
+      rows.find(entry => entry[3] === 'Containers Canonical')[10] = 'web-admin, web-shipper and web-client';
+    },
+  }), candidate, currentTime);
+  assert.equal(report.applicationParity, false);
+  for (const error of ['Missing requirement CP12', 'CP05 Containers Online', 'CP05 Containers Canonical']) {
+    assert.ok(report.errors.some(message => message.startsWith(error)), error);
   }
 });
 

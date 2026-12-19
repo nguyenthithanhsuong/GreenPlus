@@ -1,11 +1,11 @@
 /** Post-CI verification: each Vercel production deployment must be READY for the exact tested SHA. */
 import { pathToFileURL } from 'node:url';
 export async function verifyDeployments(env, fetcher=fetch, pause=ms=>new Promise(r=>setTimeout(r,ms)), log=console.log) {
- const needed=['VERCEL_TOKEN','VERCEL_PROJECT_ADMIN','VERCEL_PROJECT_CLIENT','VERCEL_PROJECT_SHIPPER','GITHUB_SHA'];
+ const needed=['VERCEL_TOKEN','VERCEL_PROJECT_ADMIN','VERCEL_PROJECT_MANAGER','VERCEL_PROJECT_CLIENT','VERCEL_PROJECT_SHIPPER','GITHUB_SHA'];
  const missing=needed.filter(k=>!env[k]?.trim());
  if(missing.length)throw Error(`Missing Vercel deployment verification configuration: ${missing.join(', ')}`);
- // Poll three independent projects concurrently so this check does not spend 3 x the wait window.
- await Promise.all(['ADMIN','CLIENT','SHIPPER'].map(async app => {
+ // Poll four independent projects concurrently so this check does not spend 3 x the wait window.
+ await Promise.all(['ADMIN','MANAGER','CLIENT','SHIPPER'].map(async app => {
   const project=env[`VERCEL_PROJECT_${app}`];
   const params=new URLSearchParams({projectId:project,limit:'30',target:'production'});
   if(env.VERCEL_TEAM_ID)params.set('teamId',env.VERCEL_TEAM_ID);

@@ -13,10 +13,10 @@ export function GoogleButton({register=false}:{register?:boolean}) {
     {register ? 'Đăng ký bằng Google' : 'Đăng nhập bằng Google'}
   </a>;
 }
-export function AuthOptions({managerOnly=false}:{managerOnly?:boolean}) {
+export function AuthOptions({managerOnly=false,allowGoogle=true}:{managerOnly?:boolean;allowGoogle?:boolean}) {
   return <div className="mt-4 space-y-3">
-    <div className="flex items-center gap-3 text-xs opacity-70"><span className="h-px flex-1 bg-current opacity-25"/>hoặc<span className="h-px flex-1 bg-current opacity-25"/></div>
-    <GoogleButton/>
+    {allowGoogle && <><div className="flex items-center gap-3 text-xs opacity-70"><span className="h-px flex-1 bg-current opacity-25"/>hoặc<span className="h-px flex-1 bg-current opacity-25"/></div>
+    <GoogleButton/></>}
     {managerOnly && <p className="text-center text-xs opacity-80">Google dành cho tài khoản Quản lý đã liên kết. Admin và Nhân viên dùng mật khẩu.</p>}
     <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm font-medium"><a className="text-emerald-700 underline underline-offset-4" href="/account-security#reset-password">Quên mật khẩu?</a><a className="text-emerald-700 underline underline-offset-4" href="/account-security#security-settings">Bảo mật tài khoản</a></div>
   </div>;

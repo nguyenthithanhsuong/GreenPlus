@@ -4,6 +4,7 @@ FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json turbo.json ./
 COPY web-admin/package.json ./web-admin/package.json
+COPY web-manager/package.json ./web-manager/package.json
 COPY web-client/package.json ./web-client/package.json
 COPY web-shipper/package.json ./web-shipper/package.json
 COPY packages/supabase-shared/package.json ./packages/supabase-shared/package.json
@@ -32,9 +33,11 @@ ENV SENTRY_PROJECT_CLIENT=$SENTRY_PROJECT_CLIENT
 ENV GITHUB_SHA=$GITHUB_SHA
 ENV NEXT_PUBLIC_GITHUB_SHA=$NEXT_PUBLIC_GITHUB_SHA
 
+ARG NEXT_PUBLIC_WEB_MANAGER_URL
 ARG NEXT_PUBLIC_WEB_ADMIN_URL
 ARG NEXT_PUBLIC_WEB_CLIENT_URL
 ARG NEXT_PUBLIC_WEB_SHIPPER_URL
+ENV NEXT_PUBLIC_WEB_MANAGER_URL=$NEXT_PUBLIC_WEB_MANAGER_URL
 ENV NEXT_PUBLIC_WEB_ADMIN_URL=$NEXT_PUBLIC_WEB_ADMIN_URL
 ENV NEXT_PUBLIC_WEB_CLIENT_URL=$NEXT_PUBLIC_WEB_CLIENT_URL
 ENV NEXT_PUBLIC_WEB_SHIPPER_URL=$NEXT_PUBLIC_WEB_SHIPPER_URL
@@ -48,7 +51,7 @@ FROM node:24-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
-    PORT=3002 \
+    PORT=3003 \
     HOSTNAME=0.0.0.0
 RUN addgroup -S greenplus && adduser -S greenplus -G greenplus
 COPY --from=builder --chown=greenplus:greenplus /app/web-client/.next/standalone ./
@@ -57,7 +60,7 @@ COPY --from=builder --chown=greenplus:greenplus /app/web-client/public ./web-cli
 RUN mkdir -p /app/web-client/.next && chown -R greenplus:greenplus /app/web-client/.next
 USER greenplus
 WORKDIR /app/web-client
-EXPOSE 3002
+EXPOSE 3003
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:3002/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:3003/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "server.js"]

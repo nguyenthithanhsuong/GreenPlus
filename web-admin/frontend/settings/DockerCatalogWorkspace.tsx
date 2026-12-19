@@ -33,7 +33,7 @@ export default function DockerCatalogWorkspace({ kind }: { kind: Kind }) {
   return <main className="mx-auto max-w-5xl space-y-5 p-6 text-slate-800">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-2xl font-semibold">{kind === "categories" ? "Danh mục" : "Sản phẩm"}</h1><p className="text-sm text-emerald-700">Docker Local</p></div>
-      <Link href="/settings" className="text-sm text-emerald-700 underline">Nguồn dữ liệu</Link>
+      <Link href="/settings/tenant-demo" className="text-sm text-emerald-700 underline">Catalog lab</Link>
     </div>
     {loading ? <p>Đang tải cửa hàng Docker...</p> : null}
     {error ? <p role="alert" className="text-red-700">{error}</p> : null}

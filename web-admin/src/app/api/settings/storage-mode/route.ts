@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { databaseReady } from "../../../../../../packages/supabase-shared/src/readiness.mjs";
 import { AppError } from "../../../../../backend/core/errors";
 import { portalActor } from "../../../../../backend/core/manager-scope";
 import { dockerGatewayReadiness, fetchDockerGateway } from "../../../../../backend/core/docker-gateway.mjs";
@@ -16,22 +17,21 @@ async function authorized(request: Request) {
 export async function GET(request: Request) {
   try {
     if (!(await authorized(request))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    const cookieStore = await cookies();
-    const mode: Mode = process.env.GREENPLUS_TENANCY_DEMO === "true" && cookieStore.get(COOKIE_NAME)?.value === "docker" ? "docker" : "supabase";
-    const state = await dockerGatewayReadiness();
+    const provider = selectBackend();
+    const ready = await databaseReady();
     return NextResponse.json({
-      mode, coreBackend: process.env.GREENPLUS_DOCKER === "true" ? "local" : "configured", dockerConfigured: state.configured, dockerReady: state.ready,
-      dockerLocation: state.mode ?? null, dockerError: state.reason ?? null,
-      scope: "admin-sandbox-only",
-    }, { headers: { "Cache-Control": "no-store" } });
+      provider, ready, checkedAt: new Date().toISOString(),
+    }, { status: ready ? 200 : 503, headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { const status=error instanceof AppError ? error.statusCode : 503; return NextResponse.json({ error: status === 401 ? "Phiên đăng nhập không hợp lệ" : status === 403 ? "Không có quyền" : "Không kiểm tra được kết nối Docker" }, { status }); }
 }
 
 export async function POST(request: Request) {
   try {
+    if (process.env.GREENPLUS_TENANCY_DEMO !== "true" || selectBackend() !== "supabase-online")
+      return NextResponse.json({ error: "Catalog lab is disabled" }, { status: 404 });
     if (!(await authorized(request))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     const origin = request.headers.get("origin");
-    if (origin && origin !== new URL(request.url).origin)
+    if (origin !== new URL(request.url).origin)
       return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
     if (!(request.headers.get("content-type") ?? "").startsWith("application/json"))
       return NextResponse.json({ error: "JSON required" }, { status: 415 });

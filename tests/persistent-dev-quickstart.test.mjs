@@ -390,6 +390,7 @@ test('7. optional AI never blocks Supabase Online startup (disabled, missing, or
     inspectDeps: () => ({ status: 'HIT', portalsReady: {}, hint: '' }),
     inspectNext: () => ({
       'web-admin': { status: 'HIT' },
+      'web-manager': { status: 'HIT' },
       'web-shipper': { status: 'HIT' },
       'web-client': { status: 'HIT' },
     }),
@@ -411,6 +412,7 @@ test('7. optional AI never blocks Supabase Online startup (disabled, missing, or
     inspectDeps: () => ({ status: 'HIT', portalsReady: {}, hint: '' }),
     inspectNext: () => ({
       'web-admin': { status: 'HIT' },
+      'web-manager': { status: 'HIT' },
       'web-shipper': { status: 'HIT' },
       'web-client': { status: 'HIT' },
     }),
@@ -447,6 +449,7 @@ test('8. optional AI does not trigger Docker build during Docker Multitenant sta
     inspectDeps: () => ({ status: 'HIT', portalsReady: {}, hint: '' }),
     inspectNext: () => ({
       'web-admin': { status: 'COLD' },
+      'web-manager': { status: 'COLD' },
       'web-shipper': { status: 'COLD' },
       'web-client': { status: 'COLD' },
     }),
@@ -527,12 +530,15 @@ test('10. occupied portal port distinguishes verified portal reuse from foreign 
         res.end(JSON.stringify({ status: 'ok', service: 'web-admin' }));
         return;
       }
-      res.end(JSON.stringify({ status: 'ready', service: 'web-admin' }));
+      res.end(JSON.stringify({ status: 'ready', service: 'web-admin', provider: 'supabase-online' }));
     },
     async adminPort => {
-      const state = await inspectPortalPort(adminPort, 'web-admin');
+      const state = await inspectPortalPort(adminPort, 'web-admin', { provider: 'supabase-online' });
       assert.equal(state.status, 'EXISTING_PORTAL');
       assert.equal(state.ready, true);
+      const wrongProvider = await inspectPortalPort(adminPort, 'web-admin', { provider: 'docker-multitenant' });
+      assert.equal(wrongProvider.status, 'COLLISION');
+      assert.equal(wrongProvider.ready, false);
     },
   );
 
@@ -560,7 +566,7 @@ test('11 & 12. incremental prewarm skips unchanged portals and isolates cache in
     writeFileSync(join(rootDir, 'package-lock.json'), '{"lockfileVersion":3}\n');
     writeFileSync(join(rootDir, 'packages/supabase-shared/package.json'), '{"name":"shared"}\n');
 
-    for (const portal of ['web-admin', 'web-shipper', 'web-client']) {
+    for (const portal of ['web-admin', 'web-manager', 'web-shipper', 'web-client']) {
       mkdirSync(join(rootDir, portal, 'src/app/dashboard'), { recursive: true });
       mkdirSync(join(rootDir, portal, '.next/dev/cache'), { recursive: true });
       writeFileSync(join(rootDir,portal,'.next/dev/cache/compiler.bin'),'cache bytes');
@@ -587,7 +593,7 @@ test('11 & 12. incremental prewarm skips unchanged portals and isolates cache in
       log: () => {},
     });
 
-    assert.equal(first.summary.WARMED, 6);
+    assert.equal(first.summary.WARMED, 8);
     assert.ok(existsSync(manifestPath));
     assert.doesNotMatch(readFileSync(manifestPath, 'utf8'), /top_secret_never_persist/);
 
@@ -603,7 +609,7 @@ test('11 & 12. incremental prewarm skips unchanged portals and isolates cache in
       log: () => {},
     });
     assert.equal(second.summary.WARMED, 0);
-    assert.equal(second.summary.CACHED, 6);
+    assert.equal(second.summary.CACHED, 8);
     assert.deepEqual(warmedRuns, []);
 
     // Modifying a route in web-admin only invalidates that route in web-admin; web-shipper & web-client stay cached.
@@ -617,7 +623,7 @@ test('11 & 12. incremental prewarm skips unchanged portals and isolates cache in
       warmFn: warmMock,
       log: () => {},
     });
-    assert.deepEqual(warmedRuns, ['web-admin:/dashboard']);
+    assert.deepEqual(warmedRuns, ['web-admin:/dashboard', 'web-manager:/', 'web-manager:/dashboard']);
     assert.equal(third.portalReports['web-shipper'].status, 'CACHED');
     assert.equal(third.portalReports['web-client'].status, 'CACHED');
 

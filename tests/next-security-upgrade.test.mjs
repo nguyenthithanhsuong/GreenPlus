@@ -15,8 +15,8 @@ const makeFixture = (version = '16.3.8') => {
     writeFileSync(join(root, file), body);
   };
   write('package.json', { overrides: { next: version }});
-  for (const app of ['admin','client','shipper']) write(`web-${app}/package.json`, {dependencies:{next:version},devDependencies:{'eslint-config-next':version}});
-  write('package-lock.json', {packages:{'node_modules/next':{version},'node_modules/eslint-config-next':{version},...Object.fromEntries(['admin','client','shipper'].map(app=>[`web-${app}`,{dependencies:{next:version},devDependencies:{'eslint-config-next':version}}]))}});
+  for (const app of ['admin','manager','client','shipper']) write(`web-${app}/package.json`, {dependencies:{next:version},devDependencies:{'eslint-config-next':version}});
+  write('package-lock.json', {packages:{'node_modules/next':{version},'node_modules/eslint-config-next':{version},...Object.fromEntries(['admin','manager','client','shipper'].map(app=>[`web-${app}`,{dependencies:{next:version},devDependencies:{'eslint-config-next':version}}]))}});
   return {root, originals, close:()=>rmSync(root,{force:true,recursive:true})};
 };
 
@@ -24,7 +24,7 @@ test('security-upgrade dry-run updates every workspace and override, without cha
   const fixture=makeFixture();
   try {
     const plan=makePlan(Object.fromEntries(manifests.map(f=>[f,readFileSync(join(fixture.root,f),'utf8')])));
-    assert.equal(plan.changes.length, 7);
+    assert.equal(plan.changes.length, 9);
     assert.equal(JSON.parse(plan.updated['package.json']).overrides.next,TARGET);
     for(const f of manifests)assert.equal(readFileSync(join(fixture.root,f),'utf8'),fixture.originals[f]);
   } finally {fixture.close();}
@@ -58,13 +58,13 @@ test('security-upgrade succeeds only after npm generates matching dependency ver
       const f=join(fixture.root,'package-lock.json');const lock=JSON.parse(readFileSync(f,'utf8'));
       lock.packages['node_modules/next'].version=TARGET;
       lock.packages['node_modules/eslint-config-next'].version=TARGET;
-      for(const app of ['admin','client','shipper']){
+      for(const app of ['admin','manager','client','shipper']){
         lock.packages[`web-${app}`].dependencies.next=TARGET;
         lock.packages[`web-${app}`].devDependencies['eslint-config-next']=TARGET;
       }
       writeFileSync(f,JSON.stringify(lock,null,2)+'\n');return {status:0};
     }});
-    assert.equal(result.changes.length,7);
+    assert.equal(result.changes.length,9);
     assert.equal(JSON.parse(readFileSync(join(fixture.root,'package.json'),'utf8')).overrides.next,TARGET);
     assert.equal(applyUpgrade({root:fixture.root}).changes.length,0);
   } finally {fixture.close();}

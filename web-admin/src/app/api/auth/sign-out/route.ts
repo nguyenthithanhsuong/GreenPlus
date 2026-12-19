@@ -1,3 +1,4 @@
+import { staffCookieName, staffStoreCookieName } from "@/lib/staff-surface";
 import { cookieToken, revokeSession } from "../../../../../../packages/supabase-shared/src/account-security.mjs";
 import { identityDb as supabaseServer } from "../../../../../backend/core/identity-db";
 import { NextResponse } from "next/server";
@@ -15,14 +16,14 @@ export async function POST(request: Request) {
     { signedOut: true },
     { headers: { "Cache-Control": "private, no-store" } },
   );
-  response.cookies.set("gp_admin_auth", "", {
+  response.cookies.set(staffCookieName, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
     maxAge: 0,
   });
-  response.cookies.set("gp_current_store", "", {
+  response.cookies.set(staffStoreCookieName, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

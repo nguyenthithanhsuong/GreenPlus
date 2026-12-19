@@ -3,6 +3,7 @@ import { consumeLoginAttempt, registerSession } from "../../../../../packages/su
 import { identityDb as supabaseServer } from "../../../core/identity-db";
 import { createHmac, randomUUID } from "crypto";
 import { AppError } from "../../../core/errors";
+import { requirePlatformMembership } from "../../../core/platform-membership";
 import { AuthAuditObserver, AuthSubject } from "../observers/auth.observer";
 import { AuthRepository } from "../auth.repository";
 import { createAccountState } from "../states/account.state";
@@ -129,7 +130,7 @@ export class AuthFacade {
     };
   }
 
-  async signIn(input: SignInInput): Promise<{
+  async signIn(input: SignInInput, isAllowedRole?: (role: string) => boolean): Promise<{
     session: SessionInfo;
     user: Record<string, unknown>;
     role_name: string | null;
@@ -183,6 +184,8 @@ export class AuthFacade {
 
     const roleName = await this.repository.findRoleNameById(user.role_id);
     if (!roleName || !["admin","manager","employee","shipper"].includes(roleName.toLowerCase())) throw new AppError("Invalid credentials",401);
+    if (isAllowedRole && !isAllowedRole(roleName.toLowerCase())) throw new AppError("This role cannot access this portal", 403);
+    if (roleName.toLowerCase() === "admin") await requirePlatformMembership(user.user_id);
     session.access_token = this.createAccessToken({
       userId: user.user_id,
       email: user.email,

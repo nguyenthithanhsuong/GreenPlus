@@ -26,6 +26,8 @@ type Context = {
 export async function PUT(request: Request, context: Context) {
   let storeId = "";
   try {
+    if (request.headers.get("origin") !== new URL(request.url).origin)
+      return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
     const actor = await portalActor(request);
     if (actor.role !== "admin")
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -116,24 +118,23 @@ export async function PUT(request: Request, context: Context) {
 
     if (selectBackend() === "docker-multitenant") {
       if (updated.manager_id) {
-        const { data: mgr } = await controlPlaneDb()
+        const db = controlPlaneDb();
+        const { data: mgr, error: managerError } = await db
           .from("users")
           .select("role_id")
           .eq("user_id", updated.manager_id)
           .maybeSingle();
-        if (mgr?.role_id) {
-          await controlPlaneDb()
-            .from("store_members")
-            .upsert(
-              {
-                store_id: updated.store_id,
-                user_id: updated.manager_id,
-                role_id: mgr.role_id,
-                status: "active",
-              },
-              { onConflict: "store_id,user_id" },
-            );
-        }
+        if (managerError || !mgr?.role_id) throw new AppError("Không thể xác minh quyền của quản lý cửa hàng", 503);
+        const { error: membershipError } = await db.from("store_members").upsert(
+          {
+            store_id: updated.store_id,
+            user_id: updated.manager_id,
+            role_id: mgr.role_id,
+            status: "active",
+          },
+          { onConflict: "store_id,user_id" },
+        );
+        if (membershipError) throw new AppError("Không thể đồng bộ quyền của quản lý cửa hàng", 503);
       }
       await syncCanonicalControl(request, {
         storeId: updated.store_id,
@@ -249,6 +250,9 @@ export async function PATCH(request: Request, context: Context) {
 export async function DELETE(request: Request, context: Context) {
   let storeId = "";
   try {
+    if (request.headers.get("origin") !== new URL(request.url).origin) {
+      return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+    }
     const actor = await portalActor(request);
     if (actor.role !== "admin")
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -261,21 +265,25 @@ export async function DELETE(request: Request, context: Context) {
       if (!existing) {
         return NextResponse.json({ error: "Store not found" }, { status: 404 });
       }
-      const enriched = await enrichStoresWithTenancy(request, actor, [existing]).catch(() => null);
-      if (enriched?.items[0]?.routing_status === "healthy") {
-        const sessionToken = extractAdminToken(request);
-        if (sessionToken) {
-          const tenant = portalTenantDb(sessionToken, storeId);
-          const { count: orderCount, error: orderErr } = await tenant
-            .from("orders")
-            .select("order_id", { count: "exact", head: true });
-          if (!orderErr && (orderCount ?? 0) > 0) {
-            return NextResponse.json(
-              { error: "Không thể xóa cửa hàng đã phát sinh đơn hàng; hãy chuyển trạng thái ngừng hoạt động" },
-              { status: 409 },
-            );
-          }
-        }
+      const enriched = await enrichStoresWithTenancy(request, actor, [existing]);
+      const target = enriched.items[0];
+      if (target?.store_id !== storeId || target.routing_status !== "healthy") {
+        throw new AppError("Không thể xác minh kết nối dữ liệu của cửa hàng", 503);
+      }
+      const sessionToken = extractAdminToken(request);
+      if (!sessionToken) throw new AppError("Unauthorized", 401);
+      const tenant = portalTenantDb(sessionToken, storeId);
+      const dependencies = await Promise.all([
+        tenant.from("orders").select("order_id", { count: "exact", head: true }),
+        tenant.from("products").select("product_id", { count: "exact", head: true }),
+        tenant.from("inventory_transactions").select("*", { count: "exact", head: true }),
+        tenant.from("subscriptions").select("*", { count: "exact", head: true }),
+      ]);
+      if (dependencies.some(({ error, count }) => error || count === null || !Number.isSafeInteger(count) || count < 0)) {
+        throw new AppError("Không thể xác minh dữ liệu phụ thuộc của cửa hàng", 503);
+      }
+      if (dependencies.some(({ count }) => (count ?? 0) > 0)) {
+        throw new AppError("Cửa hàng đang có dữ liệu nghiệp vụ. Hãy chuyển sang trạng thái ngừng hoạt động.", 409);
       }
       const { data: deletedOk, error: delErr } = await controlPlaneDb().rpc(
         "gp_admin_delete_store",

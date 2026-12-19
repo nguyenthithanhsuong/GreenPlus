@@ -9,7 +9,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const WEB_APPS = ['web-admin', 'web-client', 'web-shipper'];
+export const WEB_APPS = ['web-admin', 'web-manager', 'web-client', 'web-shipper'];
 const LEGACY_FILES = ['.env.local', '.env'];
 
 function safeFile(file) {

@@ -59,11 +59,12 @@ test('bootstrap reloads PostgREST schema cache after database upgrades',()=>{
  assert.ok(repair.indexOf('004_payment_delivery_simulation.sql') < repair.indexOf('NOTIFY pgrst'));
 });
 
-test('main Admin Orders and Inventory pages switch to Docker commerce workspace without routing Supabase screens',()=>{
- for (const [page,kind] of [['orders','orders'],['inventories','inventory']]) {
+test('main staff Orders and Inventory stay on business routes while explicit lab preserves inspection',()=>{
+ for (const [page,component] of [['orders','OrderManagement'],['inventories','InventoryManagement']]) {
   const source=read(`web-admin/src/app/${page}/page.tsx`);
-  assert.match(source,/greenplus_admin_storage_view/);
-  assert.match(source,/GREENPLUS_TENANCY_DEMO/);
-  assert.match(source,new RegExp(`DockerCommerceWorkspace kind="${kind}"`));
+  assert.doesNotMatch(source,/greenplus_admin_storage_view|GREENPLUS_TENANCY_DEMO|DockerCommerceWorkspace/);
+  assert.ok(source.includes(`<${component} />`));
  }
+ const lab=read('web-admin/src/app/settings/tenant-demo/page.tsx');
+ assert.match(lab,/section === "orders" \|\| section === "inventory"\) return <DockerCommerceWorkspace kind=\{section\}/);
 });

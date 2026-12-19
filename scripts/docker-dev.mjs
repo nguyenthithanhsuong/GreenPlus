@@ -604,10 +604,10 @@ export function parseDevCliArgs(argv = []) {
   let prewarm = false;
 
   for (const arg of argv) {
-    const portalMatch = String(arg).match(/^--portal=(admin|shipper|client)$/);
+    const portalMatch = String(arg).match(/^--portal=(admin|manager|shipper|client)$/);
     if (portalMatch) {
       if (portal) {
-        throw new Error('Specify at most one --portal=admin|shipper|client flag.');
+        throw new Error('Specify at most one --portal=admin|manager|shipper|client flag.');
       }
       portal = portalMatch[1];
       continue;
@@ -618,7 +618,7 @@ export function parseDevCliArgs(argv = []) {
       continue;
     }
 
-    throw new Error('Use npm run dev [-- --portal=admin|shipper|client] [--prewarm]');
+    throw new Error('Use npm run dev [-- --portal=admin|manager|shipper|client] [--prewarm]');
   }
 
   return { portal, prewarm };
@@ -754,7 +754,7 @@ export async function prepareDockerMultitenantRuntime({
 } = {}) {
   const deps = inspectDeps(rootDir);
   const next = inspectNext(rootDir);
-  log(`[GreenPlus] Dependency cache: ${deps.status} | Next caches: admin=${next['web-admin'].status}, shipper=${next['web-shipper'].status}, client=${next['web-client'].status}`);
+  log(`[GreenPlus] Dependency cache: ${deps.status} | Next caches: admin=${next['web-admin'].status}, manager=${next['web-manager'].status}, shipper=${next['web-shipper'].status}, client=${next['web-client'].status}`);
   if (['DRIFTED','UNVERIFIED'].includes(deps.status)) {
     warn(`[GreenPlus] ${deps.hint}`);
   }
@@ -782,6 +782,9 @@ export async function prepareDockerMultitenantRuntime({
     runDocker,
     fetcher,
     checkTcp,
+    onEvent: ({ service, status, action }) => {
+      log(`[GreenPlus] Docker ${service}: ${status}${action ? ` (${action})` : ''}`);
+    },
   });
   logServiceSummary(planResult.snapshots, log);
 
@@ -859,7 +862,7 @@ export async function prepareSupabaseOnlineRuntime({
 } = {}) {
   const deps = inspectDeps(rootDir);
   const next = inspectNext(rootDir);
-  log(`[GreenPlus] Dependency cache: ${deps.status} | Next caches: admin=${next['web-admin'].status}, shipper=${next['web-shipper'].status}, client=${next['web-client'].status}`);
+  log(`[GreenPlus] Dependency cache: ${deps.status} | Next caches: admin=${next['web-admin'].status}, manager=${next['web-manager'].status}, shipper=${next['web-shipper'].status}, client=${next['web-client'].status}`);
   if (['DRIFTED','UNVERIFIED'].includes(deps.status)) {
     warn(`[GreenPlus] ${deps.hint}`);
   }
@@ -1008,7 +1011,7 @@ export async function main() {
 
     console.log(
       `[GreenPlus] Selected portals: ${
-        portal || 'admin, shipper, client'
+        portal || 'admin, manager, shipper, client'
       }`
     );
 
@@ -1074,11 +1077,14 @@ export async function main() {
       );
 
       console.log(
-        '[GreenPlus] Shipper: http://localhost:3001'
+        '[GreenPlus] Manager/Employee: http://localhost:3001'
+      );
+      console.log(
+        '[GreenPlus] Shipper: http://localhost:3002'
       );
 
       console.log(
-        '[GreenPlus] Client: http://localhost:3002'
+        '[GreenPlus] Client: http://localhost:3003'
       );
 
       console.log(
@@ -1173,11 +1179,14 @@ export async function main() {
     );
 
     console.log(
-      '[GreenPlus] Shipper: http://localhost:3001'
+      '[GreenPlus] Manager/Employee: http://localhost:3001'
+      );
+      console.log(
+        '[GreenPlus] Shipper: http://localhost:3002'
     );
 
     console.log(
-      '[GreenPlus] Client: http://localhost:3002'
+      '[GreenPlus] Client: http://localhost:3003'
     );
 
     console.log(

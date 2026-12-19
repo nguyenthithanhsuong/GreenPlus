@@ -39,6 +39,8 @@ jobs:
         run: bash -n scripts/ci/smoke-images.sh
       - name: Test CI rules and external-check error handling
         run: node --test tests/ci-pipeline.test.mjs
+      - name: Check manager route synchronization
+        run: node scripts/sync-manager-routes.mjs
       - name: Check required files and Dockerfile safety
         run: node scripts/ci/validate-ci.mjs
       - name: Fail-closed Supabase migration policy and immutable baseline
@@ -59,6 +61,7 @@ jobs:
       matrix:
         include:
           - { app: admin, node: '24', label: 'Admin CI' }
+          - { app: manager, node: '24', label: 'Manager CI' }
           - { app: client, node: '24', label: 'Client CI' }
           - { app: shipper, node: '24', label: 'Shipper CI' }
     steps:
@@ -364,11 +367,11 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build admin, client and shipper images (no production secrets)
+      - name: Build all four portal images (no production secrets)
         shell: bash
         run: |
           set -euo pipefail
-          for app in admin client shipper; do
+          for app in admin manager client shipper; do
             docker build --file "web-${app}/Dockerfile" \
               --build-arg NEXT_PUBLIC_SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL" \
               --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY="$NEXT_PUBLIC_SUPABASE_ANON_KEY" \
@@ -383,7 +386,7 @@ jobs:
           done
       - name: Build AI Assist image from tested Python source
         run: docker build -t greenplus/ai-assist:ci services/ai-assist
-      - name: Smoke all three images before any publish
+      - name: Smoke all four images before any publish
         shell: bash
         run: bash scripts/ci/smoke-images.sh
       - name: Upload Docker system smoke report
@@ -400,7 +403,7 @@ jobs:
         run: |
           set -euo pipefail
           full_sha="${GITHUB_SHA}"
-          for app in admin client shipper; do
+          for app in admin manager client shipper; do
             target="ghcr.io/${REPO_LC}/web-${app}"
             docker tag "greenplus/web-${app}:ci" "${target}:sha-${full_sha}"
             docker push "${target}:sha-${full_sha}"

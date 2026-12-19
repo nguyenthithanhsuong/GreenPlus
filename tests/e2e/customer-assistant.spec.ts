@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 test.skip(process.env.GREENPLUS_E2E_APP !== "client", "Customer assistant belongs to Web Client");
-test.use({ baseURL: process.env.GREENPLUS_E2E_BASE_URL ?? "http://localhost:3002", launchOptions: process.env.GREENPLUS_E2E_CHROME_PATH
+test.use({ baseURL: process.env.GREENPLUS_E2E_BASE_URL ?? "http://localhost:3003", launchOptions: process.env.GREENPLUS_E2E_CHROME_PATH
   ? { executablePath: process.env.GREENPLUS_E2E_CHROME_PATH } : {} });
 
 const storeId = "c0000000-0000-4000-8000-000000000001";

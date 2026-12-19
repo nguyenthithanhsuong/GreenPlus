@@ -26,6 +26,7 @@ import {
 import {
   supabaseOnlineDatabaseReady,
 } from '../packages/supabase-shared/src/readiness.mjs';
+import { selectBackend } from '../packages/supabase-shared/src/backend-provider.mjs';
 
 const MAX_LOG_LINES = 20000;
 const DOCKER_LOG_TAIL = '20000';
@@ -72,8 +73,9 @@ export function workspaceTasks(
     ...(includeWeb
       ? [
           { name: 'web-admin', port: 3000 },
-          { name: 'web-shipper', port: 3001 },
-          { name: 'web-client', port: 3002 },
+          { name: 'web-manager', port: 3001 },
+          { name: 'web-shipper', port: 3002 },
+          { name: 'web-client', port: 3003 },
         ]
       : []),
 
@@ -280,7 +282,7 @@ export function formatTabRows(
 export async function inspectPortalPort(
   port,
   expectedService,
-  { checkPort = portIsListening, fetcher = fetch, timeoutMs = 2500 } = {},
+  { checkPort = portIsListening, fetcher = fetch, timeoutMs = 2500, provider } = {},
 ) {
   const listening = await checkPort(port);
   if (!listening) {
@@ -306,7 +308,7 @@ export async function inspectPortalPort(
     httpStatus = res.status;
     const payload = await res.json().catch(() => null);
     detectedService = typeof payload?.service === 'string' ? payload.service : null;
-    healthOk = res.ok && detectedService === expectedService;
+    healthOk = res.ok && detectedService === expectedService && payload.status === 'ok';
   } catch (error) {
     return {
       status: 'COLLISION',
@@ -340,7 +342,13 @@ export async function inspectPortalPort(
       signal: AbortSignal.timeout(timeoutMs),
     });
     const readyPayload = await readyRes.json().catch(() => null);
-    ready = readyRes.ok && (!readyPayload?.service || readyPayload.service === expectedService);
+    if (provider && readyPayload?.provider !== provider) {
+      return {
+        status: 'COLLISION', port, expectedService, service: detectedService, detectedService, ready: false,
+        detail: 'the running portal did not verify the requested backend provider',
+      };
+    }
+    ready = readyRes.ok && readyPayload?.service === expectedService && readyPayload.status === 'ready';
   } catch {
     ready = false;
   }
@@ -360,7 +368,8 @@ export function formatTaskTelemetry(task) {
   const name = task.label ?? task.name;
   const containerStatus = task.containerStatus ?? task.status ?? 'UNKNOWN';
   const health = task.health ?? (task.port ? (task.external || task.status === 'RUNNING' ? 'listening' : 'pending') : 'n/a');
-  const port = task.port ? `:${task.port}` : '-';
+  const observedPort = task.port ?? task.servicePort;
+  const port = observedPort ? `:${observedPort}` : '-';
   const image = task.image ?? task.shortId ?? '-';
   const duration =
     typeof task.startupDurationMs === 'number' && task.startupDurationMs >= 0
@@ -596,7 +605,7 @@ export async function runSupabaseOnlineCheck({
 // PORTAL CONFIGURATION
 // ============================================================
 
-function webArgs(task, bin, webEnv) {
+function webArgs(task, bin) {
   return [
     bin,
     'dev',
@@ -604,9 +613,8 @@ function webArgs(task, bin, webEnv) {
     '-p',
     String(task.port),
 
-    ...(webEnv.GREENPLUS_DOCKER === 'true'
-      ? ['-H', '127.0.0.1']
-      : []),
+    '-H',
+    '127.0.0.1',
   ];
 }
 
@@ -630,7 +638,7 @@ export async function runSinglePortal({
   webEnv,
   inspectPort = inspectPortalPort,
 }) {
-  const portState = await inspectPort(task.port, task.name);
+  const portState = await inspectPort(task.port, task.name, { provider: selectBackend(webEnv) });
   if (portState.status === 'EXISTING_PORTAL') {
     console.log(
       `[GreenPlus] Verified existing ${task.name} on http://localhost:${task.port} (${portState.detail}); keeping running server and not starting a duplicate.`,
@@ -651,7 +659,7 @@ export async function runSinglePortal({
 
   const child = spawn(
     process.execPath,
-    webArgs(task, bin, webEnv),
+    webArgs(task, bin),
     {
       cwd: resolve(root, task.name),
       env: portalEnv(task, webEnv),
@@ -790,7 +798,7 @@ export async function runWorkspace({
       return {
         containerStatus: snap.status ?? 'UNKNOWN',
         health: snap.health ?? 'none',
-        port: task.port ?? snap.port ?? null,
+        servicePort: snap.port ?? null,
         image: snap.imageName ?? snap.shortId ?? null,
         shortId: snap.shortId ?? null,
         startupDurationMs: typeof snap.startupDurationMs === 'number' ? snap.startupDurationMs : null,
@@ -2332,7 +2340,7 @@ if ((str ?? '').toLowerCase() === 'e') {
     }
 
     if (task.port) {
-      const portState = await inspectPortalPort(task.port, task.name);
+      const portState = await inspectPortalPort(task.port, task.name, { provider: selectBackend(webEnv) });
       if (portState.status === 'EXISTING_PORTAL') {
         task.external = true;
         task.status = portState.ready ? 'EXTERNAL' : 'STARTING';
@@ -2374,11 +2382,7 @@ if ((str ?? '').toLowerCase() === 'e') {
         process.execPath,
 
         webBins.get(task.name)
-          ? webArgs(
-              task,
-              webBins.get(task.name),
-              webEnv
-            )
+          ? webArgs(task, webBins.get(task.name))
           : [],
 
         resolve(root, task.name),
@@ -2453,7 +2457,7 @@ if ((str ?? '').toLowerCase() === 'e') {
         'logs',
         '--follow',
         '--tail',
-        DOCKER_LOG_TAIL,
+        tty ? DOCKER_LOG_TAIL : '20',
         task.service,
       ],
 

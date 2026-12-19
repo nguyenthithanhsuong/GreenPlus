@@ -117,6 +117,5 @@ test('Optional full Docker web stack bridges Admin privately without exposing Po
   assert.doesNotMatch(appstack,/down.*--volumes/);
   assert.match(wrapper,/connectLocalAdmin\(/);
   assert.match(upScript,/await connectLocalAdmin\(/);
-  assert.match(ui, /Kiểm tra lại kết nối Docker/);
-  assert.match(ui, /role="switch"/);
+  assert.match(ui, /role="status"/);
 });

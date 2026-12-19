@@ -40,8 +40,9 @@ export function containerWebEnv(base, local, {gateway=false, useAI=false}={}) {
     GREENPLUS_SUPABASE_INTERNAL_URL: local ? 'http://host.docker.internal:54321' : '',
     GREENPLUS_DOCKER_AI_RUNTIME: useAI ? 'docker' : 'serverless',
     GREENPLUS_DOCKER_WEB_ADMIN_URL: gateway ? 'http://admin.localhost:8080' : 'http://localhost:3100',
-    GREENPLUS_DOCKER_WEB_CLIENT_URL: gateway ? 'http://client.localhost:8080' : 'http://localhost:3102',
-    GREENPLUS_DOCKER_WEB_SHIPPER_URL: gateway ? 'http://shipper.localhost:8080' : 'http://localhost:3101',
+    GREENPLUS_DOCKER_WEB_MANAGER_URL: gateway ? 'http://manager.localhost:8080' : 'http://localhost:3101',
+    GREENPLUS_DOCKER_WEB_CLIENT_URL: gateway ? 'http://client.localhost:8080' : 'http://localhost:3103',
+    GREENPLUS_DOCKER_WEB_SHIPPER_URL: gateway ? 'http://shipper.localhost:8080' : 'http://localhost:3102',
   };
 }
 async function selectedEnv(){
@@ -62,7 +63,7 @@ function gatewayReady(app) {
   });
 }
 async function checkWeb(env) {
-  for (const [app,port] of [['admin',3100],['shipper',3101],['client',3102]]) {
+  for (const [app,port] of [['admin',3100],['manager',3101],['shipper',3102],['client',3103]]) {
     const res=await fetch(`http://127.0.0.1:${port}/api/ready`,{redirect:'error',signal:AbortSignal.timeout(10000)});
     const body=await res.json().catch(()=>null);
     if(!res.ok||body?.status!=='ready'||body?.service!==`web-${app}`)throw Error(`${app}: database readiness failed`);
@@ -86,16 +87,16 @@ async function main(){
     if(useAI)retireLegacyServices(['ai-assist']);
     compose(['config','-q'],env,30000);
     if(useAI)compose(['up','-d','--build','--wait','--wait-timeout','240','ai-assist'],env,900000);
-    compose(['up','-d','--build','--wait','--wait-timeout','240','web-admin','web-client','web-shipper','nginx'],env,1800000);
+    compose(['up','-d','--build','--wait','--wait-timeout','240','web-admin','web-manager','web-client','web-shipper','nginx'],env,1800000);
     await checkWeb(env);
-    console.log('PASS: all web containers ready; business provider Supabase. '+(gateway?'Use admin/client/shipper.localhost:8080.':'Use localhost:3100/3101/3102.'));
+    console.log('PASS: all web containers ready; business provider Supabase. '+(gateway?'Use admin/manager/shipper/client.localhost:8080.':'Use localhost:3100/3101/3102/3103.'));
   } else if(action==='check') {
     assertLocalDocker(); await checkWeb(await selectedEnv());
   } else if(action==='down') {
     assertLocalDocker();
     // Stop known web containers without requiring a running DB or credentials.
     const rows=docker(['ps','--filter','label=com.docker.compose.project=greenplus-services','--format','{{.Names}}'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim().split(/\r?\n/);
-    const names=rows.filter(n=>/^greenplus-services-(web-admin|web-client|web-shipper|nginx)-1$/.test(n));
+    const names=rows.filter(n=>/^greenplus-services-(web-admin|web-manager|web-client|web-shipper|nginx)-1$/.test(n));
     if(names.length)docker(['stop',...names]);
   } else { console.log('Usage: node scripts/three-tier-app-stack.mjs up|check|down [--lab] [--gateway] [--ai] [--cloud]'); if(action!=='help')process.exitCode=2; }
 }

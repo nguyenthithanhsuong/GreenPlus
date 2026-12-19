@@ -7,6 +7,9 @@ import { canonicalGatewayBase, canonicalBridgeHeaders } from '../packages/supaba
 import { createDockerStorage } from '../packages/supabase-shared/src/storage-provider.mjs';
 import { aiServiceEndpoint } from '../packages/ai-core/ai-client.mjs';
 import { createRemoteBridge } from '../scripts/canonical-remote-bridge.mjs';
+import { createProvisionServer } from '../scripts/canonical-provision-service.mjs';
+import { canonicalInfrastructure } from '../scripts/canonical-infrastructure.mjs';
+import { createServer } from 'node:http';
 import {
   mapRawTierToDisplay,
   computeTierCounts,
@@ -67,6 +70,63 @@ test('Store tenancy DTO normalization never defaults missing tier to basic', () 
     { tier: null, provisioning_status: 'unregistered', routing_status: 'unregistered' },
   ]);
   assert.deepEqual(counts, { all: 4, basic: 1, pro: 1, enterprise: 1, unknown: 1 });
+});
+
+test('provisioner denies suspended tenants, wrong roles and changed tiers and reads back a matching existing allocation', async () => {
+  let platform = true;
+  let registryStatus = 'SUSPENDED';
+  const gateway = createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      isPlatformAdmin: platform,
+      items: [{ storeId: storePro, tier: 'pro', slot: 'pro_a', registryStatus, projectionSynced: true }],
+    }));
+  });
+  await serve(gateway, async gatewayBase => {
+    await serve(createProvisionServer({ identityKey: idKey, gatewayBase }), async base => {
+      const provision = (tier = 'pro', key = idKey) => fetch(base + '/v1/provision', {
+        method: 'POST',
+        headers: { 'x-greenplus-identity-key': key, 'x-greenplus-session': token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ storeId: storePro, tier }),
+        signal: AbortSignal.timeout(3000),
+      });
+      assert.equal((await provision('pro', 'invalid')).status, 401);
+      platform = false;
+      assert.equal((await provision()).status, 403);
+      platform = true;
+      assert.equal((await provision()).status, 409);
+      registryStatus = 'ACTIVE';
+      assert.equal((await provision('enterprise')).status, 409);
+      const result = await provision();
+      assert.equal(result.status, 200);
+      assert.equal((await result.json()).alreadyActive, true);
+    });
+  });
+});
+
+test('infrastructure inventory distinguishes stopped, unhealthy, missing, ambiguous and foreign services', async () => {
+  const rows = [
+    ['greenplus-three-tier-full-shared-db-1', 'exited', 'Exited (0)', '', 'greenplus-three-tier', 'full-shared-db', '', ''],
+    ['greenplus-services-web-client-1', 'running', 'Up 1 minute (unhealthy)', '127.0.0.1:3103->3003/tcp', 'greenplus-services', 'web-client', '', ''],
+    ['greenplus-services-web-admin-1', 'running', 'Up 1 minute', '127.0.0.1:3100->3000/tcp', 'greenplus-services', 'web-admin', '', ''],
+    ['greenplus-services-web-admin-2', 'running', 'Up 1 minute', '', 'greenplus-services', 'web-admin', '', ''],
+    ['greenplus-services-web-shipper-1', 'running', 'Up 1 minute', '', 'foreign', 'web-shipper', '', ''],
+  ];
+  const services = await canonicalInfrastructure([], async (command, args, options) => {
+    assert.equal(command, 'docker');
+    assert.deepEqual(args.slice(0, 4), ['container', 'ls', '--all', '--format']);
+    assert.ok(options.timeout <= 5000);
+    return { stdout: rows.map(row => JSON.stringify(row)).join('\n') };
+  });
+  const states = Object.fromEntries(services.map(item => [item.service, item]));
+  assert.equal(states['full-shared-db'].state, 'exited');
+  assert.equal(states['canonical-identity-rest'].state, 'missing');
+  assert.equal(states['web-admin'].state, 'ambiguous');
+  assert.equal(states['web-admin'].name, null);
+  assert.equal(states['web-shipper'].state, 'foreign');
+  assert.equal(states['web-client'].health, 'unhealthy');
+  assert.deepEqual(states['web-client'].publishedPorts, [3103]);
+  assert.doesNotMatch(JSON.stringify(services), /127\.0\.0\.1|foreign\/web-shipper/);
 });
 
 test('GET /v1/control/tenants enforces role scope and hides spare slots from managers', async () => {
@@ -143,6 +203,8 @@ test('D4 remote bridge enforces token, strict allowlist, and VERCEL=1 fail-close
   await serve(bridge, async (base) => {
     assert.equal((await fetch(`${base}/health`)).status, 200);
     assert.equal((await fetch(`${base}/gateway/v1/identity/rest/v1/users`)).status, 401);
+    assert.equal((await fetch(`${base}/orchestrator/v1/infrastructure`)).status, 401);
+    assert.equal((await fetch(`${base}/orchestrator/v1/infrastructure`, { method: 'POST' })).status, 404);
     assert.equal((await fetch(`${base}/gateway/v1/tenants/${storeReg}/categories`, { headers: { 'x-greenplus-bridge-token': bridgeToken } })).status, 404);
     const okResp = await fetch(`${base}/gateway/v1/identity/rest/v1/users`, { headers: { 'x-greenplus-bridge-token': bridgeToken } });
     assert.equal(okResp.status, 200);

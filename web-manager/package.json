@@ -1,0 +1,42 @@
+{
+  "name": "web-manager",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack -p 3001",
+    "dev:turbo": "next dev --turbo -p 3001",
+    "build": "next build --webpack",
+    "start": "next start -p 3001",
+    "lint": "eslint",
+    "lint-fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
+    "clean": "rimraf .next .turbo out dist",
+    "check-all": "npm run clean && npm run format && npm run lint-fix && npm run typecheck && npm run build"
+  },
+  "dependencies": {
+    "@greenplus/supabase-shared": "0.1.0",
+    "@sentry/nextjs": "^10.46.0",
+    "@supabase/supabase-js": "^2.99.2",
+    "@tanstack/react-query": "^5.90.21",
+    "geist": "^1.10.0",
+    "jsqr": "^1.4.0",
+    "lucide-react": "^1.8.0",
+    "next": "16.4.6",
+    "next-swagger-doc": "^0.5.0",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "zustand": "^5.0.11"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "babel-plugin-react-compiler": "1.0.0",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}

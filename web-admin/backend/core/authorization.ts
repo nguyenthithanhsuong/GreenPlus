@@ -1,5 +1,6 @@
 import { controlPlaneDb } from "./identity-db";
 import { AppError } from "./errors";
+import { hasPlatformMembership, requirePlatformMembership } from "./platform-membership";
 
 type RoleRow = Record<string, unknown> & {
   role_id?: string;
@@ -230,7 +231,7 @@ export async function hasPermissionForUser(
   const roleId = data?.role_id ?? null;
   const roleRow = await getRoleRow(roleId);
   if (!roleRow) return false;
-  if (roleRow.is_admin === true || roleRow.is_admin === 1) return true;
+  if (roleRow.is_admin === true || roleRow.is_admin === 1) return hasPlatformMembership(userId);
 
   const perms = await getPermissionsForRole(roleRow);
   return perms.includes(permissionKey);
@@ -262,20 +263,7 @@ export async function requireStorePermissionForUser(
     throw new AppError("Failed to read store membership: " + error.message);
   }
   if (!membership) {
-    const { data: platformAdmin, error: adminError } = await supabase
-      .from("platform_admins")
-      .select("user_id")
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    if (adminError) {
-      throw new AppError(
-        "Failed to read platform admin membership: " + adminError.message,
-      );
-    }
-    if (!platformAdmin) {
-      throw new AppError("Forbidden", 403);
-    }
+    await requirePlatformMembership(userId);
     return;
   }
 

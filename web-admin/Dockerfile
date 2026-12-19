@@ -4,6 +4,7 @@ FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json turbo.json ./
 COPY web-admin/package.json ./web-admin/package.json
+COPY web-manager/package.json ./web-manager/package.json
 COPY web-client/package.json ./web-client/package.json
 COPY web-shipper/package.json ./web-shipper/package.json
 COPY packages/supabase-shared/package.json ./packages/supabase-shared/package.json
@@ -32,9 +33,11 @@ ENV SENTRY_PROJECT_ADMIN=$SENTRY_PROJECT_ADMIN
 ENV GITHUB_SHA=$GITHUB_SHA
 ENV NEXT_PUBLIC_GITHUB_SHA=$NEXT_PUBLIC_GITHUB_SHA
 
+ARG NEXT_PUBLIC_WEB_MANAGER_URL
 ARG NEXT_PUBLIC_WEB_ADMIN_URL
 ARG NEXT_PUBLIC_WEB_CLIENT_URL
 ARG NEXT_PUBLIC_WEB_SHIPPER_URL
+ENV NEXT_PUBLIC_WEB_MANAGER_URL=$NEXT_PUBLIC_WEB_MANAGER_URL
 ENV NEXT_PUBLIC_WEB_ADMIN_URL=$NEXT_PUBLIC_WEB_ADMIN_URL
 ENV NEXT_PUBLIC_WEB_CLIENT_URL=$NEXT_PUBLIC_WEB_CLIENT_URL
 ENV NEXT_PUBLIC_WEB_SHIPPER_URL=$NEXT_PUBLIC_WEB_SHIPPER_URL

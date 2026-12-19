@@ -11,6 +11,7 @@ if (process.env.NODE_ENV === "development" && !process.env.GREENPLUS_ACCOUNT_ORI
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  env: { NEXT_PUBLIC_STAFF_SURFACE: "admin" },
   outputFileTracingRoot: resolve(process.cwd(), ".."),
   reactCompiler: process.env.NODE_ENV !== "development",
   experimental: {

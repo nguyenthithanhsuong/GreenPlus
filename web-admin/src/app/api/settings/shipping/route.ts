@@ -8,7 +8,7 @@ import { normalizeShippingConfig } from '../../../../../../packages/location/shi
 export const runtime='nodejs';
 const UUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 async function actorStores(request:Request, write = false) {
-  const actor=await portalActor(request);
+  const actor=write ? await portalActor(request) : await portalActor(request,{allowEmployee:true});
   if (write && actor.role !== 'manager') throw new AppError('Không có quyền cập nhật phí vận chuyển',403);
   const docker=selectBackend()==='docker-multitenant';
   const db=docker?controlPlaneDb():createServiceRoleSupabaseClient();
@@ -55,8 +55,9 @@ export async function PUT(request:Request) {
     // Optimistic concurrency: do not silently overwrite another manager's edits.
     let query=settingsDb.from('store_settings').update({shipping_config:config,updated_at:now}).eq('store_id',body.storeId!);
     query=body.updatedAt===null?query.is('updated_at',null):query.eq('updated_at',body.updatedAt);
-    let {data,error}=await query.select('updated_at').maybeSingle();
-    if(error)throw Error('Settings write failed');
+    const result=await query.select('updated_at').maybeSingle();
+    if(result.error)throw Error('Settings write failed');
+    let data=result.data;
     if(!data && docker && typeof body.updatedAt!=='string') {
       const inserted=await settingsDb.from('store_settings').insert({store_id:body.storeId!,shipping_config:config,updated_at:now}).select('updated_at').maybeSingle();
       if(inserted.error?.code==='23505')return Response.json({error:'Cấu hình đã thay đổi. Tải lại trước khi lưu.'},{status:409});

@@ -31,7 +31,7 @@ def handler(app):
 
 
 servers = {app: http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler(app))
-           for app in ('admin', 'shipper', 'client')}
+           for app in ('admin', 'manager', 'shipper', 'client')}
 for srv in servers.values():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
@@ -53,7 +53,7 @@ def request(host, path):
 try:
     with tempfile.TemporaryDirectory(prefix='gp-nginx-') as temp:
         config = (ROOT / 'nginx/nginx.conf').read_text()
-        for app, internal in [('admin', 3000), ('shipper', 3001), ('client', 3002)]:
+        for app, internal in [('admin', 3000), ('manager', 3001), ('shipper', 3002), ('client', 3003)]:
             config = config.replace(f'web-{app}:{internal}', f'127.0.0.1:{servers[app].server_port}')
         config = config.replace('listen 80', f'listen 127.0.0.1:{port}')
         path = pathlib.Path(temp, 'nginx.conf')

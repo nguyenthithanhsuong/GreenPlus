@@ -3,14 +3,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('Docker mode renders Docker catalog on both main Admin routes', () => {
-  for (const [page, kind] of [['products', 'catalog-products'], ['categories', 'categories']]) {
+test('operational catalog routes ignore lab cookies and the enabled lab preserves catalog tools', () => {
+  for (const [page, component] of [['products', 'ProductManagement'], ['categories', 'CategoryManagement']]) {
     const source = read(`web-admin/src/app/${page}/page.tsx`);
-    assert.match(source, /cookies\(\)/);
-    assert.match(source, /greenplus_admin_storage_view/);
-    assert.match(source, /GREENPLUS_TENANCY_DEMO/);
-    assert.ok(source.includes(`<DockerCatalogWorkspace kind="${kind}" />`));
+    assert.ok(source.includes(`<${component} />`));
+    assert.doesNotMatch(source, /cookies|TENANCY_DEMO|DockerCatalogWorkspace/);
   }
+  const lab = read('web-admin/src/app/settings/tenant-demo/page.tsx');
+  assert.match(lab, /GREENPLUS_TENANCY_DEMO !== "true" \|\| selectBackend\(\) !== "supabase-online"\) notFound/);
+  assert.match(lab, /greenplus_admin_storage_view/);
+  assert.match(lab, /<DockerCatalogWorkspace kind="catalog-products" \/>/);
+  assert.match(lab, /<DockerCatalogWorkspace kind="categories" \/>/);
 });
 
 test('Docker workspace only uses the guarded Admin proxy', () => {
@@ -27,5 +30,5 @@ test('Local development port assignment follows requested roles', () => {
   const admin = JSON.parse(read('web-admin/package.json'));
   const client = JSON.parse(read('web-client/package.json'));
   assert.match(admin.scripts.dev, /-p 3000$/);
-  assert.match(client.scripts.dev, /-p 3002$/);
+  assert.match(client.scripts.dev, /-p 3003$/);
 });

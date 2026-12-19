@@ -93,9 +93,11 @@ test('gateway errors do not reveal backend hostname or credential information', 
 
 test('Admin store page selects Docker tenant provisioning, never writes Docker stores into Supabase', () => {
   const page = readFileSync(new URL('../web-admin/src/app/settings/stores/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /greenplus_admin_storage_view/);
-  assert.match(page, /DockerTenantStoreManagement/);
+  assert.doesNotMatch(page, /greenplus_admin_storage_view|DockerTenantStoreManagement/);
   assert.match(page, /StoreManagement/);
+  const lab = readFileSync(new URL('../web-admin/src/app/settings/tenant-demo/page.tsx', import.meta.url), 'utf8');
+  assert.match(lab, /<DockerTenantStoreManagement \/>/);
+  assert.equal(dockerGatewayConfiguration({ ...local, GREENPLUS_DOCKER: 'true' }).configured, false);
   const route = readFileSync(new URL('../web-admin/src/app/api/tenant-demo/route.ts', import.meta.url), 'utf8');
   assert.match(route, /actor\.role !== "admin"/);
   assert.match(route, /greenplus_admin_storage_view/);

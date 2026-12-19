@@ -20,9 +20,9 @@ test('Admin catalog offers CRUD through local proxy, never direct Supabase', () 
   assert.doesNotMatch(ui, /supabase\.from/);
   assert.match(read('../web-admin/frontend/settings/DockerTenantStoreManagement.tsx'), /<DockerCatalogManager/);
 });
-test('Storage preference remains a single accessible switch', () => {
+test('The platform source page exposes accessible status', () => {
   const ui = read('../web-admin/frontend/settings/StorageModeSetting.tsx');
-  assert.match(ui, /role="switch"/);
-  assert.match(ui, /aria-checked/);
+  assert.match(ui, /role="status"/);
+  assert.doesNotMatch(ui, /aria-checked|role="switch"|method: "POST"/);
   assert.doesNotMatch(ui, /Lưu ý:/);
 });

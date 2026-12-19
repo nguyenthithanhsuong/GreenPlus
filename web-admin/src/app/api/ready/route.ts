@@ -1,9 +1,9 @@
-import { databaseReady } from "../../../../../packages/supabase-shared/src/readiness.mjs";
+import { backendReadiness } from "../../../../../packages/supabase-shared/src/readiness.mjs";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function GET() {
-  const ready = await databaseReady();
-  return Response.json({status:ready ? "ready" : "unavailable", service:"web-admin"}, {
+  const { provider, ready } = await backendReadiness();
+  return Response.json({status:ready ? "ready" : "unavailable", service:"web-admin", provider}, {
     status:ready ? 200 : 503, headers:{"Cache-Control":"no-store"},
   });
 }

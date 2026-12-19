@@ -4,6 +4,7 @@
   "packageManager": "npm@10.5.0",
   "workspaces": [
     "web-admin",
+    "web-manager",
     "web-client",
     "web-shipper",
     "packages/*"
@@ -16,6 +17,7 @@
     "update": "node scripts/dev-with-docker.mjs --update",
     "web": "node scripts/web-mode.mjs",
     "admin": "node scripts/web-mode.mjs admin",
+    "manager": "node scripts/web-mode.mjs manager",
     "client": "node scripts/web-mode.mjs client",
     "shipper": "node scripts/web-mode.mjs shipper",
     "docker": "node scripts/docker-ops.mjs run",
@@ -26,12 +28,12 @@
     "docker:web": "node scripts/three-tier-app-stack.mjs up",
     "supabase:local": "node scripts/local-core.mjs prepare",
     "docker:check": "node scripts/three-tier-docker.mjs check",
-    "build": "npm run build -w web-admin && npm run build -w web-client && npm run build -w web-shipper",
-    "lint": "npm run lint -w web-admin && npm run lint -w web-client && npm run lint -w web-shipper",
-    "typecheck": "npm run typecheck -w web-admin && npm run typecheck -w web-client && npm run typecheck -w web-shipper",
+    "build": "npm run build -w web-admin && npm run build -w web-manager && npm run build -w web-client && npm run build -w web-shipper",
+    "lint": "npm run lint -w web-admin && npm run lint -w web-manager && npm run lint -w web-client && npm run lint -w web-shipper",
+    "typecheck": "npm run typecheck -w web-admin && npm run typecheck -w web-manager && npm run typecheck -w web-client && npm run typecheck -w web-shipper",
     "test": "node --experimental-strip-types --test tests/*.test.mjs && node --experimental-strip-types --test web-client/tests/*.test.mjs && npm test -w web-shipper && node --experimental-strip-types --test tests/integration/*.test.mjs && node scripts/ci/validate-ci.mjs",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build",
-    "fix": "npm run lint-fix -w web-admin && npm run lint-fix -w web-client && npm run lint-fix -w web-shipper && npm run typecheck",
+    "fix": "npm run lint-fix -w web-admin && npm run lint-fix -w web-manager && npm run lint-fix -w web-client && npm run lint-fix -w web-shipper && npm run typecheck",
     "docker:audit": "node scripts/ci/three-tier-parity-audit.mjs",
     "cutover:check": "node scripts/ci/three-tier-parity-audit.mjs --require-full-parity",
     "docker:stores": "node scripts/ci/three-tier-store-inventory.mjs",
@@ -82,7 +84,12 @@
     "docker:build:tools": "node scripts/docker-ops.mjs extras",
     "dev:prewarm": "node scripts/dev-prewarm.mjs",
     "prewarm": "node scripts/dev-prewarm.mjs",
-    "prewarm:all": "node scripts/dev-prewarm.mjs --all"
+    "prewarm:all": "node scripts/dev-prewarm.mjs --all",
+    "docker:check:manager": "node scripts/docker-web.mjs check manager",
+    "docker:build:manager": "node scripts/docker-web.mjs build manager",
+    "docker:update:manager": "node scripts/docker-web.mjs update manager",
+    "manager:check": "node scripts/sync-manager-routes.mjs",
+    "manager:sync": "node scripts/sync-manager-routes.mjs --write"
   },
   "devDependencies": {
     "@types/node": "^25.9.2",

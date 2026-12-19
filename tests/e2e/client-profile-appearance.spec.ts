@@ -5,7 +5,7 @@ import { test, expect, type APIRequestContext } from "@playwright/test";
 test.skip(process.env.GREENPLUS_E2E_APP !== "client"
   || !process.env.GREENPLUS_E2E_CUSTOMER_EMAIL || !process.env.GREENPLUS_E2E_CUSTOMER_PASSWORD,
   "Requires Web Client and local demo credentials in the environment");
-const baseURL = process.env.GREENPLUS_E2E_BASE_URL ?? "http://localhost:3002";
+const baseURL = process.env.GREENPLUS_E2E_BASE_URL ?? "http://localhost:3003";
 test.use({ baseURL, launchOptions: process.env.GREENPLUS_E2E_CHROME_PATH
   ? { executablePath: process.env.GREENPLUS_E2E_CHROME_PATH } : {} });
 

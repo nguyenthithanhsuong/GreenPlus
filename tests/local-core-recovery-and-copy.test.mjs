@@ -8,10 +8,10 @@ import {demoSeedSql,demoStore} from '../scripts/local-demo-seed.mjs';
 const local={url:'http://127.0.0.1:54321',service:'local-service',anon:'local-anon'};
 const manifest=[['Product-Image',true],['Category-Image',true],['User_Images',true],['Post-Attachment',true],['product-images',false]].map(([id,pub])=>({id,public:pub}));
 test('lean core avoids lab and optional Supabase infrastructure, without changing the full workspace order',()=>{
- assert.deepEqual(workspaceTasks(false,false).map(x=>x.name),['web-admin','web-shipper','web-client']);
- assert.deepEqual(workspaceTasks(true,false).map(x=>x.name),['web-admin','web-shipper','web-client','ai']);
+ assert.deepEqual(workspaceTasks(false,false).map(x=>x.name),['web-admin','web-manager','web-shipper','web-client']);
+ assert.deepEqual(workspaceTasks(true,false).map(x=>x.name),['web-admin','web-manager','web-shipper','web-client','ai']);
  assert.match(leanStartArgs.join(' '),/logflare,vector,edge-runtime,supavisor/);
- const src=readFileSync(new URL('../scripts/dev-with-docker.mjs',import.meta.url),'utf8');assert.match(src,/GREENPLUS_DOCKER_LAB/);assert.match(src,/if\(local&&!lab\)/);assert.match(src,/portal=admin\|client\|shipper/);
+ const src=readFileSync(new URL('../scripts/dev-with-docker.mjs',import.meta.url),'utf8');assert.match(src,/GREENPLUS_DOCKER_LAB/);assert.match(src,/if\(local&&!lab\)/);assert.match(src,/portal=admin\|manager\|client\|shipper/);
 });
 test('Storage check refuses remote credentials and only creates missing buckets during explicit prepare',async()=>{
  await assert.rejects(checkLocalStorage({...local,url:'https://remote.supabase.co'},{fetcher:()=>assert.fail('remote read')}));

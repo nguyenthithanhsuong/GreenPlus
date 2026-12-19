@@ -10,7 +10,7 @@ const read = p => readFileSync(join(source, p), 'utf8');
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'greenplus-layout-'));
   mkdirSync(join(root, 'scripts'));
-  for (const app of ['web-admin', 'web-client', 'web-shipper']) mkdirSync(join(root, app));
+  for (const app of ['web-admin', 'web-manager', 'web-client', 'web-shipper']) mkdirSync(join(root, app));
   return root;
 }
 function execute(root, script, args = []) {
@@ -25,7 +25,7 @@ test('cleanup preserves secret files and root dependencies, while removing app b
     writeFileSync(join(root,'scripts','clean-workspaces.mjs'),read('scripts/clean-workspaces.mjs'));
     mkdirSync(join(root,'node_modules'));writeFileSync(join(root,'node_modules','keep.txt'),'root dependency');
     writeFileSync(join(root,'web-admin','.env.local'),'SECRET_KEEP');
-    for (const app of ['web-admin','web-client','web-shipper']) {
+    for (const app of ['web-admin','web-manager','web-client','web-shipper']) {
       mkdirSync(join(root,app,'.next'));
       mkdirSync(join(root,app,'node_modules'));
       writeFileSync(join(root,app,'node_modules','generated.txt'),'temp');
@@ -36,7 +36,7 @@ test('cleanup preserves secret files and root dependencies, while removing app b
     execute(root,'clean-workspaces.mjs',['--dry-run','--for-zip']);
     assert.ok(existsSync(join(root,'web-admin','.next')),'dry run must not remove anything');
     execute(root,'clean-workspaces.mjs',['--for-zip']);
-    for (const app of ['web-admin','web-client','web-shipper']) {
+    for (const app of ['web-admin','web-manager','web-client','web-shipper']) {
       for (const path of ['.next','node_modules','tsconfig.tsbuildinfo']) assert.equal(existsSync(join(root,app,path)),false);
     }
     assert.equal(readFileSync(join(root,'web-admin','.env.local'),'utf8'),'SECRET_KEEP');
@@ -75,7 +75,7 @@ test('ports are consistent between dev, start, prewarm, Docker, nginx and CI', (
   const root=JSON.parse(read('package.json'));
   assert.equal(root.scripts['clean:zip'], undefined, 'clean:zip is intentionally not a root command');
   assert.ok(read('scripts/clean-workspaces.mjs').includes('--for-zip'), 'manual cleaner remains available without an npm alias');
-  for (const [name,port] of [['admin',3000],['client',3002],['shipper',3001]]) {
+  for (const [name,port] of [['admin',3000],['manager',3001],['client',3003],['shipper',3002]]) {
     const config=JSON.parse(read(`web-${name}/package.json`));
     assert.match(config.scripts.dev,new RegExp(`-p ${port}$`));
     assert.match(config.scripts.start,new RegExp(`-p ${port}$`));
@@ -84,7 +84,7 @@ test('ports are consistent between dev, start, prewarm, Docker, nginx and CI', (
     assert.match(read('nginx/nginx.conf'),new RegExp(`server web-${name}:${port} resolve;`));
     assert.match(read(`web-${name}/Dockerfile`),new RegExp(`EXPOSE ${port}`));
   }
-  for (const [name,port] of [['admin',3000],['shipper',3001],['client',3002]]) {
+  for (const [name,port] of [['admin',3000],['manager',3001],['shipper',3002],['client',3003]]) {
     assert.ok(read(`web-${name}/next.config.ts`).includes(`GREENPLUS_ACCOUNT_ORIGIN = "http://localhost:${port}"`));
     assert.ok(read('scripts/local-core.mjs').includes(`NEXT_PUBLIC_WEB_${name.toUpperCase()}_URL:'http://localhost:${port}'`));
     assert.ok(read('scripts/testing/system-smoke.mjs').includes(`${name}:'http://127.0.0.1:${port}'`));
@@ -93,6 +93,7 @@ test('ports are consistent between dev, start, prewarm, Docker, nginx and CI', (
   assert.match(compose,/3100:3000/);
   assert.match(compose,/3102:3002/);
   assert.match(compose,/3101:3001/);
+  assert.match(compose,/3103:3003/);
 });
 
 test('Playwright reports are rooted, and CI artifact upload reads the new paths', () => {

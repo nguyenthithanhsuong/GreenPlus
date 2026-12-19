@@ -6,6 +6,7 @@ import { needsOtp, loginFeedback } from "../../../../packages/support-ui/auth-fe
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useState } from "react";
+import { currentStaffSurface, isStaffRole } from "@/lib/staff-surface";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { Eye, EyeOff } from "lucide-react";
 import { logger } from "@/lib/logger";
@@ -25,7 +26,7 @@ function getAuthCopy(mode: AuthMode) {
         submitLabel: "Đăng nhập",
         toggleLabel: "Tạo tài khoản",
         toggleHref: "/register",
-        routeLabel: "Đăng nhập quản trị",
+        routeLabel: currentStaffSurface === "manager" ? "Đăng nhập quản lý cửa hàng" : "Đăng nhập quản trị nền tảng",
         panelHeadline: "Trang web thương mại thực phẩm GreenPlus",
         panelText:
           "GreenPlus quản lý cơ sở dữ liệu và hệ thống chính của GreenPlus.",
@@ -162,7 +163,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           .trim()
           .toLowerCase();
 
-        const allowedRoles = ["admin", "manager", "employee"];
+        const allowedRoles = isStaffRole(roleName) ? [roleName] : [];
 
         if (!allowedRoles.includes(roleName)) {
           logger.warn("Admin login blocked: insufficient role", {
@@ -171,7 +172,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             duration_ms,
           });
           throw new Error(
-            "Chỉ quản trị viên, quản lý hoặc nhân viên mới có thể truy cập cổng này.",
+            "Vai trò của bạn không được phép truy cập cổng này.",
           );
         }
 
@@ -368,7 +369,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   {loading ? "Vui lòng chờ..." : copy.submitLabel}
                 </button>
               </form>
-              {isLogin && <AuthOptions managerOnly/>}
+              {isLogin && <AuthOptions managerOnly={currentStaffSurface === "manager"} allowGoogle={currentStaffSurface === "manager"}/>}
 
               {/* <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-slate-600">

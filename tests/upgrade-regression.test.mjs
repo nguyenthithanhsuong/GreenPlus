@@ -38,10 +38,16 @@ test('Docker readiness probes the authenticated canonical gateway and never Supa
   const dockerEnv={
     GREENPLUS_DOCKER:'true',
     GREENPLUS_CANONICAL_GATEWAY_KEY:'a'.repeat(64),
+    GREENPLUS_CANONICAL_IDENTITY_KEY:'b'.repeat(64),
     NEXT_PUBLIC_SUPABASE_URL:'https://online.example',
     SUPABASE_SERVICE_ROLE_KEY:'must-not-be-used',
   };
   assert.equal(await databaseReady(dockerEnv,async(url,init)=>{
+    if (String(url).includes('/v1/identity/')) {
+      assert.equal(String(url),'http://127.0.0.1:4200/v1/identity/rest/v1/stores?select=store_id&limit=0');
+      assert.equal(init.headers['x-greenplus-identity-key'],'b'.repeat(64));
+      return Response.json([]);
+    }
     assert.equal(String(url),'http://127.0.0.1:4200/ready');
     assert.equal(init.headers['x-greenplus-canonical-key'],'a'.repeat(64));
     return Response.json({status:'catalog-ready',scopes:5,applicationParity:false});
@@ -51,8 +57,11 @@ test('Docker readiness probes the authenticated canonical gateway and never Supa
     {status:'catalog-ready',scopes:5,applicationParity:true},
     {status:'ready',scopes:5,applicationParity:false},
   ]){
-    assert.equal(await databaseReady(dockerEnv,async()=>Response.json(payload)),false);
+    assert.equal(await databaseReady(dockerEnv,async url=>Response.json(url.endsWith('/ready') ? payload : [])),false);
   }
+  assert.equal(await databaseReady(dockerEnv,async url=>url.endsWith('/ready')
+    ? Response.json({status:'catalog-ready',scopes:5,applicationParity:false})
+    : new Response(null,{status:401})),false);
   assert.equal(await databaseReady({...dockerEnv,GREENPLUS_CANONICAL_GATEWAY_KEY:''},()=>{throw Error('must not call');}),false);
 });
 test('Supabase Online probe remains available while Docker is the selected app backend',async()=>{
@@ -78,7 +87,7 @@ test('container mode explicitly selects Local vs Cloud and preserves portal orig
   assert.equal(result.GREENPLUS_DOCKER_WEB_ADMIN_URL,'http://admin.localhost:8080');assert.equal(result.GREENPLUS_DOCKER_AI_RUNTIME,'serverless');
   assert.throws(()=>containerWebEnv({},local,{useAI:true}),/AI key/);
   const cloud=containerWebEnv({NEXT_PUBLIC_SUPABASE_URL:'https://cloud.test',NEXT_PUBLIC_SUPABASE_ANON_KEY:'a',SUPABASE_SERVICE_ROLE_KEY:'b',AUTH_SESSION_SECRET:'a'.repeat(32)},null);
-  assert.equal(cloud.GREENPLUS_SUPABASE_INTERNAL_URL,'');assert.equal(cloud.GREENPLUS_DOCKER_WEB_CLIENT_URL,'http://localhost:3102');
+  assert.equal(cloud.GREENPLUS_SUPABASE_INTERNAL_URL,'');assert.equal(cloud.GREENPLUS_DOCKER_WEB_CLIENT_URL,'http://localhost:3103');
   assert.throws(()=>containerWebEnv({NEXT_PUBLIC_SUPABASE_URL:local.url},null),/Cloud requires HTTPS/);
 });
 test('checkout is a single RPC and online payments are unavailable, not fake success',()=>{
@@ -90,7 +99,13 @@ test('checkout is a single RPC and online payments are unavailable, not fake suc
   assert.match(read('web-client/src/app/api/orders/route.ts'),/422/);
 });
 test('platform-wide access requires explicit membership and external read-only pilot cannot cut over',()=>{
-  const auth=read('web-admin/backend/core/tenant-request.ts');assert.match(auth,/if \(role\?\.is_admin\) \{[\s\S]*?\.from\("platform_admins"\)[\s\S]*?if \(!platformAdmin\) throw new AppError\("Forbidden", 403\);[\s\S]*?return null;/);
+  const auth=read('web-admin/backend/core/tenant-request.ts');
+  assert.match(auth,/if \(role\?\.is_admin\) \{[\s\S]*?await requirePlatformMembership\(userId\);\s*return null;/);
+  const membership=read('web-admin/backend/core/platform-membership.ts');
+  assert.match(membership,/\.from\("platform_admins"\)[\s\S]*?\.eq\("user_id", userId\)[\s\S]*?if \(error\) throw new AppError\(.+503\);\s*return data\?\.user_id === userId;/);
+  assert.match(membership,/if \(!\(await hasPlatformMembership\(userId\)\)\) throw new AppError\("Forbidden", 403\);/);
+  assert.match(read('web-admin/backend/modules/auth/auth.service.ts'),/await requirePlatformMembership\(identity\.id\)/);
+  assert.match(read('web-admin/backend/modules/admin-auth/facades/auth.facade.ts'),/await requirePlatformMembership\(user\.user_id\)/);
   assert.match(read('web-admin/backend/core/tenant-data.ts'),/route\.kind !== "supabase"/);
   assert.match(read('docker-compose.yml'),/GREENPLUS_TENANT_DATA_READ_PRODUCTS: "false"/);
 });

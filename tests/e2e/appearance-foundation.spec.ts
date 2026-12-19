@@ -1,8 +1,8 @@
 import { test, expect, type BrowserContext } from "@playwright/test";
 import { waitForLoginReady } from "./helpers/login-ready";
 
-const app = process.env.GREENPLUS_E2E_APP as "admin" | "client" | "shipper";
-const port = { admin: 3000, client: 3002, shipper: 3001 }[app];
+const app = process.env.GREENPLUS_E2E_APP as "admin" | "manager" | "client" | "shipper";
+const port = { admin: 3000, manager: 3001, shipper: 3002, client: 3003 }[app];
 const baseURL = process.env.GREENPLUS_E2E_BASE_URL ?? `http://localhost:${port}`;
 const settings = app === "admin" ? "/settings" : "/profile";
 const home = app === "shipper" ? "/" : "/dashboard";

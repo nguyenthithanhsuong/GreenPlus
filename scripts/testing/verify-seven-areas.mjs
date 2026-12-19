@@ -100,15 +100,15 @@ export function createPlan(options){
     {area:AREAS[4],checks:[
       test('All root regression tests','tests/*.test.mjs'),
       test('Code and perf regression','tests/performance-cleanup.test.mjs'),
-      ...(staging?[check('Safe bounded latency smoke for hosted health APIs',NODE,['scripts/testing/performance-smoke.mjs','--allow-remote','--samples','5','--admin',process.env.GREENPLUS_STAGING_ADMIN_URL||'','--client',process.env.GREENPLUS_STAGING_CLIENT_URL||'','--shipper',process.env.GREENPLUS_STAGING_SHIPPER_URL||''],{available:['GREENPLUS_STAGING_ADMIN_URL','GREENPLUS_STAGING_CLIENT_URL','GREENPLUS_STAGING_SHIPPER_URL'].every(k=>!!process.env[k]),reason:'Set three GREENPLUS_STAGING_*_URL HTTPS origins'})]:[]),
+      ...(staging?[check('Safe bounded latency smoke for hosted health APIs',NODE,['scripts/testing/performance-smoke.mjs','--allow-remote','--samples','5','--admin',process.env.GREENPLUS_STAGING_ADMIN_URL||'','--manager',process.env.GREENPLUS_STAGING_MANAGER_URL||'','--client',process.env.GREENPLUS_STAGING_CLIENT_URL||'','--shipper',process.env.GREENPLUS_STAGING_SHIPPER_URL||''],{available:['GREENPLUS_STAGING_ADMIN_URL','GREENPLUS_STAGING_MANAGER_URL','GREENPLUS_STAGING_CLIENT_URL','GREENPLUS_STAGING_SHIPPER_URL'].every(k=>!!process.env[k]),reason:'Set four GREENPLUS_STAGING_*_URL HTTPS origins'})]:[]),
       // Run static gates first, then production builds; avoids costly build resource
       // pressure delaying ESLint and allows its cache on repeated verification.
-      ...(full?['admin','client','shipper'].flatMap(app=>qualitySteps(app).slice(0,2).map(step=>step.label.endsWith(' ESLint') ? {...step,...(options.skip_lint?{advisorySkip:true}:{advisory:options.lint_advisory})}:step)):[]),
-      ...(full?['admin','client','shipper'].map(app=>qualitySteps(app)[2]):[]),
+      ...(full?['admin','manager','client','shipper'].flatMap(app=>qualitySteps(app).slice(0,2).map(step=>step.label.endsWith(' ESLint') ? {...step,...(options.skip_lint?{advisorySkip:true}:{advisory:options.lint_advisory})}:step)):[]),
+      ...(full?['admin','manager','client','shipper'].map(app=>qualitySteps(app)[2]):[]),
     ]},
     {area:AREAS[5],checks:[
       test('Interface/theme source contracts','tests/theme-and-interface-contract.test.mjs'),
-      ...(browser?['admin','client','shipper'].map(app=>check(`${app} Chromium browser E2E`,NODE,['node_modules/@playwright/test/cli.js','test','--config=playwright.ci.config.mts'],{env:{GREENPLUS_E2E_APP:app},timeoutMs:600000,available:existsSync(join(ROOT,'node_modules/@playwright/test/cli.js'))&&existsSync(join(ROOT,`web-${app}/.next/BUILD_ID`)),reason:'Install Playwright and run production builds first'})):[]),
+      ...(browser?['admin','manager','client','shipper'].map(app=>check(`${app} Chromium browser E2E`,NODE,['node_modules/@playwright/test/cli.js','test','--config=playwright.ci.config.mts'],{env:{GREENPLUS_E2E_APP:app},timeoutMs:600000,available:existsSync(join(ROOT,'node_modules/@playwright/test/cli.js'))&&existsSync(join(ROOT,`web-${app}/.next/BUILD_ID`)),reason:'Install Playwright and run production builds first'})):[]),
     ]},
     {area:AREAS[6],checks:[
       test('PII redaction / telemetry integration','tests/integration/telemetry*.integration.test.mjs'),
@@ -120,7 +120,7 @@ export function createPlan(options){
       test('CI safety regression','tests/ci-*.test.mjs'),
       script('Patching Next.js security baseline','scripts/ci/dependency-version-gate.mjs'),
       ...(full?[script('Runtime dependency advisory (high/critical block, provider outages report warning)','scripts/ci/dependency-audit.mjs')]:[]),
-      ...(staging?[check('Three hosted applications / unauthorized access',NODE,['scripts/testing/system-smoke.mjs','--allow-remote','--admin',process.env.GREENPLUS_STAGING_ADMIN_URL||'','--client',process.env.GREENPLUS_STAGING_CLIENT_URL||'','--shipper',process.env.GREENPLUS_STAGING_SHIPPER_URL||''],{available:['GREENPLUS_STAGING_ADMIN_URL','GREENPLUS_STAGING_CLIENT_URL','GREENPLUS_STAGING_SHIPPER_URL'].every(k=>!!process.env[k]),reason:'Set three GREENPLUS_STAGING_*_URL HTTPS origins'})]:[]),
+      ...(staging?[check('Four hosted applications / unauthorized access',NODE,['scripts/testing/system-smoke.mjs','--allow-remote','--admin',process.env.GREENPLUS_STAGING_ADMIN_URL||'','--manager',process.env.GREENPLUS_STAGING_MANAGER_URL||'','--client',process.env.GREENPLUS_STAGING_CLIENT_URL||'','--shipper',process.env.GREENPLUS_STAGING_SHIPPER_URL||''],{available:['GREENPLUS_STAGING_ADMIN_URL','GREENPLUS_STAGING_MANAGER_URL','GREENPLUS_STAGING_CLIENT_URL','GREENPLUS_STAGING_SHIPPER_URL'].every(k=>!!process.env[k]),reason:'Set four GREENPLUS_STAGING_*_URL HTTPS origins'})]:[]),
     ]},
   ];
   return plan;

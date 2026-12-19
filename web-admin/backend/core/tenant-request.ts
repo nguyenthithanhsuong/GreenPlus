@@ -1,6 +1,7 @@
 import { AuthService } from "../modules/auth/auth.service";
 import { AppError } from "./errors";
 import { controlPlaneDb } from "./identity-db";
+import { requirePlatformMembership } from "./platform-membership";
 
 import type { TenantScope } from "./tenant-store";
 
@@ -35,8 +36,11 @@ export async function resolveTenantScope(
   if (!token) throw new AppError("Unauthorized", 401);
 
   let userId: string;
+  let sessionRole: string;
   try {
-    userId = (await new AuthService().verifySession(token)).id;
+    const identity = await new AuthService().verifySession(token);
+    userId = identity.id;
+    sessionRole = identity.role.toLowerCase();
   } catch {
     throw new AppError("Unauthorized", 401);
   }
@@ -52,10 +56,8 @@ export async function resolveTenantScope(
   const role = getRole(user.roles);
   if (role?.is_admin) {
     // A role flag alone must not grant unrestricted service-role reads/writes.
-    const { data: platformAdmin, error: platformError } = await db
-      .from("platform_admins").select("user_id").eq("user_id", userId).maybeSingle();
-    if (platformError) throw new AppError("Could not verify platform membership", 503);
-    if (!platformAdmin) throw new AppError("Forbidden", 403);
+    if (sessionRole !== "admin") throw new AppError("Forbidden", 403);
+    await requirePlatformMembership(userId);
     return null;
   }
   if (!role?.is_manager && !role?.is_employee)

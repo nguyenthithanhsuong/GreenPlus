@@ -5,10 +5,10 @@ import { workspaceTasks, safeLogLine, workerStop, formatTabRows, portIsListening
 import { acquireWorkerLease } from '../scripts/docker-tenant-worker.mjs';
 const id='00000000-0000-4000-8000-000000000001';
 test('dev workspace has deterministic user requested ordering with optional AI last',()=>{
- assert.deepEqual(workspaceTasks(true).map(t=>t.name),['web-admin','web-shipper','web-client','docker','catalog-worker','pgadmin','storage','ai']);
- assert.deepEqual(workspaceTasks(false).map(t=>t.name),['web-admin','web-shipper','web-client','docker','catalog-worker','pgadmin','storage']);
- assert.deepEqual(workspaceTasks().slice(0,3).map(t=>t.port),[3000,3001,3002]);
- assert.equal(workspaceTasks()[3].service,'gateway');assert.equal(workspaceTasks()[4].worker,true);
+ assert.deepEqual(workspaceTasks(true).map(t=>t.name),['web-admin','web-manager','web-shipper','web-client','docker','catalog-worker','pgadmin','storage','ai']);
+ assert.deepEqual(workspaceTasks(false).map(t=>t.name),['web-admin','web-manager','web-shipper','web-client','docker','catalog-worker','pgadmin','storage']);
+ assert.deepEqual(workspaceTasks().slice(0,4).map(t=>t.port),[3000,3001,3002,3003]);
+ assert.equal(workspaceTasks()[4].service,'gateway');assert.equal(workspaceTasks()[5].worker,true);
  assert.deepEqual(workspaceTasks(true,true,{withExtras:false,includeDockerCheck:true,includeSupabaseCheck:true}).slice(-2).map(t=>t.label),['Test Docker DB','Test Supabase Online']);
 });
 test('TUI strips terminal escape sequences; worker receives cooperative stop instead of force kill',()=>{
@@ -19,8 +19,8 @@ test('tab navigation wraps labels and marks the active portal',()=>{
  const tasks=workspaceTasks(true,true,{withExtras:false,includeDockerCheck:true,includeSupabaseCheck:true});
  const rows=formatTabRows(tasks,0,80);
  assert.ok(rows.some(row=>row.includes('>[1 web-admin]')));
- assert.ok(rows.some(row=>row.includes('[7 Test Docker DB]')));
- assert.ok(rows.some(row=>row.includes('[8 Test Supabase Online]')));
+ assert.ok(rows.some(row=>row.includes('[8 Test Docker DB]')));
+ assert.ok(rows.some(row=>row.includes('[9 Test Supabase Online]')));
  assert.ok(rows.every(row=>row.length<=78));
 });
 test('port check recognizes an already-running portal without spawning it',async()=>{

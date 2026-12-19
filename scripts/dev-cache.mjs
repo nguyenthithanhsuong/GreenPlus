@@ -7,7 +7,7 @@ import { dirname, resolve } from 'node:path';
 
 export const DEPENDENCY_MANIFEST_REL = '.greenplus/cache/deps-manifest.json';
 
-const PORTALS = ['web-admin', 'web-shipper', 'web-client'];
+const PORTALS = ['web-admin', 'web-manager', 'web-shipper', 'web-client'];
 
 function npmCommand(args, runCommand, options){
   // .cmd launch via spawnSync without shell fails on Windows. Arguments are

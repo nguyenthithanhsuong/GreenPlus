@@ -54,6 +54,10 @@ const requiredDevAllFiles = [
   'supabase/migrations/0029_online_payment_lifecycle.sql',
   'packages/supabase-shared/src/server-transport.mjs',
   'web-admin/src/app/api/storage/signed-upload/route.ts',
+  'web-manager/package.json',
+  'web-manager/src/app/api/health/route.ts',
+  'packages/supabase-shared/src/staff-surface.mjs',
+  'scripts/sync-manager-routes.mjs',
 ];
 
 export function assertDevAllFiles() {
@@ -122,13 +126,13 @@ export function parseUpdateCliArgs(args = []) {
       update = true;
       continue;
     }
-    const match = String(arg).match(/^--portal=(admin|client|shipper)$/);
+    const match = String(arg).match(/^--portal=(admin|manager|client|shipper)$/);
     if (match) {
-      if (portal) throw Error('Specify at most one --portal=admin|client|shipper flag.');
+      if (portal) throw Error('Specify at most one --portal=admin|manager|client|shipper flag.');
       portal = match[1];
       continue;
     }
-    throw Error('Use npm run dev [-- --portal=admin|client|shipper] or npm run update.');
+    throw Error('Use npm run dev [-- --portal=admin|manager|client|shipper] or npm run update.');
   }
   return { update, portal };
 }

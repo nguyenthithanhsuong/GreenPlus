@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { createCanonicalGateway } from '../docker/three-tier/canonical/gateway.mjs';
 import { businessPayload,businessSql } from '../docker/three-tier/canonical/business.mjs';
 import { signMomo } from '../packages/payment-gateways/signatures.mjs';
+import { createCanonicalBusinessClient } from '../packages/supabase-shared/src/canonical-client.mjs';
 
 const gatewayKey='1'.repeat(64),jwtSecret='2'.repeat(64);
 const store='00000000-0000-4000-8000-000000000001';
@@ -54,4 +55,18 @@ test('canonical MoMo callback verifies signature and amount before tenant-scoped
    assert.equal(result.status,400);assert.equal(calls.filter(c=>c.url.pathname==='/rpc/gp_apply_payment_notification').length,1);
   });
  }finally{for(const key of Object.keys(prior)){if(prior[key]===undefined)delete process.env[key];else process.env[key]=prior[key];}}
+});
+
+test('canonical client permits payment initiation and keeps other portal actions denied',async()=>{
+ const calls=[];
+ const action=createCanonicalBusinessClient({
+  session:'gpc1.payload.signature',storeId:store,portal:'client',
+  env:{GREENPLUS_DOCKER:'true',GREENPLUS_CANONICAL_IDENTITY_KEY:'a'.repeat(64)},
+  fetcher:async(url,init)=>{calls.push({url,init});return response({reference,status:'pending'});}
+ });
+ const result=await action('client-payment-begin',{orderId:store,provider:'momo',requestKey:'checkout-1234'});
+ assert.equal(result.status,'pending');
+ assert.match(calls[0].url,/\/actions\/client-payment-begin$/);
+ await assert.rejects(()=>action('admin-orders',{}),/Unsupported business action/);
+ assert.equal(calls.length,1);
 });

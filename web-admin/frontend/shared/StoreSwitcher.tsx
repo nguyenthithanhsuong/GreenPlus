@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { staffStoreCookieName } from "@/lib/staff-surface";
 import { useAuthStore } from "@/lib/stores/authStore";
 type Store = { store_id: string; name: string };
 export default function StoreSwitcher() {
@@ -21,9 +22,7 @@ export default function StoreSwitcher() {
         if (!mounted) return;
         const items = result.items ?? [];
         setStores(items);
-        const saved = document.cookie.match(
-          /(?:^|;\s*)gp_current_store=([^;]+)/,
-        )?.[1];
+        const saved = document.cookie.split(";").map(v => v.trim()).find(v => v.startsWith(staffStoreCookieName + "="))?.slice(staffStoreCookieName.length + 1);
         const allowed = items.find((i) => i.store_id === saved);
         const chosen =
           allowed?.store_id ??
@@ -32,7 +31,7 @@ export default function StoreSwitcher() {
             ?.store_id ??
           "";
         if (chosen && saved !== chosen) {
-          document.cookie = `gp_current_store=${chosen}; Path=/; SameSite=Lax; Max-Age=2592000`;
+          document.cookie = `${staffStoreCookieName}=${chosen}; Path=/; SameSite=Lax; Max-Age=2592000`;
         }
         setSelected(chosen);
       })
@@ -54,7 +53,7 @@ export default function StoreSwitcher() {
         onChange={(event) => {
           const next = event.target.value;
           if (!stores.some((item) => item.store_id === next)) return;
-          document.cookie = `gp_current_store=${next}; Path=/; SameSite=Lax; Max-Age=2592000`;
+          document.cookie = `${staffStoreCookieName}=${next}; Path=/; SameSite=Lax; Max-Age=2592000`;
           setSelected(next);
           window.location.reload(); // Explicit store change must invalidate every client-side cache.
         }}

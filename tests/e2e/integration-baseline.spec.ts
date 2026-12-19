@@ -1,9 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 
-const app = process.env.GREENPLUS_E2E_APP as "admin" | "client" | "shipper";
-const port = { admin: 3000, client: 3002, shipper: 3001 }[app];
+const app = process.env.GREENPLUS_E2E_APP as "admin" | "manager" | "client" | "shipper";
+const port = { admin: 3000, manager: 3001, shipper: 3002, client: 3003 }[app];
 const home = app === "shipper" ? "/" : "/dashboard";
-const protectedApi = app === "admin" ? "/api/users"
+const protectedApi = app === "admin" || app === "manager" ? "/api/users"
   : app === "shipper" ? "/api/auth/me" : "/api/account/profile";
 const storeId = "c0000000-0000-4000-8000-000000000001";
 test.use({ baseURL: `http://localhost:${port}`, launchOptions: process.env.GREENPLUS_E2E_CHROME_PATH
@@ -69,7 +69,7 @@ test("local demo login, core pages, responsive navigation and logout", async ({ 
   await expect(page).toHaveURL(/\/login(?:\?|$)/);
 });
 
-if (app === "admin") test("existing Manager retains access to its store dashboard", async ({ page }) => {
+if (app === "manager") test("existing Manager retains access to its store dashboard", async ({ page }) => {
   test.skip(!process.env.GREENPLUS_E2E_MANAGER_EMAIL || !process.env.GREENPLUS_E2E_MANAGER_PASSWORD,
     "Requires existing LOCAL Manager credentials");
   await signIn(page, process.env.GREENPLUS_E2E_MANAGER_EMAIL!, process.env.GREENPLUS_E2E_MANAGER_PASSWORD!);

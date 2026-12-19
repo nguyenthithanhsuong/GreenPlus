@@ -1,6 +1,7 @@
 import { sessionIsActive } from "../../../../packages/supabase-shared/src/account-security.mjs";
 import { createHmac, timingSafeEqual } from "crypto";
 import { identityDb as supabaseServer } from "../../core/identity-db";
+import { requirePlatformMembership } from "../../core/platform-membership";
 
 type VerifiedUser = {
   id: string;
@@ -91,6 +92,7 @@ export class AuthService {
     const roles=data?.roles as {role_name?:string}|{role_name?:string}[]|null|undefined;
     const role=Array.isArray(roles)?roles[0]?.role_name:roles?.role_name;
     if(error || !data || data.status!=="active" || role?.toLowerCase()!==identity.role.toLowerCase()) throw new Error("Account denied");
+    if (role?.toLowerCase() === "admin") await requirePlatformMembership(identity.id);
     return identity;
   }
 }

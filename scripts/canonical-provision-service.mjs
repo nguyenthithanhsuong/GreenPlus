@@ -10,10 +10,10 @@ import { timingSafeEqual } from 'node:crypto';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { rootEnv } from './local-core.mjs';
+import { canonicalInfrastructure } from './canonical-infrastructure.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const inflight = new Map();
 
 function eqHex(a, b) {
   return (
@@ -50,7 +50,7 @@ function runDynamic(args, env) {
     const child = spawn(
       process.execPath,
       [resolve(root, 'scripts/three-tier-canonical-dynamic.mjs'), ...args],
-      { cwd: root, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] },
+      { cwd: root, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], signal: AbortSignal.timeout(180_000) },
     );
     let out = '';
     let err = '';
@@ -77,7 +77,9 @@ async function verifyPlatformAdmin(gatewayBase, identityKey, session) {
   });
   if (!resp.ok) return null;
   const payload = await resp.json().catch(() => null);
-  return payload?.isPlatformAdmin === true ? payload : null;
+  if (payload?.isPlatformAdmin !== true) return null;
+  if (!Array.isArray(payload.items)) throw Error('Tenant registry unavailable');
+  return payload;
 }
 
 export function createProvisionServer({
@@ -85,13 +87,15 @@ export function createProvisionServer({
   gatewayBase = 'http://127.0.0.1:4200',
   childEnv = process.env,
 } = {}) {
+  const inflight = new Map();
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://127.0.0.1');
       if (req.method === 'GET' && url.pathname === '/health') {
         return json(res, 200, { status: 'live', service: 'canonical-provision-orchestrator' });
       }
-      if (req.method !== 'POST' || url.pathname !== '/v1/provision') {
+      const inspect = req.method === 'GET' && url.pathname === '/v1/infrastructure' && !url.search;
+      if (!inspect && (req.method !== 'POST' || url.pathname !== '/v1/provision')) {
         return json(res, 404, { error: 'Not found' });
       }
       if (!eqHex(req.headers['x-greenplus-identity-key'], identityKey)) {
@@ -100,6 +104,12 @@ export function createProvisionServer({
       const session = req.headers['x-greenplus-session'];
       if (typeof session !== 'string' || !/^gp(c1|v1)\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(session)) {
         return json(res, 403, { error: 'Session denied' });
+      }
+      if (inspect) {
+        const authorized = await verifyPlatformAdmin(gatewayBase, identityKey, session);
+        if (!authorized) return json(res, 403, { error: 'Platform admin required' });
+        const services = await canonicalInfrastructure(authorized.items);
+        return json(res, 200, { services, checkedAt: new Date().toISOString() });
       }
       let body;
       try {
@@ -118,13 +128,14 @@ export function createProvisionServer({
       }
 
       // Check existing registry entry to prevent conflicting tier changes or duplicate runs
-      const existing = Array.isArray(authorized.items)
-        ? authorized.items.find(item => item.storeId === storeId)
-        : null;
+      const existing = authorized.items.find(item => item.storeId === storeId);
       if (existing && existing.tier !== tier) {
         return json(res, 409, {
           error: `Store already bound to tier ${existing.tier}; tier migration is not permitted here`,
         });
+      }
+      if (existing && !['PROVISIONED', 'ACTIVE'].includes(existing.registryStatus)) {
+        return json(res, 409, { error: 'Tenant requires an explicit lifecycle action' });
       }
       if (existing && existing.registryStatus === 'ACTIVE' && existing.projectionSynced) {
         return json(res, 200, {
@@ -137,9 +148,12 @@ export function createProvisionServer({
         });
       }
 
-      let task = inflight.get(storeId);
-      if (!task) {
-        task = (async () => {
+      let pending = inflight.get(storeId);
+      if (pending && pending.tier !== tier) {
+        return json(res, 409, { error: 'Provisioning is in progress for another tier' });
+      }
+      if (!pending) {
+        const task = (async () => {
           const cleanEnv = { ...childEnv };
           delete cleanEnv.VERCEL;
           delete cleanEnv.CI;
@@ -166,29 +180,30 @@ export function createProvisionServer({
           if (!syncResp.ok) {
             throw Error(`Control sync failed with HTTP ${syncResp.status}`);
           }
-          await runDynamic(['activate', `--store=${storeId}`, `--tier=${tier}`, '--apply'], cleanEnv);
-          const hex = storeId.replaceAll('-', '');
-          const slot = `${tier}_${hex}`;
+          await runDynamic(['activate-provisioned', `--store=${storeId}`, `--tier=${tier}`, '--apply'], cleanEnv);
+          const verified = await verifyPlatformAdmin(gatewayBase, identityKey, session);
+          const registered = verified?.items?.find(item => item.storeId === storeId);
+          if (registered?.tier !== tier || registered.registryStatus !== 'ACTIVE' || !registered.projectionSynced)
+            throw Error('Provisioning readback did not confirm the active tenant');
           return {
             ok: true,
             storeId,
             tier,
-            slot,
+            slot: registered.slot,
             status: 'ACTIVE',
-            schemaLabel: tier === 'pro' ? slot : 'public',
-            databaseLabel: tier === 'pro' ? 'greenplus_full_shared' : slot,
+            schemaLabel: registered.schema,
+            databaseLabel: registered.databaseKey === 'shared' ? 'greenplus_full_shared' : registered.databaseKey,
           };
         })().finally(() => {
           inflight.delete(storeId);
         });
-        inflight.set(storeId, task);
+        pending = { tier, task };
+        inflight.set(storeId, pending);
       }
-      const result = await task;
+      const result = await pending.task;
       return json(res, 200, result);
-    } catch (error) {
-      return json(res, 503, {
-        error: error instanceof Error ? error.message : 'Provisioning failed',
-      });
+    } catch {
+      return json(res, 503, { error: 'Canonical provisioning unavailable or readback failed' });
     }
   });
 }

@@ -287,10 +287,8 @@ const StoreManagement = () => {
     !permLoading &&
     (hasPermission("stores.create") || hasPermission("stores.update"));
   const [stores, setStores] = useState<StoreRow[]>([]);
-  const [backendMode, setBackendMode] = useState<StoreBackendMode>("supabase-online");
-  const [isolationSummary, setIsolationSummary] = useState<string>(
-    "Shared DB / Shared Schema",
-  );
+  const [backendMode, setBackendMode] = useState<StoreBackendMode | null>(null);
+  const [isolationSummary, setIsolationSummary] = useState("");
   const [tierCounts, setTierCounts] = useState<StoreTierCounts>({
     all: 0,
     basic: 0,
@@ -337,7 +335,7 @@ const StoreManagement = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch("/api/stores", { cache: "no-store" });
+      const response = await fetch("/api/stores", { cache: "no-store", signal: AbortSignal.timeout(15_000) });
       const payload = (await response.json()) as {
         items?: StoreRow[];
         backendMode?: StoreBackendMode;
@@ -349,13 +347,20 @@ const StoreManagement = () => {
       if (!response.ok) {
         throw new Error(payload.error ?? "Không thể tải danh sách cửa hàng");
       }
-      const nextStores = payload.items ?? [];
-      setStores(nextStores);
-      if (payload.backendMode) setBackendMode(payload.backendMode);
-      if (payload.isolationSummary) setIsolationSummary(payload.isolationSummary);
-      if (payload.tierCounts) setTierCounts(payload.tierCounts);
+      if (!Array.isArray(payload.items) || !payload.tierCounts || !payload.isolationSummary ||
+          (payload.backendMode !== "docker-multitenant" && payload.backendMode !== "supabase-online")) {
+        throw new Error("Không thể xác minh dữ liệu cửa hàng.");
+      }
+      setStores(payload.items);
+      setBackendMode(payload.backendMode);
+      setIsolationSummary(payload.isolationSummary);
+      setTierCounts(payload.tierCounts);
       setInfrastructure(payload.infrastructure ?? null);
     } catch (loadError) {
+      setStores([]);
+      setBackendMode(null);
+      setIsolationSummary("");
+      setInfrastructure(null);
       setError(
         loadError instanceof Error
           ? loadError.message
@@ -800,7 +805,9 @@ const StoreManagement = () => {
             }`}
           >
             <Server className="h-3.5 w-3.5" />
-            {isDocker ? "Docker Multi-tenancy" : "Supabase Online"}
+            {backendMode === null
+              ? loading ? "Đang xác minh nguồn dữ liệu…" : "Chưa xác minh nguồn dữ liệu"
+              : isDocker ? "Docker Multi-tenancy" : "Supabase Online"}
           </span>
           <button
             type="button"
@@ -811,7 +818,7 @@ const StoreManagement = () => {
             <RefreshCw className="h-4 w-4" />
             Tải lại
           </button>
-          {!isDocker && process.env.NEXT_PUBLIC_GREENPLUS_TENANCY_DEMO === "true" && (
+          {backendMode === "supabase-online" && process.env.NEXT_PUBLIC_GREENPLUS_TENANCY_DEMO === "true" && (
             <Link
               href="/settings/tenant-demo"
               className="inline-flex items-center rounded-xl border border-emerald-300 px-4 py-2 text-sm font-semibold text-emerald-800"
@@ -824,7 +831,7 @@ const StoreManagement = () => {
               type="button"
               onClick={openCreateForm}
               className="inline-flex items-center gap-2 rounded-xl bg-[#059669] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#047857] disabled:opacity-60"
-              disabled={loading || saving}
+              disabled={!backendMode || loading || saving}
             >
               <Plus className="h-4 w-4" />
               Thêm cửa hàng
@@ -834,7 +841,7 @@ const StoreManagement = () => {
       }
     >
       <div className="w-full min-w-0 space-y-6">
-        <div
+        {backendMode && <div
           className={`flex flex-col justify-between gap-2 rounded-xl border px-4 py-3 text-sm sm:flex-row sm:items-center ${
             isDocker
               ? "border-emerald-200 bg-emerald-50/60 text-emerald-900"
@@ -850,7 +857,7 @@ const StoreManagement = () => {
           <span className="text-xs opacity-80">
             Phạm vi hiển thị: {tierCounts.all} cửa hàng được cấp quyền
           </span>
-        </div>
+        </div>}
 
         {error ? (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -1102,13 +1109,13 @@ const StoreManagement = () => {
                       Đang tải danh sách cửa hàng...
                     </td>
                   </tr>
-                ) : paginatedStores.length === 0 ? (
+                ) : backendMode === null || paginatedStores.length === 0 ? (
                   <tr>
                     <td
                       className="px-5 py-12 text-center text-gray-500"
                       colSpan={isDocker ? 8 : 7}
                     >
-                      {searchQuery.trim() ||
+                      {backendMode === null ? "Danh sách cửa hàng chưa được xác minh." : searchQuery.trim() ||
                       tierFilter !== "all" ||
                       businessFilter !== "all" ||
                       tenantFilter !== "all"

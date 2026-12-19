@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const base = process.env.GREENPLUS_E2E_BASE_URL || "http://localhost:3002";
+const base = process.env.GREENPLUS_E2E_BASE_URL || "http://localhost:3003";
 // An isolated local preview may render the same component when no demo login
 // is available; production route protection remains in place.
 const uploadPath = process.env.GREENPLUS_E2E_UPLOAD_PATH || "/green-upload";

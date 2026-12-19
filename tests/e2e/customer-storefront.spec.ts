@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 test.skip(process.env.GREENPLUS_E2E_APP !== "client", "Customer storefront belongs to Web Client");
-test.use({ baseURL: process.env.GREENPLUS_E2E_BASE_URL ?? "http://localhost:3002",
+test.use({ baseURL: process.env.GREENPLUS_E2E_BASE_URL ?? "http://localhost:3003",
   launchOptions: process.env.GREENPLUS_E2E_CHROME_PATH ? { executablePath: process.env.GREENPLUS_E2E_CHROME_PATH } : {} });
 
 const storeId = "c0000000-0000-4000-8000-000000000001";
@@ -171,7 +171,7 @@ test("promotions use API values instead of the prototype discount", async ({ pag
 test("existing local customer can browse real data, retain appearance and return from product detail", async ({ page, request }, info) => {
   test.skip(!process.env.GREENPLUS_E2E_EMAIL || !process.env.GREENPLUS_E2E_PASSWORD, "Requires an existing LOCAL customer");
   test.setTimeout(180000);
-  const base = process.env.GREENPLUS_E2E_BASE_URL ?? "http://localhost:3002";
+  const base = process.env.GREENPLUS_E2E_BASE_URL ?? "http://localhost:3003";
   expect(["localhost", "127.0.0.1"]).toContain(new URL(base).hostname);
   const response = await request.post("/api/auth/sign-in", { timeout: 60000, data: {
     email: process.env.GREENPLUS_E2E_EMAIL, password: process.env.GREENPLUS_E2E_PASSWORD,

@@ -4,6 +4,7 @@ FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json turbo.json ./
 COPY web-admin/package.json ./web-admin/package.json
+COPY web-manager/package.json ./web-manager/package.json
 COPY web-client/package.json ./web-client/package.json
 COPY web-shipper/package.json ./web-shipper/package.json
 COPY packages/supabase-shared/package.json ./packages/supabase-shared/package.json
@@ -17,9 +18,11 @@ ARG NEXT_PUBLIC_SUPABASE_URL
 ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL
 ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
+ARG NEXT_PUBLIC_WEB_MANAGER_URL
 ARG NEXT_PUBLIC_WEB_ADMIN_URL
 ARG NEXT_PUBLIC_WEB_CLIENT_URL
 ARG NEXT_PUBLIC_WEB_SHIPPER_URL
+ENV NEXT_PUBLIC_WEB_MANAGER_URL=$NEXT_PUBLIC_WEB_MANAGER_URL
 ENV NEXT_PUBLIC_WEB_ADMIN_URL=$NEXT_PUBLIC_WEB_ADMIN_URL
 ENV NEXT_PUBLIC_WEB_CLIENT_URL=$NEXT_PUBLIC_WEB_CLIENT_URL
 ENV NEXT_PUBLIC_WEB_SHIPPER_URL=$NEXT_PUBLIC_WEB_SHIPPER_URL
@@ -34,7 +37,7 @@ FROM node:24-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
-    PORT=3001 \
+    PORT=3002 \
     HOSTNAME=0.0.0.0
 
 RUN addgroup -S greenplus && adduser -S greenplus -G greenplus
@@ -46,7 +49,7 @@ COPY --from=builder --chown=greenplus:greenplus /app/web-shipper/public ./web-sh
 RUN mkdir -p /app/web-shipper/.next && chown -R greenplus:greenplus /app/web-shipper/.next
 USER greenplus
 WORKDIR /app/web-shipper
-EXPOSE 3001
+EXPOSE 3002
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:3001/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:3002/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 CMD ["node", "server.js"]

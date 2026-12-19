@@ -1,4 +1,4 @@
-/** Explicit, transactional Next.js security refresh for all three web workspaces.
+/** Explicit, transactional Next.js security refresh for all four web workspaces.
  * Dry-run is the default. --apply needs npm registry access and re-locks dependencies.
  * Never modify package-lock by hand or use npm audit fix --force.
  */
@@ -8,7 +8,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const TARGET = '16.4.6';
-export const manifests = ['package.json', ...['admin', 'client', 'shipper'].map(app => `web-${app}/package.json`)];
+export const manifests = ['package.json', ...['admin', 'manager', 'client', 'shipper'].map(app => `web-${app}/package.json`)];
 const lockName = 'package-lock.json';
 const scriptRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -34,7 +34,7 @@ export function makePlan(contents) {
     root.overrides.next = TARGET;
     changes.push('package.json overrides.next');
   }
-  for (const app of ['admin', 'client', 'shipper']) {
+  for (const app of ['admin', 'manager', 'client', 'shipper']) {
     const file = `web-${app}/package.json`, p = parsed[file];
     for (const [area, key] of [['dependencies', 'next'], ['devDependencies', 'eslint-config-next']]) {
       const currentVersion = p[area]?.[key];
@@ -59,7 +59,7 @@ export function applyUpgrade({root = scriptRoot, runner} = {}) {
     const locked = JSON.parse(originals[lockName]);
     if (locked.packages?.['node_modules/next']?.version !== TARGET ||
         locked.packages?.['node_modules/eslint-config-next']?.version !== TARGET ||
-        ['admin','client','shipper'].some(app => {
+        ['admin','manager','client','shipper'].some(app => {
           const w = locked.packages?.[`web-${app}`];
           return w?.dependencies?.next !== TARGET || w?.devDependencies?.['eslint-config-next'] !== TARGET;
         })) throw new Error('Manifests target the patched Next.js version, but package-lock.json is stale. Regenerate the lockfile with npm install --package-lock-only.');
@@ -80,7 +80,7 @@ export function applyUpgrade({root = scriptRoot, runner} = {}) {
     if (lock.packages?.['node_modules/next']?.version !== TARGET || lock.packages?.['node_modules/eslint-config-next']?.version !== TARGET) {
       throw new Error('Regenerated lockfile does not pin Next.js and eslint-config-next to target');
     }
-    for (const app of ['admin','client','shipper']) {
+    for (const app of ['admin','manager','client','shipper']) {
       const p = lock.packages?.[`web-${app}`];
       if (p?.dependencies?.next !== TARGET || p?.devDependencies?.['eslint-config-next'] !== TARGET) throw new Error(`Lockfile workspace version mismatch: ${app}`);
     }

@@ -1,5 +1,45 @@
 # GREENPLUS V2.0 — BẢN ĐỒ HỆ THỐNG NGUỒN SỰ THẬT (`FILE_SYSTEM_MAP.md`)
 
+## Batch 5 — Cổng hiện hành (2026-12-19)
+
+| Workspace | Dev | Docker host | Vai trò |
+|---|---:|---:|---|
+| `web-admin` | 3000 | 3100 | Platform Admin |
+| `web-manager` | 3001 | 3101 | Manager, Employee |
+| `web-shipper` | 3002 | 3102 | Shipper |
+| `web-client` | 3003 | 3103 | Client |
+
+`web-manager` dùng các entry App Router riêng, chia sẻ nghiệp vụ và giao diện với `web-admin`. Phiên và lựa chọn cửa hàng có cookie riêng. `packages/supabase-shared/src/staff-surface.mjs` xác định phạm vi vai trò. `scripts/sync-manager-routes.mjs` đồng bộ entry và được kiểm tra trong CI. Nginx hỗ trợ `manager.localhost:8080`.
+
+Các bảng cổng và kết quả kiểm thử lịch sử bên dưới thuộc các bản trước Batch 5.
+
+## Current routing and storage checkpoint — 2026-12-19
+
+| Layer | Current implementation and verification |
+|---|---|
+| Provider selection | [backend-provider.mjs](packages/supabase-shared/src/backend-provider.mjs) reads the server setting `GREENPLUS_DOCKER=false` for Supabase Online and `true` for Canonical. The [identity adapter](packages/supabase-shared/src/identity-db.mjs) and [Canonical HTTP adapters](packages/supabase-shared/src/canonical-client.mjs) select the data path. The lab cookie selects a lab view only. [Readiness](packages/supabase-shared/src/readiness.mjs) reports the actual provider and checks its dependencies. |
+| Canonical topology | Gateway `4200`, local provisioner `4210`, optional HTTPS bridge ingress `4280`, storage gateway `8340`, optional AI `8100`, local pgAdmin `5055`. [Canonical Compose](docker/three-tier/compose.canonical.yaml) runs gateway and scoped REST services. [Full-schema Compose](docker/three-tier/compose.full-schema.yaml) runs the business PostgreSQL targets. The web-container override reaches the gateway at `http://canonical-gateway:4200` on the edge network. |
+| Physical tenancy | Online uses shared schema and RLS. Canonical Basic uses the shared PG17 database and public schema with tenant scope. Pro uses a separate schema in that shared database. Enterprise uses a dedicated database with public schema. The [routing contract](docker/three-tier/canonical/contract.mjs) maps registry tier and slot to those targets. The PG17 fixture verified all three layouts through migration 0029. |
+| Current dashboard capability | `GET /api/platform/infrastructure` backs `/system/infrastructure`. It reports selected-provider readiness, available container identity, project, state, health, published ports, dependencies and tenant registry/projection status. The host provisioner protects `GET /v1/infrastructure` with identity credentials and a live platform Admin session. Inventory is read-only. Authenticated browser rendering, independent service readiness/resource metrics and audited service start/stop/restart remain open. |
+| New source | `packages/staff-core/{middleware.ts,portal-access.mjs,portal-access.d.mts}`, `docker-compose.canonical-web.yml`, `scripts/canonical-infrastructure.mjs`, Admin platform membership helper, infrastructure page/API/component, and explicit Catalog lab entry component. |
+| Modified source | Four portal health/readiness handlers as applicable, Admin and Manager middleware entries, Admin source and store APIs, dashboard/store UI, Canonical dynamic provisioning and bridge, Docker web and dev workspace launchers, acceptance validator and focused contracts. |
+| Relocated and retained | Shared staff middleware and route policy now live in `packages/staff-core`. The Admin policy path is a compatibility export. The 101 generated Manager entries still reuse Admin business implementations. Legacy port `4100` tooling is isolated under the explicit Online Catalog lab. See the [cleanup record](docs/cutover/DELETION_MANIFEST.md) for pending dependency verification. |
+
+## Admin control plane and release evidence
+
+| Flow | Source |
+|---|---|
+| Configured business provider and dependency status | Admin [Nguồn dữ liệu](web-admin/src/app/system/data-sources/page.tsx) reads the [status endpoint](web-admin/src/app/api/settings/storage-mode/route.ts). Status comes from server configuration and the selected provider's readiness probe. |
+| Optional Catalog lab | The [Catalog lab](web-admin/src/app/settings/tenant-demo/page.tsx) keeps the port 4100 catalog and commerce inspectors behind explicit Online-only configuration and Admin authorization. Only its dedicated entry writes the legacy lab cookie. Product, category, order, inventory and store routes always load the business workspace. |
+| Canonical web containers | [Docker web commands](scripts/docker-web.mjs) select the [Canonical override](docker-compose.canonical-web.yml) when `GREENPLUS_DOCKER=true`. Only the Canonical application gateway joins both the edge and data networks. Portal readiness reports the active provider and Docker checks reject mismatches. |
+| Canonical infrastructure | Admin [Hạ tầng Docker](web-admin/src/app/system/infrastructure/page.tsx) reads the [platform endpoint](web-admin/src/app/api/platform/infrastructure/route.ts). The authenticated [host provisioner](scripts/canonical-provision-service.mjs) returns allowlisted [Docker inventory](scripts/canonical-infrastructure.mjs) after checking the active Admin session; the endpoint returns unavailable inventory explicitly when it cannot reach the provisioner. |
+| Staff route policy | [Staff core](packages/staff-core) owns the shared middleware and route policy. Admin and Manager bind distinct portal roles and cookie names through their own middleware entries. Manager route wrappers still depend on Admin business modules. |
+| Platform membership | The [membership check](web-admin/backend/core/platform-membership.ts) is shared by Admin sign-in, session verification and service-role authorization. |
+| Cutover | The [evidence validator](scripts/ci/cutover-evidence.mjs) requires CP01–CP12 in the [existing matrix](docs/cutover/ACCEPTANCE_MATRIX.md), with both four-container scopes recorded independently of D3/D4. |
+| Cleanup | The [deletion manifest](docs/cutover/DELETION_MANIFEST.md) records verified source removals as they occur. |
+| Operator walkthrough | The [control-plane demo guide](docs/cutover/CONTROL_PLANE_DEMO.md) documents local provider verification, Docker web checks, and rollback preconditions. |
+
+
 ## Batch 4 — current payment lifecycle / cutover artifact map (2026-12-18)
 
 | Path | Mục đích |
@@ -65,9 +105,10 @@ GreenPlus V2.0 vận hành đồng thời **2 backend nghiệp vụ độc lập
 
 | Thư mục / Tệp gốc | Vai trò hiện hành | Trạng thái |
 |---|---|---|
-| [web-admin/](file:///f:/2026-2027/GreenPlus/GreenPlus/web-admin/package.json) | Cổng quản trị (`:3000`, Docker packaged `:3100`): quản lý cửa hàng/tier, người dùng, vai trò/RBAC, sản phẩm, kho/lô/NCC, đơn hàng, giao hàng, AI, báo cáo | Active |
-| [web-client/](file:///f:/2026-2027/GreenPlus/GreenPlus/web-client/package.json) | Cổng khách hàng (`:3002`, Docker packaged `:3102`): duyệt cửa hàng/danh mục/sản phẩm, giỏ hàng, `checkout-selected`, `buy-now`, theo dõi đơn, địa chỉ, AI/hỗ trợ | Active |
-| [web-shipper/](file:///f:/2026-2027/GreenPlus/GreenPlus/web-shipper/package.json) | Cổng giao hàng (`:3001`, Docker packaged `:3101`): danh sách đơn được giao, chuyển trạng thái `assigned -> picked_up -> delivering -> delivered`, bản đồ, AI/hỗ trợ | Active |
+| [web-manager/](web-manager/package.json) | Manager/Employee (`:3001`, Docker `:3101`) | Active |
+| [web-admin/](web-admin/package.json) | Cổng quản trị (`:3000`, Docker packaged `:3100`): quản lý cửa hàng/tier, người dùng, vai trò/RBAC, sản phẩm, kho/lô/NCC, đơn hàng, giao hàng, AI, báo cáo | Active |
+| [web-client/](web-client/package.json) | Cổng khách hàng (`:3003`, Docker packaged `:3103`): duyệt cửa hàng/danh mục/sản phẩm, giỏ hàng, `checkout-selected`, `buy-now`, theo dõi đơn, địa chỉ, AI/hỗ trợ | Active |
+| [web-shipper/](web-shipper/package.json) | Cổng giao hàng (`:3002`, Docker packaged `:3102`): danh sách đơn được giao, chuyển trạng thái `assigned -> picked_up -> delivering -> delivered`, bản đồ, AI/hỗ trợ | Active |
 | [packages/supabase-shared/](file:///f:/2026-2027/GreenPlus/GreenPlus/packages/supabase-shared/package.json) | Tầng trừu tượng backend: `backend-provider.mjs`, `canonical-client.mjs`, `canonical-request.mjs`, `canonical-catalog.mjs`, `canonical-sse.mjs`, `identity-db.mjs`, `storage-provider.mjs`, `readiness.mjs`, `business-api.mjs` | Active |
 | [packages/tenant-routing/](file:///f:/2026-2027/GreenPlus/GreenPlus/packages/tenant-routing/package.json) | Định tuyến tenant (`index.mjs`), `tenant-schema.mjs`, `postgrest-adapter.mjs`, `registry.mjs` | Active |
 | [packages/ai-core/](file:///f:/2026-2027/GreenPlus/GreenPlus/packages/ai-core/README.md) | Policy AI (`policy.mjs`), `ai-client.mjs`, `chat-server.mjs`, `guest-chat.mjs`, `chat-runtime.mjs`, `order-insights.mjs`, `support-server.mjs`, `serverless-ai.mjs` | Active |

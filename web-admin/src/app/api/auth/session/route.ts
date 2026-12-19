@@ -1,3 +1,4 @@
+import { isStaffRole } from "@/lib/staff-surface";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { AuthService } from "../../../../../backend/modules/auth/auth.service";
@@ -31,7 +32,7 @@ export async function GET() {
   }
   const rawRoles = data?.roles as RoleRow | RoleRow[] | null | undefined;
   const currentRole = asPortalRole(Array.isArray(rawRoles) ? rawRoles[0]?.role_name : rawRoles?.role_name);
-  if (!data || data.status !== "active" || !currentRole || currentRole !== asPortalRole(identity.role)) {
+  if (!data || data.status !== "active" || !currentRole || !isStaffRole(currentRole) || currentRole !== asPortalRole(identity.role)) {
     return NextResponse.json({ error: "Tài khoản hoặc quyền truy cập đã thay đổi" }, { status: 403, headers: noStore });
   }
   return NextResponse.json({ userId: data.user_id, role: currentRole }, { headers: noStore });

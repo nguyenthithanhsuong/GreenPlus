@@ -1,6 +1,6 @@
 # GreenPlus
 
-A Full-Stack Smart E-Grocery Platform for Organic Produce, with three web applications: Web Admin, Web Client, and Web Shipper. Frontend built with Next.js, Tailwind CSS, Zustand, and TanStack Query. Current working backend: Supabase Online (PostgreSQL · custom GreenPlus sessions · Realtime · Storage). Docker Multi-tenant is the intended independent alternative; its canonical data plane is under staged verification. Supabase Local is development/testing only. DevOps via Docker, Nginx, and GitHub Actions · Monitoring via Sentry + BetterStack.
+A Full-Stack Smart E-Grocery Platform for Organic Produce, with four web applications: Web Admin, Web Manager, Web Shipper, and Web Client. Frontend built with Next.js, Tailwind CSS, Zustand, and TanStack Query. Current working backend: Supabase Online (PostgreSQL · custom GreenPlus sessions · Realtime · Storage). Docker Multi-tenant is the intended independent alternative; its canonical data plane is under staged verification. Supabase Local is development/testing only. DevOps via Docker, Nginx, and GitHub Actions · Monitoring via Sentry + BetterStack.
 
 [![CI](https://github.com/nguyenthithanhsuong/GreenPlus/actions/workflows/ci.yml/badge.svg)](https://github.com/nguyenthithanhsuong/GreenPlus/actions/workflows/ci.yml)
 
@@ -57,9 +57,10 @@ node scripts/ci/dev-supabase-compatibility.mjs
 npm run supabase:migrations:status
 # For optional HTTP route prewarming, use a second terminal: node scripts/prewarm-dev.mjs
 # Or start individual apps
-npm run client   # Port 3002
-npm run admin    # Port 3000
-npm run shipper  # Port 3001
+npm run admin    # Platform Admin, port 3000
+npm run manager  # Manager / Employee, port 3001
+npm run shipper  # Shipper, port 3002
+npm run client   # Client, port 3003
 
 # Check code quality
 npm run lint        # ESLint
@@ -82,9 +83,10 @@ The canonical gateway runs on `127.0.0.1:4200`; the PG16 demo gateway remains `4
 
 ```
 GreenPlus/
-├── web-client/          # Customer-facing app (dev Port 3002)
-├── web-admin/           # Admin dashboard (dev Port 3000)
-├── web-shipper/         # Shipper app (Port 3001)
+├── web-admin/           # Platform Admin (dev 3000)
+├── web-manager/         # Manager / Employee (dev 3001)
+├── web-shipper/         # Shipper (dev 3002)
+├── web-client/          # Client (dev 3003)
 ├── packages/supabase-shared/ # Shared utilities
 ├── nginx/               # Gateway reverse proxy
 ├── .github/workflows/   # CI/CD pipelines
@@ -94,9 +96,9 @@ GreenPlus/
 
 ### Safe local development / compatibility
 
-`npm run docker:tier` prepares the legacy three-tier demo services. With `GREENPLUS_DOCKER=false`, `npm run dev` starts existing demo services, AI, the host worker and all three portals against Supabase Online; it does not build, pull or migrate the demo stack. The tabbed terminal has separate read-only **Test Docker DB** and **Test Supabase Online** checks. The Docker check targets the selected backend's database stack, while the Online check explicitly probes the HTTPS Supabase endpoint even when Docker is selected. Use Left/Right or Tab to switch, 1–0 to select, Enter to run a check, and `R` to rerun a check or restart a workspace-owned service. Existing portal servers are reported as external and are not stopped.
+`npm run docker:tier` prepares the legacy three-tier demo services. With `GREENPLUS_DOCKER=false`, `npm run dev` starts existing demo services, AI, the host worker and all four portals against Supabase Online; it does not build, pull or migrate the demo stack. The tabbed terminal has separate read-only **Test Docker DB** and **Test Supabase Online** checks. The Docker check targets the selected backend's database stack, while the Online check explicitly probes the HTTPS Supabase endpoint even when Docker is selected. Use Left/Right or Tab to switch, 1–0 to select, Enter to run a check, and `R` to rerun a check or restart a workspace-owned service. Existing portal servers are reported as external and are not stopped.
 
-With `GREENPLUS_DOCKER=true`, `npm run update` prepares the canonical PG17 data plane, identity control plane, storage gateway and configured AI service; it does not start the web portals or transfer Supabase data. `npm run dev` deliberately blocks portal startup until identity/session, business-route, realtime, tenant-fixture, storage portability, rollback and three-portal E2E gates are certified. Neither workflow pushes Supabase Cloud migrations or silently switches backends. `npm run dev:workspace` retains the separate legacy workspace workflow.
+With `GREENPLUS_DOCKER=true`, `npm run update` prepares the canonical PG17 data plane, identity control plane, storage gateway and configured AI service; it does not start the web portals or transfer Supabase data. `npm run dev` deliberately blocks portal startup until identity/session, business-route, realtime, tenant-fixture, storage portability, rollback and four-portal E2E gates are certified. Neither workflow pushes Supabase Cloud migrations or silently switches backends. `npm run dev:workspace` retains the separate legacy workspace workflow.
 
 ### Docker Deployment
 
@@ -142,9 +144,10 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=       # Admin app only — protected API routes
 SUPABASE_PASS=                   # DB direct connection / migrations
 AUTH_HANDOFF_SECRET=             # Shared server-side signing key for Admin, Client and Shipper (32+ bytes)
-NEXT_PUBLIC_WEB_CLIENT_URL=http://localhost:3002
 NEXT_PUBLIC_WEB_ADMIN_URL=http://localhost:3000
-NEXT_PUBLIC_WEB_SHIPPER_URL=http://localhost:3001
+NEXT_PUBLIC_WEB_MANAGER_URL=http://localhost:3001
+NEXT_PUBLIC_WEB_SHIPPER_URL=http://localhost:3002
+NEXT_PUBLIC_WEB_CLIENT_URL=http://localhost:3003
 
 # Optional
 SENTRY_DSN_ADMIN=
@@ -352,8 +355,8 @@ docker-compose build --no-cache
 
 ### Deployment notes (November 2026)
 
-- Development: Admin `http://localhost:3000`, Client `http://localhost:3002`, Shipper `http://localhost:3001`, three-tier gateway `http://127.0.0.1:4100`.
-- The **full** `docker-compose.yml` publishes Admin `3100`, Shipper `3101`, Client `3102` (internal ports remain `3000/3001/3002`). Host development retains `3000/3001/3002`. See [Docker layout](docs/DOCKER_LAYOUT.md).
+- Development: Admin `http://localhost:3000`, Manager/Employee `http://localhost:3001`, Shipper `http://localhost:3002`, Client `http://localhost:3003`, three-tier gateway `http://127.0.0.1:4100`.
+- The **full** `docker-compose.yml` publishes Admin `3100`, Manager/Employee `3101`, Shipper `3102`, Client `3103` (internal ports `3000/3001/3002/3003`). Host development uses `3000/3001/3002/3003`. See [Docker layout](docs/DOCKER_LAYOUT.md).
 - `npm run dev` starts existing three-tier Docker data services and AI, then launches Admin, Shipper and Client against Supabase Online. It does not start Supabase Local or the production web Docker Compose stack. Use `npm run docker:tier` to prepare Docker services first.
 - To deploy to Vercel, configure three projects with Root Directories `web-admin`, `web-client`, and `web-shipper`. Configure their respective environment variables without exposing service-role/session secrets as `NEXT_PUBLIC_*`.
 - Client and Shipper are installable PWAs; Android TWA setup requires deployed HTTPS origins and signing certificate fingerprints. See `docs/VERCEL_MOBILE_RELEASE.md`.

@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseOptions,createPlan,summarize,AREAS} from '../scripts/testing/verify-seven-areas.mjs';
 
-test('local --skip-lint marks all three ESLint gates explicitly as advisory',()=>{
+test('local --skip-lint marks all four ESLint gates explicitly as advisory',()=>{
   const plan=createPlan(parseOptions(['--full','--skip-lint','--ai-serverless']));
-  assert.equal(plan[4].checks.filter(x=>x.advisorySkip).length,3);
+  assert.equal(plan[4].checks.filter(x=>x.advisorySkip).length,4);
   assert.equal(plan[4].checks.filter(x=>x.advisorySkip&&x.label.includes('typecheck')).length,0);
   assert.equal(plan[4].checks.filter(x=>x.advisorySkip&&x.label.includes('build')).length,0);
 });
 
 test('lint-advisory only tags lint steps, keeps TS/build and dependency security mandatory',()=>{
   const plan=createPlan(parseOptions(['--full','--lint-advisory']));
-  assert.deepEqual(plan[4].checks.filter(x=>x.advisory).map(x=>x.label),['admin ESLint','client ESLint','shipper ESLint']);
+  assert.deepEqual(plan[4].checks.filter(x=>x.advisory).map(x=>x.label),['admin ESLint','manager ESLint','client ESLint','shipper ESLint']);
   assert.ok(!plan[7].checks.find(x=>x.label.includes('Runtime dependency advisory')).advisory);
   assert.equal(summarize([{area:AREAS[4],checks:[{status:'PASS'},{status:'ADVISORY'}]}])[0].status,'ADVISORY');
   assert.equal(summarize([{area:AREAS[4],checks:[{status:'FAIL'},{status:'ADVISORY'}]}])[0].status,'FAIL');
