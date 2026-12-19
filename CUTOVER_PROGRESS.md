@@ -1,7 +1,30 @@
 # GREENPLUS V2.0 — CUTOVER & DUAL-BACKEND PROGRESS CHECKPOINT
 
-**Ngày cập nhật**: 2026-12-17  
-**Trạng thái tổng thể**: **FUNCTIONAL DUAL-BACKEND LOCAL VERIFIED (D1 & D2 PASS) / HOSTED D3 & D4 BLOCKED EXTERNALLY** (`applicationParity` giữ `false` do chưa chạy full Playwright CI/load suite & D3/D4 hosted chưa mở SSO/tunnel).
+**Ngày cập nhật**: 2026-12-18  
+**Trạng thái tổng thể hiện tại: NO GO / CHƯA FULL CUTOVER VERIFIED.** Các PASS bên dưới trước checkpoint này là lịch sử, không phải bằng chứng revision hiện tại.
+
+## Active checkpoint — 2026-12-18 — changes-only Batch 2
+
+- Baseline ZIP mới do owner cung cấp: GreenPlus_Source_2026-12-18.zip, HEAD c1619b60 với 25 file thay đổi từ agent. Xem `docs/cutover/PROGRESS_REVIEW_20261218_BATCH2.md` để đối chiếu toàn bộ UC, test, A/D/G. Xem PATCH_README và PATCH_MANIFEST batch 2 cùng thư mục để apply/verify.
+- UC19/UC43/A04/A05: code mới cùng RPC `gp_checkout_routed` (0028) cho Online + canonical. Fee theo road route + km bands + subtotal sau promotion percentage; FEFO; rollback atomic stock/order/payment; selected giữ item khác; buy-now không tạo giỏ tạm; kiểm tra expected total và replay trước router. Voucher/đổi điểm chưa implement trong batch này.
+- 0028 là migration manual mới, 27 file cũ không chỉnh sửa; static migration gate và Docker full-schema plan PASS. Unit/contract/static 150 file: 128 pass, 22 fail (cả 22 cũng fail baseline), 677 assertion pass/28 fail; không timeout. CI static validator PASS; full lint/typecheck/build/E2E chưa chạy.
+- Fixture PostgreSQL 17 trong `tests/e2e/cutover-postgres-fixture.mjs` mở rộng 0026→0028, kiểm chứng cancellation và routed checkout thực trên ba layout. Chạy tại môi trường tạo patch báo Docker ENOENT; **chưa xác nhận migration 0028 SQL runtime**. Không apply production hay đổi database/volume.
+- Matrix 0 PASS, 98 NOT TESTED, 0 INVALID. Đừng dùng code test thay live evidence. D1 503/timeout, D2 canonical stopped, D3/D4 và mobile còn chưa có evidence mới.
+- Resume: (1) owner chạy fixture PG17 như PATCH_README; fix SQL/fixture nếu có; (2) apply 0028 lên staging từng provider đã backup và cập nhật gateway; (3) kiểm chứng quote/checkout/cancel thực, D1 readiness và D2 inspect/resume; (4) đóng các thiếu hụt nội bộ rõ ràng: payment adapters thực, loyalty redemption/settlement, push, scheduler, dispatch/multi-stop, audit replay; (5) full A15/hosted/device gates. Không gắn PASS khi còn thiếu bằng chứng.
+- Không có agent chạy nền sau khi tạo patch.
+
+---
+
+## Historical checkpoint — 2026-12-18 15:00 ICT
+
+**Cutover decision: NO GO.** The current acceptance matrix requires live evidence. Baseline Git HEAD `c1619b60a9ef16cbbafb87e8c9d4fa30862b0075` on `feature/sync` was clean. Current changes are listed by `git status --short`. The root patch README and manifest named by AGENTS.md were missing. The pinned manifests and static plan verified all 27 migrations, including 0027. The 17–18 December records below are historical.
+
+- **Release gate / all IDs:** `npm.cmd run cutover:check` exited 1 on the current incomplete ledger. The validator recognized 98 required rows (53 UC, 33 A, 4 D and 8 release checks) with no invalid rows. It validates required scope and role evidence against the worktree fingerprint. Production Verify now checks it after matching the CI commit.
+- **UC19, UC43, A04, A05:** Client Online shipping and canonical Docker shipping both called the straight-line quote function. Both now compute the fee using a server-configured OSRM-compatible road route, including the selected-cart and buy-now paths. Missing routing configuration, invalid route data and provider outages reject checkout before the checkout RPC. Browser-supplied distance, coordinates and fee remain outside the scoped canonical action input.
+- **Verification:** The bounded focused batch ran 49 assertions across startup, atomic cancellation contract, commerce gateway HTTP contract, fee, routing HTTP fixture, ledger, schema verification and CI checks. All eight files exited 0 with no skips. The public OSRM example used two documented public waypoints and returned 1,888 m over HTTPS through an authorized command. Order and customer data were excluded from that request. Full actual tenant quote/checkouts, rate bands, subtotal-driven free shipping, UI and device runs remain unverified or incomplete.
+- **Migration 0027:** The pinned first 26 migrations were applied to the isolated container `greenplus-cutover-pg-c1619b6`, using shared public, Pro schema and a dedicated Enterprise fixture database. The canonical prefix upgrade applied 0027 in each and the real PostgreSQL 17 schema/RLS/RPC verifier returned PASS. This was an isolated test; existing GreenPlus databases and volumes were left alone. The disposable fixture is owned by this session and uses no published port or persistent volume.
+- **Runtime and hosted:** Default Docker pipe access returned permission denied. An escalated read-only inventory worked. Canonical gateway, fixed PostgreSQL and fixed PostgREST were stopped; AI and storage were healthy. The configured Supabase public catalog answered HTTP 200 with zero active rows under the anonymous query. Its authorization for staging mutations is unconfirmed. For the source baseline, Vercel Client and Shipper preview inventory found one deployment each, with readiness HTTP 302. Admin inventory timed out within eight seconds. Neither hosted mode is certified.
+- **Continue from this checkpoint:** Run the D1 startup probe and verify each portal's readiness provider, then run the D2 launcher inspect/resume path against the existing Compose identities without updates. In Docker, read the fixed and dynamic ledgers before any maintenance. Next commerce work is to trace selected cart and buy-now subtotals into `checkout_cart_with_coordinates` and fee rule storage, then implement transactional promotion-aware free shipping, km bands and shipping idempotency. Follow `tests/canonical-client-commerce.test.mjs` and `web-client/backend/modules/shipping/shipping.service.ts`. Keep paid, in-flight and legacy cancellation paths distinct from the verified 0027 unpaid reservation path.
 
 ---
 
@@ -95,3 +118,18 @@
 | A31 | **PASS** | Quy trình chức năng thực gọn nhẹ hoàn thành theo đúng test budget |
 | A32 | **PASS** | List & Add form hiển thị gói & backend tường minh ở Docker + bảo toàn Online |
 | A33 | **PASS** | Fail-closed khi thiếu AI (`503`), bridge unauth (`401`), 0 secret rò rỉ trong log/docs, có hướng dẫn rollback |
+
+## Confirmed by owner — PostgreSQL fixture exit 0
+
+Owner reran node tests/e2e/cutover-postgres-fixture.mjs and reported normal process completion with $LASTEXITCODE = 0. The log shows migration/schema, atomic cancellation and routed checkout passing on public/shared, Pro schema and Enterprise database. Record this as real PostgreSQL integration evidence for the isolated fixture. It does not certify live D1/D2 API/UI or D3/D4/Android/iOS, so the current release decision remains NO GO.
+
+## Active implementation follow-up — shipping threshold UI
+
+The routed checkout SQL used the promotion-aware free_from threshold, but the Manager form omitted that field and still said the threshold was not applied. Batch 3 adds the editable threshold, keeps 0 as disabled, and displays its current state. Focused shipping/routing/checkout tests pass. Live Admin API update and customer checkout in D1/D2 still need smoke verification.
+
+## Batch 4 — payment lifecycle implementation checkpoint
+
+- Added migration 0029 for tenant-bound MoMo/VNPAY payment attempts, idempotent initiation/events, amount/order binding, provider transaction uniqueness and a durable late-success refund queue. Prior migration 0028 and earlier migrations remain byte-identical. 0029 is manual review (`AutoSafe: false`).
+- Added server-only provider adapters/registry, Customer payment actions for unpaid orders, D1 Supabase signed callback/IPN handlers and D2 canonical-gateway callbacks. Client cannot submit amount or confirm payment. Callback identity comes from signed provider payload and the tenant reference; settlement is recorded by the database RPC.
+- Verification on this exact patch: 10 focused payment/canonical/migration suites pass **84/84**; `node --check` passes on the modified gateway/business/fixture/export/rehearsal scripts; `node scripts/ci/validate-ci.mjs` passes; migration static gate and full-schema plan pass at 29 migrations / 57 tables. The PG17 fixture was attempted and is **BLOCKED** because Docker CLI is unavailable in this environment. The fixture now prints a direct Docker prerequisite message. This SQL revision therefore has static/contract evidence only, not PostgreSQL runtime evidence.
+- **Release remains NO GO.** No authorized provider credentials or real sandbox transaction is available in this environment; callback registration is not confirmed. Provider refund execution and operator reconciliation remain unimplemented. D1/D2 real UI/API sandbox tests, D3/D4, Android/iOS and the many remaining acceptance requirements are still open; ledger cells remain NOT TESTED.

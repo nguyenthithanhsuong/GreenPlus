@@ -129,12 +129,15 @@ function QuickCheckoutDrawerContent({
     isAuthenticated,
     addressesReady,
     quoteRetryTick,
+    item.productId,quantity,
   ]);
 
   const [shippingState, setShippingState] = useState<{
     key: string;
     quote: {
       fee: number;
+      subtotal:number;
+      total:number;
       distanceKm: number | null;
       distanceKind: string;
     } | null;
@@ -160,12 +163,15 @@ function QuickCheckoutDrawerContent({
         storeId,
         deliveryAddress: activeDeliveryAddress,
         deliveryAddressId: activeAddress?.id,
+        productId:item.productId,quantity,
       }),
       signal: controller.signal,
     })
       .then(async (response) => {
         const result = (await response.json()) as {
           fee?: number;
+          subtotal?:number;
+          total?:number;
           distanceKm?: number | null;
           distanceKind?: string;
           error?: string;
@@ -174,7 +180,13 @@ function QuickCheckoutDrawerContent({
           !response.ok ||
           typeof result.fee !== "number" ||
           !Number.isFinite(result.fee) ||
-          result.fee < 0
+          result.fee < 0 ||
+          typeof result.subtotal!=="number"||!Number.isFinite(result.subtotal)||result.subtotal<0||
+          typeof result.total!=="number"||!Number.isFinite(result.total)||Math.abs(result.total-result.subtotal-result.fee)>0.005||
+          typeof result.distanceKm !== "number" ||
+          !Number.isFinite(result.distanceKm) ||
+          result.distanceKm < 0 ||
+          result.distanceKind !== "road_route"
         ) {
           throw new Error(
             result.error || "Không thể tính phí giao hàng cho địa chỉ này.",
@@ -182,9 +194,10 @@ function QuickCheckoutDrawerContent({
         }
         return {
           fee: result.fee,
-          distanceKm:
-            typeof result.distanceKm === "number" ? result.distanceKm : null,
-          distanceKind: result.distanceKind ?? "flat_fallback",
+          subtotal:result.subtotal,
+          total:result.total,
+          distanceKm: result.distanceKm,
+          distanceKind: result.distanceKind,
         };
       })
       .then((quote) => {
@@ -213,10 +226,11 @@ function QuickCheckoutDrawerContent({
     isAuthenticated,
     addressesReady,
     shippingQuoteKey,
+    item.productId,quantity,
   ]);
 
   const pricing = useMemo(() => {
-    const subtotal = item.unitPrice * quantity;
+    const subtotal = shippingQuote?.subtotal??item.unitPrice * quantity;
     const origUnit =
       item.originalPrice && item.originalPrice > item.unitPrice
         ? item.originalPrice
@@ -224,7 +238,7 @@ function QuickCheckoutDrawerContent({
     const originalTotal = origUnit * quantity;
     const discountTotal = Math.max(0, originalTotal - subtotal);
     return { subtotal, originalTotal, discountTotal };
-  }, [item.unitPrice, item.originalPrice, quantity]);
+  }, [item.unitPrice, item.originalPrice, quantity,shippingQuote]);
 
   const inFlight = useRef(false);
 
@@ -291,6 +305,7 @@ function QuickCheckoutDrawerContent({
           deliveryAddress: activeDeliveryAddress,
           deliveryAddressId: activeAddress?.id,
           idempotencyKey,
+          expectedTotal:shippingQuote.total,
           note: orderNote.trim() || undefined,
           paymentMethod: "cod",
         }),
@@ -301,6 +316,7 @@ function QuickCheckoutDrawerContent({
         error?: string;
       };
       if (!response.ok || !data.order_id) {
+        if(response.status===409)setQuoteRetryTick(tick=>tick+1);
         throw new Error(data.error || "Không thể đặt hàng ngay lúc này.");
       }
 

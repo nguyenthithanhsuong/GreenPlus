@@ -29,6 +29,11 @@ jobs:
           set -euo pipefail
           latest="$(git rev-parse HEAD)"
           test "$VERIFIED_SHA" = "$latest" || { echo 'CI passed for an outdated commit; not promoting it.'; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify required cutover evidence for this candidate
+        run: npm run cutover:check
       - name: Authenticate to GHCR
         uses: docker/login-action@v3
         with:

@@ -181,6 +181,12 @@ function CartPageContent() {
     return () => controller.abort();
   }, [storeId, storeFetch]);
 
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const selectedItems = useMemo(
+    () => cartItems.filter((item) => selectedIdSet.has(item.cart_item_id)),
+    [cartItems, selectedIdSet],
+  );
+  const quoteItemIds=useMemo(()=>selectedItems.map(item=>item.cart_item_id),[selectedItems]);
   const shippingQuoteKey = JSON.stringify([
     storeId,
     activeUser,
@@ -191,12 +197,15 @@ function CartPageContent() {
     isAuthenticated,
     addressesReady,
     quoteRetryTick,
+    selectedItems.map(item=>[item.cart_item_id,item.quantity,item.product_price]),
   ]);
 
   const [shippingState, setShippingState] = useState<{
     key: string;
     quote: {
       fee: number;
+      subtotal:number;
+      total:number;
       distanceKm: number | null;
       distanceKind: string;
     } | null;
@@ -208,12 +217,12 @@ function CartPageContent() {
   const shippingQuoteError =
     shippingState.key === shippingQuoteKey ? shippingState.error : null;
   const shippingQuoteLoading =
-    Boolean(storeId && isAuthenticated) &&
+    Boolean(storeId && isAuthenticated && quoteItemIds.length) &&
     (!addressesReady || (hasDeliveryAddress && shippingState.key !== shippingQuoteKey));
   const deliveryFee = shippingQuote?.fee ?? 0;
 
   useEffect(() => {
-    if (!storeId || !activeDeliveryAddress || !isAuthenticated || !addressesReady) return;
+    if (!storeId || !activeDeliveryAddress || !isAuthenticated || !addressesReady || quoteItemIds.length===0) return;
     const controller = new AbortController();
     storeFetch("/api/shipping/quote", {
       method: "POST",
@@ -222,12 +231,15 @@ function CartPageContent() {
         storeId,
         deliveryAddress: activeDeliveryAddress,
         deliveryAddressId: activeAddress?.id,
+        cartItemIds:quoteItemIds,
       }),
       signal: controller.signal,
     })
       .then(async (response) => {
         const result = (await response.json()) as {
           fee?: number;
+          subtotal?:number;
+          total?:number;
           distanceKm?: number | null;
           distanceKind?: string;
           error?: string;
@@ -236,7 +248,13 @@ function CartPageContent() {
           !response.ok ||
           typeof result.fee !== "number" ||
           !Number.isFinite(result.fee) ||
-          result.fee < 0
+          result.fee < 0 ||
+          typeof result.subtotal!=="number"||!Number.isFinite(result.subtotal)||result.subtotal<0||
+          typeof result.total!=="number"||!Number.isFinite(result.total)||Math.abs(result.total-result.subtotal-result.fee)>0.005||
+          typeof result.distanceKm !== "number" ||
+          !Number.isFinite(result.distanceKm) ||
+          result.distanceKm < 0 ||
+          result.distanceKind !== "road_route"
         ) {
           throw new Error(
             result.error || "Không thể tính phí giao hàng cho địa chỉ này.",
@@ -244,9 +262,10 @@ function CartPageContent() {
         }
         return {
           fee: result.fee,
-          distanceKm:
-            typeof result.distanceKm === "number" ? result.distanceKm : null,
-          distanceKind: result.distanceKind ?? "flat_fallback",
+          subtotal:result.subtotal,
+          total:result.total,
+          distanceKm: result.distanceKm,
+          distanceKind: result.distanceKind,
         };
       })
       .then((quote) => {
@@ -274,6 +293,7 @@ function CartPageContent() {
     isAuthenticated,
     addressesReady,
     shippingQuoteKey,
+    quoteItemIds,
     storeFetch,
   ]);
 
@@ -378,11 +398,6 @@ function CartPageContent() {
     applyCartState,
   ]);
 
-  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const selectedItems = useMemo(
-    () => cartItems.filter((item) => selectedIdSet.has(item.cart_item_id)),
-    [cartItems, selectedIdSet],
-  );
   const allSelected =
     cartItems.length > 0 && selectedItems.length === cartItems.length;
 
@@ -399,9 +414,10 @@ function CartPageContent() {
       originalTotal += origUnit * item.quantity;
       units += item.quantity;
     }
+    subtotal=shippingQuote?.subtotal??subtotal;
     const discountTotal = Math.max(0, originalTotal - subtotal);
     return { subtotal, originalTotal, discountTotal, units };
-  }, [selectedItems]);
+  }, [selectedItems,shippingQuote]);
 
   const visibleSuggestions = useMemo(() => {
     const inCartProductIds = new Set(cartItems.map((i) => i.product_id));
@@ -668,6 +684,7 @@ function CartPageContent() {
       deliveryAddress: activeDeliveryAddress,
       deliveryAddressId: activeAddress?.id,
       deliveryFee,
+      note:orderNote.trim(),
       paymentMethod: "cod",
     };
 
@@ -682,7 +699,7 @@ function CartPageContent() {
         selectedItems.map(async (item) => {
           const trimmed = (noteDrafts[item.cart_item_id] ?? "").trim();
           if (trimmed === (item.note ?? "").trim()) return;
-          await storeFetch("/api/cart/note", {
+          const saved=await storeFetch("/api/cart/note", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -691,6 +708,7 @@ function CartPageContent() {
               note: trimmed,
             }),
           });
+          if(!saved.ok)throw new Error("Không lưu được ghi chú sản phẩm.");
         }),
       );
 
@@ -707,6 +725,7 @@ function CartPageContent() {
           deliveryAddress: activeDeliveryAddress,
           deliveryAddressId: activeAddress?.id,
           idempotencyKey,
+          expectedTotal:shippingQuote.total,
           note: orderNote.trim() || undefined,
           paymentMethod: "cod",
         }),
@@ -716,6 +735,7 @@ function CartPageContent() {
         | CreateOrderResponse
         | { error?: string };
       if (!response.ok) {
+        if(response.status===409)setQuoteRetryTick(tick=>tick+1);
         const msg =
           typeof data === "object" && data && "error" in data
             ? String(data.error ?? "")

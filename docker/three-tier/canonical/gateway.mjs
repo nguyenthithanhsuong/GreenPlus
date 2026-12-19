@@ -6,10 +6,13 @@ import { canonicalRoute, READ_TABLES, WRITE_TABLES, TARGETS, UUID } from './cont
 import { identityJwt,identityRequest,canonicalActor } from './identity.mjs';
 import { BUSINESS_OPS,BUSINESS_ROLE,businessPayload } from './business.mjs';
 import { PORTAL_TABLES,PORTAL_RPCS,portalAuthorize,portalJwt } from './portal.mjs';
-import { quoteShipping } from '../../../packages/location/shipping-fee.mjs';
+import {routedRequest,routeSnapshot} from '../../../packages/location/routed-checkout.mjs';
+import { quoteRoutedShipping } from '../../../packages/location/shipping-fee.mjs';
 import { eventCursor,validateEvents,validateEventHead,eventEntities } from './realtime.mjs';
 import { createTenantPostgrestAdapter } from '../../../packages/tenant-routing/postgrest-adapter.mjs';
 import { validateTenantWrite } from '../../../packages/tenant-routing/tenant-schema.mjs';
+import { parseMomoNotification } from '../../../packages/payment-gateways/momo.mjs';
+import { parseVnpayNotification } from '../../../packages/payment-gateways/vnpay.mjs';
 const CATALOG='http://canonical-catalog-rest:3000/';
 const validSecret=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const encode=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
@@ -32,13 +35,48 @@ function authorized(supplied,secret){return validSecret(supplied)&&timingSafeEqu
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));}
 async function body(req,max=65536){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>max)throw Error('body too large');chunks.push(chunk);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
 async function request(fetcher,url,init={}){const r=await fetcher(url,{...init,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('upstream unavailable');return r.json();}
-export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret,fetcher=fetch}){
+export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret,fetcher=fetch,routingEndpoint=process.env.GREENPLUS_ROAD_ROUTING_URL}){
   if(!validSecret(key)||!validSecret(jwtSecret)||key===jwtSecret)throw Error('Configure independent canonical gateway and JWT secrets');
   if((identityKey||identitySecret)&&(!validSecret(identityKey)||!validSecret(identitySecret)||new Set([key,jwtSecret,identityKey,identitySecret]).size!==4))throw Error('Independent identity credentials required');
   return createServer(async(req,res)=>{
     try{
       const url=new URL(req.url,'http://localhost');
       if(req.method==='GET'&&url.pathname==='/health')return json(res,200,{status:'live',applicationParity:false});
+      const momoNotify=url.pathname==='/v1/payments/momo/notify';
+      const vnpayNotify=url.pathname==='/v1/payments/vnpay/notify';
+      if(momoNotify||vnpayNotify){
+        if(momoNotify&&req.method!=='POST'||vnpayNotify&&req.method!=='GET')return json(res,405,{error:'Method not allowed'});
+        let params;
+        if(momoNotify){try{params=await body(req,8192);}catch{return json(res,400,{error:'Invalid notification'});}}
+        else{
+          if(url.search.length>8192)return json(res,400,{error:'Invalid notification'});
+          params={};for(const [name,value] of url.searchParams){if(Object.hasOwn(params,name))return json(res,400,{error:'Duplicate parameter'});params[name]=value;}
+        }
+        try{
+          const provider=momoNotify?'momo':'vnpay';
+          const reference=String(momoNotify?params.orderId:params.vnp_TxnRef??'');
+          const match=/^G([A-Za-z0-9_-]{22})[A-Za-z0-9_-]{22}$/.exec(reference);
+          if(!match)return momoNotify?json(res,400,{error:'Invalid notification'}):json(res,200,{RspCode:'01',Message:'Order not found'});
+          const storeBytes=Buffer.from(match[1],'base64url');if(storeBytes.length!==16)return json(res,400,{error:'Invalid notification'});
+          const h=storeBytes.toString('hex');const storeId=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
+          const rows=await request(fetcher,`${CATALOG}tenant_registry?store_id=eq.${storeId}&select=store_id,tier,slot,status&limit=2`);
+          if(!Array.isArray(rows)||rows.length!==1||!['ACTIVE','SUSPENDED'].includes(rows[0].status))return momoNotify?json(res,404,{error:'Payment attempt not found'}):json(res,200,{RspCode:'01',Message:'Order not found'});
+          const route=canonicalRoute({...rows[0],status:'ACTIVE'},storeId);
+          const headers={Authorization:`Bearer ${canonicalJwt(route,true,jwtSecret)}`,'Content-Type':'application/json','Content-Profile':route.schema,'Accept-Profile':route.schema};
+          const lookup=await request(fetcher,route.url+'rpc/gp_lookup_payment_attempt',{method:'POST',headers,body:JSON.stringify({p_reference:reference,p_provider:provider})});
+          if(!lookup||lookup.reference!==reference||lookup.provider!==provider)return momoNotify?json(res,404,{error:'Payment attempt not found'}):json(res,200,{RspCode:'01',Message:'Order not found'});
+          const event=momoNotify
+            ?parseMomoNotification(params,{expectedReference:reference,expectedAmount:Number(lookup.amount)})
+            :parseVnpayNotification(params,{expectedReference:reference,expectedAmount:Number(lookup.amount)});
+          if(!event.eventKey||event.success&&!event.transactionId)throw Error('Invalid provider transaction');
+          await request(fetcher,route.url+'rpc/gp_apply_payment_notification',{method:'POST',headers,body:JSON.stringify({p_provider:event.provider,p_reference:event.reference,p_transaction:event.transactionId,p_amount:event.amount,p_success:event.success,p_event_key:event.eventKey})});
+          if(momoNotify){res.writeHead(204,{'Cache-Control':'no-store'});return res.end();}
+          return json(res,200,{RspCode:'00',Message:'Confirm Success'});
+        }catch(error){
+          console.error('Payment notification rejected',error?.code??'provider-validation');
+          return momoNotify?json(res,400,{error:'Invalid notification'}):json(res,200,{RspCode:error?.code==='PAYMENT_ATTEMPT_MISMATCH'?'04':'97',Message:'Invalid signature or amount'});
+        }
+      }
       if(url.pathname.startsWith('/v1/identity/')){
         if(!identityKey||!authorized(req.headers['x-greenplus-identity-key'],identityKey))return json(res,401,{error:'Unauthorized'});
         let op;try{op=identityRequest(url.pathname,req.method);}catch{return json(res,405,{error:'Unsupported identity operation'});}
@@ -355,10 +393,24 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
           if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==payload.addressId||rows[0].user_id!==actor.userId)return json(res,403,{error:'Address not owned'});
           const a=rows[0],destination={latitude:Number(a.latitude),longitude:Number(a.longitude)};
           if(a.latitude==null||a.longitude==null||!Number.isFinite(destination.latitude)||!Number.isFinite(destination.longitude)||Math.abs(destination.latitude)>90||Math.abs(destination.longitude)>180||typeof a.address!=='string'||a.address.length<5||a.address.length>255)return json(res,400,{error:'Address unavailable'});
+          const address={...destination,address:a.address};
+          const preview=op==='shipping-quote';
+          const requestWithRoute=route=>({p_request:routedRequest(payload.intent,address,{preview,route})});
+          const rejectCheckout=error=>{
+            const status=error?.rpcCode==='P0002'?404:error?.rpcCode==='42501'?403:['40001','P0001','40P01'].includes(error?.rpcCode)?409:['22023','23514','22P02','22003'].includes(error?.rpcCode)?422:503;
+            return json(res,status,{error:status===409?'Checkout changed; refresh the quote and retry':status===404?'Cart item or product unavailable':status===403?'Checkout denied':status===422?'Checkout request or distance rejected':'Checkout unavailable',code:status===409?'CHECKOUT_CONFLICT':'CHECKOUT_REJECTED'});
+          };
+          if(!preview){
+            let existing;try{existing=await rpc('gp_canonical_routed_checkout',requestWithRoute(null));}catch(error){return rejectCheckout(error);}
+            if(existing?.order_id)return json(res,200,existing);
+            if(existing?.route_required!==true)return json(res,503,{error:'Invalid checkout replay response'});
+          }
           const shipping=await rpc('gp_canonical_shipping',{});if(!shipping||typeof shipping!=='object'||Array.isArray(shipping))throw Error('Shipping configuration unavailable');
-          let quote;try{quote=quoteShipping(shipping.config,shipping.latitude==null||shipping.longitude==null?null:{latitude:Number(shipping.latitude),longitude:Number(shipping.longitude)},destination);}catch(error){return json(res,error instanceof RangeError?422:503,{error:'Shipping quote unavailable'});}
-          if(op==='shipping-quote')return json(res,200,{fee:quote.fee,distanceKm:quote.distance_km,distanceKind:quote.distance_kind,currency:quote.currency});
-          const {addressId,...rest}=payload;payload={...rest,p_address:a.address,p_fee:quote.fee,p_lat:destination.latitude,p_lon:destination.longitude};
+          const origin=shipping.latitude==null||shipping.longitude==null?null:{latitude:Number(shipping.latitude),longitude:Number(shipping.longitude)};
+          let quote;try{quote=await quoteRoutedShipping(shipping.config,origin,destination,{endpoint:routingEndpoint,fetcher});}catch(error){return json(res,error instanceof RangeError||error?.status===422?422:503,{error:'Shipping quote unavailable'});}
+          let result;try{result=await rpc('gp_canonical_routed_checkout',requestWithRoute(routeSnapshot(quote,origin)));}catch(error){return rejectCheckout(error);}
+          if(preview? !Number.isFinite(result?.fee)||!Number.isFinite(result?.total):!result?.order_id)return json(res,503,{error:'Invalid checkout result'});
+          return json(res,200,result);
         }
         let result;try{result=await rpc(policy.rpc,payload);}catch(error){
           if(op==='client-order-cancel'||op==='admin-order-status'){if(error?.rpcCode==='40001')return json(res,409,{error:'Reservation changed; refresh and retry',code:'ORDER_CONFLICT'});}

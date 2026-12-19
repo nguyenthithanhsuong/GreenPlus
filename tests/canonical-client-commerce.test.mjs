@@ -60,30 +60,20 @@ function identityFixture(name, params) {
 
 test('selected-cart and buy-now route through scoped transactional checkout RPCs', async () => {
   const expected = new Map([
-    ['checkout-selected', {
-      p_idempotency_key: 'selected-1234',
-      p_note: 'Leave at door',
-      p_item_ids: [itemId],
-      p_address: 'Verified delivery address',
-      p_fee: 15000,
-      p_lat: 10,
-      p_lon: 106,
-    }],
-    ['buy-now', {
-      p_idempotency_key: 'buy-now-1234',
-      p_note: 'Call first',
-      p_product: productId,
-      p_quantity: 2,
-      p_item_note: 'Ripe please',
-      p_address: 'Verified delivery address',
-      p_fee: 15000,
-      p_lat: 10,
-      p_lon: 106,
-    }],
+    ['selected-1234',{mode:'selected',item_ids:[itemId],note:'Leave at door'}],
+    ['buy-now-1234',{mode:'buy-now',product:productId,quantity:2,item_note:'Ripe please',note:'Call first'}],
   ]);
   let checkoutCalls = 0;
+  let routingCalls = 0;
+  let routingAvailable = true;
   const fetcher = async (input, init = {}) => {
     const url = new URL(input);
+    if (url.hostname === 'routing.fixture') {
+      routingCalls += 1;
+      assert.equal(url.pathname, '/route/v1/driving/106.020000,10.000000;106.000000,10.000000');
+      assert.equal(init.headers.Authorization, undefined);
+      return routingAvailable ? response({ code: 'Ok', routes: [{ distance: 2600 }] }) : response({}, 503);
+    }
     if (url.hostname === 'canonical-identity-rest') {
       return response(identityFixture(
         url.pathname.slice(1),
@@ -104,16 +94,27 @@ test('selected-cart and buy-now route through scoped transactional checkout RPCs
     assert.equal(claims.user_id, user);
     assert.equal(claims.store_id, store);
     if (url.pathname === '/rpc/gp_canonical_shipping') {
-      return response({ latitude: 10, longitude: 106, config: null });
+      return response({ latitude: 10, longitude: 106.02, config: null });
     }
-    const action = url.pathname.endsWith('checkout_selected')
-      ? 'checkout-selected'
-      : 'buy-now';
-    const rpc = action === 'checkout-selected'
-      ? '/rpc/gp_canonical_checkout_selected'
-      : '/rpc/gp_canonical_buy_now';
-    assert.equal(url.pathname, rpc);
-    assert.deepEqual(JSON.parse(init.body), expected.get(action));
+    assert.equal(url.pathname,'/rpc/gp_canonical_routed_checkout');
+    const {p_request:request}=JSON.parse(init.body);
+    assert.equal(request.address,'Verified delivery address');
+    assert.equal(request.latitude,10);assert.equal(request.longitude,106);
+    if(request.preview){
+      assert.equal(request.mode,'selected');assert.deepEqual(request.item_ids,[itemId]);
+      assert.deepEqual(request.route,{meters:2600,origin_latitude:10,origin_longitude:106.02});
+      return response({fee:0,subtotal:50000,total:50000,distanceKm:2.6,distanceKind:'road_route',currency:'VND'});
+    }
+    if(request.idempotency_key==='buy-now-1234'&&checkoutCalls===2){
+      for(const [key,value] of Object.entries(expected.get(request.idempotency_key)))assert.deepEqual(request[key],value);
+      assert.equal(request.route,null);
+      return response({order_id:productId,status:'pending',total_amount:50000,replayed:true});
+    }
+    if(!request.route)return response({route_required:true});
+    assert.deepEqual(request.route,{meters:2600,origin_latitude:10,origin_longitude:106.02});
+    for(const [key,value] of Object.entries(expected.get(request.idempotency_key)))assert.deepEqual(request[key],value);
+    assert.equal(request.expected_total,50000);
+    assert.equal(request.fee,undefined);
     checkoutCalls += 1;
     return response({ order_id: productId, status: 'pending' });
   };
@@ -124,6 +125,7 @@ test('selected-cart and buy-now route through scoped transactional checkout RPCs
     identityKey,
     identitySecret,
     fetcher,
+    routingEndpoint: 'https://routing.fixture',
   }), async (base) => {
     const headers = {
       'x-greenplus-identity-key': identityKey,
@@ -132,9 +134,9 @@ test('selected-cart and buy-now route through scoped transactional checkout RPCs
       'Content-Type': 'application/json',
     };
     const endpoint = `${base}/v1/app/tenants/${store}/actions/`;
-    const shipping = await fetch(endpoint+'shipping-quote',{method:'POST',headers,body:JSON.stringify({addressId})});
+    const shipping = await fetch(endpoint+'shipping-quote',{method:'POST',headers,body:JSON.stringify({addressId,cartItemIds:[itemId]})});
     assert.equal(shipping.status,200);
-    assert.deepEqual(await shipping.json(),{fee:15000,distanceKm:0,distanceKind:'straight_line_estimate',currency:'VND'});
+    assert.deepEqual(await shipping.json(),{fee:0,subtotal:50000,total:50000,distanceKm:2.6,distanceKind:'road_route',currency:'VND'});
     assert.equal(checkoutCalls,0);
     for(const payload of [{addressId,fee:0},{addressId,latitude:10},{addressId:itemId}]){
       const denied=await fetch(endpoint+'shipping-quote',{method:'POST',headers,body:JSON.stringify(payload)});
@@ -146,6 +148,7 @@ test('selected-cart and buy-now route through scoped transactional checkout RPCs
       body: JSON.stringify({
         addressId,
         idempotencyKey: 'selected-1234',
+        expectedTotal:50000,
         note: 'Leave at door',
         cartItemIds: [itemId],
       }),
@@ -158,6 +161,7 @@ test('selected-cart and buy-now route through scoped transactional checkout RPCs
       body: JSON.stringify({
         addressId,
         idempotencyKey: 'buy-now-1234',
+        expectedTotal:50000,
         note: 'Call first',
         productId,
         quantity: 2,
@@ -176,7 +180,17 @@ test('selected-cart and buy-now route through scoped transactional checkout RPCs
       }),
     });
     assert.equal(invalid.status, 400);
+    assert.equal(routingCalls, 3);
+    routingAvailable = false;
+    const retry=await fetch(endpoint+'buy-now',{method:'POST',headers,body:JSON.stringify({addressId,idempotencyKey:'buy-now-1234',productId,quantity:2,expectedTotal:50000,note:'Call first',itemNote:'Ripe please'})});
+    assert.equal(retry.status,200);assert.equal((await retry.json()).replayed,true);
+    const unavailable = await fetch(endpoint + 'buy-now', {
+      method: 'POST', headers,
+      body: JSON.stringify({ addressId, idempotencyKey: 'route-outage-1234', productId, quantity: 1 }),
+    });
+    assert.equal(unavailable.status, 503);
   });
+  assert.equal(routingCalls, 4);
   assert.equal(checkoutCalls, 2);
 });
 
@@ -189,9 +203,7 @@ test('checkout payload validation and SQL preserve unselected and unrelated cart
     }),
     {
       addressId,
-      p_idempotency_key: 'selected-1234',
-      p_note: '',
-      p_item_ids: [itemId],
+      intent:{idempotency_key:'selected-1234',note:'',expected_total:undefined,mode:'selected',item_ids:[itemId]},
     },
   );
   assert.throws(() => businessPayload('checkout-selected', {
@@ -208,11 +220,7 @@ test('checkout payload validation and SQL preserve unselected and unrelated cart
     }),
     {
       addressId,
-      p_idempotency_key: 'buy-now-1234',
-      p_note: '',
-      p_product: productId,
-      p_quantity: 2,
-      p_item_note: null,
+      intent:{idempotency_key:'buy-now-1234',note:'',expected_total:undefined,mode:'buy-now',product:productId,quantity:2,item_note:null},
     },
   );
   const sql = businessSql('shared', 'public');
@@ -228,7 +236,7 @@ test('Docker buy-now exits before any Supabase-backed address or shipping calls'
   );
   const dockerBranch = route.indexOf('if (selectBackend() === "docker-multitenant")');
   const onlineAddressRead = route.indexOf('readOwnedAddress(');
-  const onlineShipping = route.indexOf('shippingQuote(');
+  const onlineShipping = route.indexOf('routedCheckout(');
   assert.ok(dockerBranch >= 0);
   assert.ok(onlineAddressRead > dockerBranch);
   assert.ok(onlineShipping > dockerBranch);
@@ -282,6 +290,6 @@ test('client order actions route only signed owner/tenant claims; reject forged 
 test('both checkout surfaces branch to the canonical quote before accessing Supabase business data',()=>{
   const src=readFileSync(new URL('../web-client/src/app/api/shipping/quote/route.ts',import.meta.url),'utf8');
   assert.ok(src.indexOf("('shipping-quote'") > -1);
-  assert.ok(src.indexOf("('shipping-quote'") < src.indexOf('await shippingQuote('));
+  assert.ok(src.indexOf("('shipping-quote'") < src.indexOf('await routedCheckout('));
   assert.ok(src.indexOf("('shipping-quote'") < src.indexOf('readOwnedAddress(getSupabaseServer()'));
 });

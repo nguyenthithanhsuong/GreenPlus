@@ -158,6 +158,8 @@ export default function OrderDetail() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [reordering, setReordering] = useState(false);
+  const [paymentStarting, setPaymentStarting] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<OrderDetailResponse | null>(null);
@@ -270,6 +272,27 @@ export default function OrderDetail() {
     if (!detail) return 0;
     return Math.max(detail.total_amount - detail.delivery_fee, 0);
   }, [detail]);
+
+  const startOnlinePayment = async (provider: "momo" | "vnpay") => {
+    if (!detail || !storeId || paymentStarting) return;
+    setPaymentStarting(true);
+    setPaymentError(null);
+    try {
+      const requestKey = crypto.randomUUID();
+      const response = await storeFetch("/api/payments/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": requestKey },
+        body: JSON.stringify({ orderId: detail.order_id, storeId, provider, requestKey }),
+        cache: "no-store",
+      });
+      const data = await response.json() as { payUrl?: string; error?: string };
+      if (!response.ok || !data.payUrl) throw new Error(data.error || "Không thể mở cổng thanh toán.");
+      window.location.assign(data.payUrl);
+    } catch (cause) {
+      setPaymentError(cause instanceof Error ? cause.message : "Không thể mở cổng thanh toán.");
+      setPaymentStarting(false);
+    }
+  };
 
   const currentStepIndex = useMemo(() => {
     if (!detail || detail.order_status === "cancelled") return -1;
@@ -702,6 +725,17 @@ export default function OrderDetail() {
                             : "Trạng thái thanh toán sẽ tự động cập nhật ngay khi cửa hàng hoặc cổng thanh toán xác nhận giao dịch."}
                         </p>
                       ) : null}
+                      {detail.order_status !== "cancelled" && detail.payment_status !== "paid" ? (
+                        <div className={styles.actionsPair}>
+                          <button type="button" className={styles.btnSecondary} onClick={() => void startOnlinePayment("momo")} disabled={paymentStarting}>
+                            {paymentStarting ? "Đang kết nối..." : "Thanh toán MoMo"}
+                          </button>
+                          <button type="button" className={styles.btnSecondary} onClick={() => void startOnlinePayment("vnpay")} disabled={paymentStarting}>
+                            {paymentStarting ? "Đang kết nối..." : "Thanh toán VNPay"}
+                          </button>
+                        </div>
+                      ) : null}
+                      {paymentError ? <p role="alert" className={styles.paymentNote}>{paymentError}</p> : null}
                     </div>
 
                     <div className={styles.actionsStack}>
@@ -915,6 +949,17 @@ export default function OrderDetail() {
                         : "Trạng thái sẽ tự động cập nhật sau khi cổng thanh toán xác nhận."}
                     </p>
                   ) : null}
+                  {detail.order_status !== "cancelled" && detail.payment_status !== "paid" ? (
+                    <div className={styles.actionsPair}>
+                      <button type="button" className={styles.btnSecondary} onClick={() => void startOnlinePayment("momo")} disabled={paymentStarting}>
+                        {paymentStarting ? "Đang kết nối..." : "Thanh toán MoMo"}
+                      </button>
+                      <button type="button" className={styles.btnSecondary} onClick={() => void startOnlinePayment("vnpay")} disabled={paymentStarting}>
+                        {paymentStarting ? "Đang kết nối..." : "Thanh toán VNPay"}
+                      </button>
+                    </div>
+                  ) : null}
+                  {paymentError ? <p role="alert" className={styles.paymentNote}>{paymentError}</p> : null}
                 </div>
 
                 <div className={styles.actionsPair}>

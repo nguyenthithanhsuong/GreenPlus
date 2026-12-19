@@ -1,0 +1,245 @@
+{
+  "baseline_zip": "GreenPlus_Source_2026-12-18.zip",
+  "baseline_zip_sha256": "6f541fc124931a96f628198d7b9898d0f5189f9eb6a91df81808adcbfdc03f88",
+  "baseline_git_head_reported_by_owner": "c1619b60",
+  "baseline_agent_changes": 25,
+  "files": [
+    {
+      "path": "CUTOVER_PROGRESS.md",
+      "type": "replace",
+      "before_sha256": "b5b5ca3fc945be7cea260ea3f4aa4ef41e56ff7acc8ba90053373f09f8d5836a",
+      "after_sha256": "d66796b10beeccda99ff46b7e93cc1f52acdb1cdeef4fa1e0fa1ca7adacc973d"
+    },
+    {
+      "path": "FILE_SYSTEM_MAP.md",
+      "type": "replace",
+      "before_sha256": "839817ec2042b5f5472dcde337095f4e6f4d0340b6178debe9b64775a543b762",
+      "after_sha256": "b721fc49cdd21e9648a866a575f8461a8da5b7f7758af062fffdf3bfb6884b67"
+    },
+    {
+      "path": "docker/three-tier/canonical/Dockerfile",
+      "type": "replace",
+      "before_sha256": "7422ff97d46e0130df5ceb9931c38c73355531bcb0d5d9e01db1f1a430811acd",
+      "after_sha256": "6ffe0f3070ba471e04ad45f206f2af9636dded34f786dc7eb19a7b6a7a2c5b20"
+    },
+    {
+      "path": "docker/three-tier/canonical/business.mjs",
+      "type": "replace",
+      "before_sha256": "7f1982921a7a5a55a64692bd9a986b2144f4e7b0afd89d26b862492fd6ebd586",
+      "after_sha256": "a4ed9cf6b5ae66dd7de009ef06322b2e992039c47a4a34479a1835417d02eed6"
+    },
+    {
+      "path": "docker/three-tier/canonical/gateway.mjs",
+      "type": "replace",
+      "before_sha256": "9d26241d9bab3f6131beeb77f465b516d2bd81921f3be7f5d648fbdbf2c358d5",
+      "after_sha256": "cd7f36087aff43e53c9f907bc753f5dd6464ea7edcf65500a05d8133463fd7fd"
+    },
+    {
+      "path": "docker/three-tier/full-schema/manifest.json",
+      "type": "replace",
+      "before_sha256": "7e49c6bdc4827a0fe1c13c97d8dbc34e5739198b59671b5fd8b482e06eda5c56",
+      "after_sha256": "78a1e7f95d6f2b420e282f425329159872195e3ac68c7d2dcda5ed8b9110a989"
+    },
+    {
+      "path": "docs/cutover/ACCEPTANCE_MATRIX.md",
+      "type": "replace",
+      "before_sha256": "4e04f3a54e5e3893390474c8abbc2d94b74a26e7fbc25c2864872d2db121bdde",
+      "after_sha256": "471e85428cd3bf57463c40402357816a967be4e1cc50e3029a621b13b11bbbe2"
+    },
+    {
+      "path": "docs/cutover/PATCH_README_20261218_BATCH2.md",
+      "type": "add",
+      "before_sha256": null,
+      "after_sha256": "930e8211daa81376514561c9177423878975157f0b5533e168b58bccb73602e5"
+    },
+    {
+      "path": "docs/cutover/PROGRESS_REVIEW_20261218_BATCH2.md",
+      "type": "add",
+      "before_sha256": null,
+      "after_sha256": "129150c50b952bee7b333c83dc790c4618c28ba8ad5b2f4117a18bbd79e68d6c"
+    },
+    {
+      "path": "packages/location/road-routing.d.mts",
+      "type": "replace",
+      "before_sha256": "bde25b61dceb8ee2480f36a595c48d8f474d4a45737220805436dc41853c3c6c",
+      "after_sha256": "631531334d4dc07762256a9f6c011cbd987fb447b797733090d6d43fc9904622"
+    },
+    {
+      "path": "packages/location/routed-checkout.d.mts",
+      "type": "add",
+      "before_sha256": null,
+      "after_sha256": "ee98997d1db8594b2a5bdf4fc8d5c5a257b1c624e87aeef911e78b750c11c012"
+    },
+    {
+      "path": "packages/location/routed-checkout.mjs",
+      "type": "add",
+      "before_sha256": null,
+      "after_sha256": "31dd7c9e67e80a73c3e12ebde5886f6eba25fe15588fc25f67dcf134aa98c62c"
+    },
+    {
+      "path": "packages/location/shipping-fee.d.mts",
+      "type": "replace",
+      "before_sha256": "2cbd32873636548cefc36d4823c491c387fe76336db16ead0e6bd4952e1c2319",
+      "after_sha256": "1984697ce42a14273adc5dae0265e8a385531987c4d84cba5b69dd8a7a24f057"
+    },
+    {
+      "path": "packages/location/shipping-fee.mjs",
+      "type": "replace",
+      "before_sha256": "d255c5de6dfa49c61d9358b5c2216ddea2da1e08c4ea9fea2548fa5ef87d35cd",
+      "after_sha256": "250d751bc54321c2c8868fd759f2658df09308698ff44e5c8cecfac34769a434"
+    },
+    {
+      "path": "scripts/ci/supabase-migrations.lock.json",
+      "type": "replace",
+      "before_sha256": "ec6fe5705348949aa299fb10642ac1f7fb567279486012740df03c8fc43f6c3f",
+      "after_sha256": "e9ced5c42642be1c84ae24bd71613e0cf1fbdf3227de8e15044f8014bd1e3726"
+    },
+    {
+      "path": "scripts/ci/three-tier-parity-audit.mjs",
+      "type": "replace",
+      "before_sha256": "094ddf962aa56d52bf934bb619553745bba7afda5217e5fc78d00a3e35618897",
+      "after_sha256": "2f34df55c665f286df6a1e7e65ee9023396017a0ca9447b8bb0452203c6bd021"
+    },
+    {
+      "path": "scripts/dev-with-docker.mjs",
+      "type": "replace",
+      "before_sha256": "001cca879e8ccb3bc053e77ed1bd960b497e373108078442bce9f2712bf3f89a",
+      "after_sha256": "8ee9a9ac6e4ee0f75160d0aea3a28f20796b19107dbc3751f1af8b455b167e6f"
+    },
+    {
+      "path": "scripts/three-tier-docker.mjs",
+      "type": "replace",
+      "before_sha256": "9014d6867c9578260b49fea7c30560212422548d5637e63b648e642c85f3ad62",
+      "after_sha256": "aece9f24484095fdc44507130472dbabfcd10a187540ad51ad84be92d4ed5d59"
+    },
+    {
+      "path": "scripts/three-tier-full-schema.mjs",
+      "type": "replace",
+      "before_sha256": "345690de8f66f4689a6dd337e9babf563f07360a9f2f7daaacf368a5bdc79bf8",
+      "after_sha256": "07c8e2f5db961acd9c8282235ec1788e0fc6d70ca44d60b07dfbca000db27ca6"
+    },
+    {
+      "path": "supabase/migrations/0028_routed_checkout.sql",
+      "type": "add",
+      "before_sha256": null,
+      "after_sha256": "57e09cae5f773ca39227198af8875a9a61383e8960a1b1e40b7b2ddd58d09065"
+    },
+    {
+      "path": "tests/canonical-client-commerce.test.mjs",
+      "type": "replace",
+      "before_sha256": "27ca145839cc18655a12c0c052ff475cb1f1ec847634907c54b8db1f62b903ed",
+      "after_sha256": "3763de376bb00713155e1e2f007be328e239e0f3bfac0c94c009f16eb6fa40de"
+    },
+    {
+      "path": "tests/canonical-swap-continuation.test.mjs",
+      "type": "replace",
+      "before_sha256": "01ccd9108df1aed2f6280c040a4912884b0e06e0cd997d8277dcea9121c7aee4",
+      "after_sha256": "d48cb0d58d63e1063586e5da64e4bbde5bd322ecc34d3f1f48d238915f54131a"
+    },
+    {
+      "path": "tests/ci-migration-safety.test.mjs",
+      "type": "replace",
+      "before_sha256": "af7b4cb1cccb4c47c97f5d3ea69be5600b6f2a3328d6cdf8a1795838bdeedc50",
+      "after_sha256": "a5ce28f940b476aced01219df71f328e4dbf2e9b1c2d714cf555cba36df8eb94"
+    },
+    {
+      "path": "tests/cutover-atomic-cancellation.test.mjs",
+      "type": "replace",
+      "before_sha256": "8a7e6c26d3a14c3540ce344288c88c5af0b116752ea2fcd3258afd16af1aebd6",
+      "after_sha256": "bd569389cee13fc66fe289c8e84d5b9f940a39ab9dfe50f17e55d604ec422763"
+    },
+    {
+      "path": "tests/dev-supabase-compatibility.test.mjs",
+      "type": "replace",
+      "before_sha256": "91a4587c5023d96585f1d52a6ee2f067c719938f8481472eb6a29a2f07469e82",
+      "after_sha256": "41794fa505a6784f8e52dcd54025c19904cfcb627dc6fa0a47db56150bc866aa"
+    },
+    {
+      "path": "tests/e2e/cutover-postgres-fixture.mjs",
+      "type": "replace",
+      "before_sha256": "96fbb35b11daf6aad5bc6bb2cba6730d54f1ccb02b6b8b4df1b0aa74a7d1f800",
+      "after_sha256": "0d260df6d06b0ee5db51ff30851c3c1487dccbcf024dc6e6f292d152a459e3c7"
+    },
+    {
+      "path": "tests/migration-static.test.mjs",
+      "type": "replace",
+      "before_sha256": "995f2d9eee196dc2a430cc40353712d2dd3f813fe6af81a04840607c86d91bbc",
+      "after_sha256": "94343af784ff5addeb3f5916a379a9cefb44f765c1a9742e01c49ecce3e7bb9b"
+    },
+    {
+      "path": "tests/pinned-migration-cross-platform.test.mjs",
+      "type": "replace",
+      "before_sha256": "4791d648be002f207524e0611bad029bb6efe17aea9b9e6606952a2b25534650",
+      "after_sha256": "457c010271ade80f29b08f3b7e180c41a3b5394e6b46662b6fd7ab76326eb7c6"
+    },
+    {
+      "path": "tests/routed-checkout.test.mjs",
+      "type": "add",
+      "before_sha256": null,
+      "after_sha256": "a18754d715d0f5624626103c80b6e3e45ae93610f1fbe485b762760f731f9392"
+    },
+    {
+      "path": "tests/supabase-status-cli-invocation.test.mjs",
+      "type": "replace",
+      "before_sha256": "9cfb620987fc2b8ac84df35864653346909b9bb032841c810c264fd0fc1bd5c3",
+      "after_sha256": "18a1fb21d43f2f9e20bf0352009e4a73b53652f5f4a7381a678a0858626cc1b4"
+    },
+    {
+      "path": "tests/three-tier-full-schema.test.mjs",
+      "type": "replace",
+      "before_sha256": "f20545d9a59f70f3889e80b7ff3e0c88e5bd27bf8186593ff79ab8cbf0ef32fd",
+      "after_sha256": "41d2c424c205c0fc569cf1f3921f7971a54fb0b734f918f9292defac79c2644e"
+    },
+    {
+      "path": "web-client/backend/modules/shipping/shipping.service.ts",
+      "type": "replace",
+      "before_sha256": "1e3bcadeb6d412682fc75d9bb60a44cdd0ba141e628521a00b526dc5b16232e8",
+      "after_sha256": "7106898765534158c79fcb37fea8a22b1a7cbbdd9fe24a83762725e741e3840d"
+    },
+    {
+      "path": "web-client/frontend/orders/components/CartPage.tsx",
+      "type": "replace",
+      "before_sha256": "75e0d655e1862435984a12f54583d5aa00438297cd1965514b518f141355639a",
+      "after_sha256": "a5c2d314906ac50160de5523fc1ee033addc5d57296caecfbbe8410f726e7981"
+    },
+    {
+      "path": "web-client/frontend/orders/components/QuickCheckoutDrawer.tsx",
+      "type": "replace",
+      "before_sha256": "34cba43831773f617ecb60f8789dcf73da44a1f4ca3ae2d70866a4f1a55f8c0e",
+      "after_sha256": "b4f6659a4b26faf3e3066b4fb060f23e037a806a0130524d15c68985d853fd81"
+    },
+    {
+      "path": "web-client/src/app/api/orders/buy-now/route.ts",
+      "type": "replace",
+      "before_sha256": "02a0b20c9cd89c450b5d5aae52b204ff882693e74ccdd6d8c176d2aba6a64be4",
+      "after_sha256": "ac8eab401130587937b304f2c7af6b2e1c420bbac247320740d3c6e89e86f67d"
+    },
+    {
+      "path": "web-client/src/app/api/orders/checkout-selected/route.ts",
+      "type": "replace",
+      "before_sha256": "df4413078c554057e300b7f5c7d5c729cf97ae0ff2de99296e7dac245a90e620",
+      "after_sha256": "7e1f43018f2efd8f49e891d8f4c27e2dc6d069930f1a97d56cde4c6ecd0e717c"
+    },
+    {
+      "path": "web-client/src/app/api/orders/route.ts",
+      "type": "replace",
+      "before_sha256": "d759fa58ccef720303923817df3cc73cb4f6f289068803cfacfff1627d4ee8bc",
+      "after_sha256": "fde218092523151d6c13a0bd2dd019dafc7a0cef4c037c9a410e4e023d54a293"
+    },
+    {
+      "path": "web-client/src/app/api/shipping/quote/route.ts",
+      "type": "replace",
+      "before_sha256": "17c3422dc60f844930318160504d9e157d90e6a0fbb270a95106a21b33ada479",
+      "after_sha256": "d21493b187bbc5696b28d4dc3ef4e4e2ffe221ff778f9908aa1349d1afdb2907"
+    },
+    {
+      "path": "web-client/src/lib/orders/checkout-idempotency.ts",
+      "type": "replace",
+      "before_sha256": "5244a7a66af2bdf84085a01adf6ab964c23c11482a318f3dbce2d96c43a5e7ed",
+      "after_sha256": "981e7fcb8c9038af422eb20d27d6804fabe8ffba50188cb7e5bdad13106bc059"
+    }
+  ],
+  "deleted": [],
+  "manifest_path": "docs/cutover/PATCH_MANIFEST_20261218_BATCH2.json",
+  "note": "Manifest excludes its own checksum; all archive members other than manifest are listed. No production changes. Migration 0028 not verified on PostgreSQL in this environment."
+}

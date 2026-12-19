@@ -1,8 +1,42 @@
 # GREENPLUS V2.0 — BẢN ĐỒ HỆ THỐNG NGUỒN SỰ THẬT (`FILE_SYSTEM_MAP.md`)
 
+## Batch 4 — current payment lifecycle / cutover artifact map (2026-12-18)
+
+| Path | Mục đích |
+|---|---|
+| `packages/location/routed-checkout.mjs`, `routed-checkout.d.mts` | Validate intent, tạo payload route từ server, dùng chung hai provider |
+| `packages/location/road-routing.mjs`, `shipping-fee.mjs` | Verified road distance, exact meters, fee configuration/radius |
+| `supabase/migrations/0028_routed_checkout.sql` | Service-only transaction quote/selected/buy-now/full checkout, FEFO, promotion, fee, idempotency |
+| `supabase/migrations/0029_online_payment_lifecycle.sql` | Online payment attempts/events, signed settlement RPCs and durable late-success refund queue; manual review migration |
+| `packages/payment-gateways/` | MoMo/VNPAY adapters, HMAC signature validation and provider registry |
+| `web-client/src/app/api/payments/session/` | Customer-owned payment start; amount comes from order/payment database rows |
+| `web-client/src/app/api/payments/{momo,vnpay}/notify/` | Supabase Online callback/IPN; canonical Docker callbacks terminate at canonical gateway |
+| `docs/cutover/PAYMENT_SANDBOX_SETUP.md` | Server-only sandbox variables, D1/D2 callback registration and release evidence still required |
+| `web-client/backend/modules/shipping/shipping.service.ts` | Online RPC preflight/route/quote/commit |
+| `docker/three-tier/canonical/{gateway,business}.mjs` | Scoped canonical wrapper + authenticated route/checkout |
+| `tests/routed-checkout.test.mjs`, `tests/canonical-client-commerce.test.mjs` | Unit/contract fixture |
+| `tests/e2e/cutover-postgres-fixture.mjs` | Isolated PG17 SQL upgrade/transaction tests (requires Docker; not verified in Batch 2) |
+| `docs/cutover/ACCEPTANCE_MATRIX.md` | Current acceptance evidence ledger, authoritative for cutover |
+| `docs/cutover/PROGRESS_REVIEW_20261218_BATCH2.md` | Code/requirement review and remaining work |
+| `docs/cutover/PATCH_README_20261218_BATCH2.md`, `PATCH_MANIFEST_20261218_BATCH2.json` | Apply/verify changed files against newest source ZIP |
+| `docs/cutover/PATCH_README_20261218_BATCH3.md` | Batch 3: Manager free-shipping threshold setting and verified UI contract |
+
+Các trạng thái runtime ở phần lịch sử phía dưới không phải PASS của Batch 2.
+
+
 > Cập nhật theo trạng thái mã nguồn và kết quả kiểm chứng thực tế ngày **2026-12-17** (Dual-Backend Cutover V2.0). Tài liệu này mô tả chính xác thành phần **hiện hành**, **tùy chọn**, **bị chặn bên ngoài (`BLOCKED`)**, và **di sản/lịch sử (`legacy`)** — không chứa mật khẩu, JWT hay khóa bí mật.
 
 ---
+
+## Current candidate — 2026-12-18
+
+[Acceptance matrix](docs/cutover/ACCEPTANCE_MATRIX.md) and [active checkpoint](CUTOVER_PROGRESS.md) hold current verification. The PASS labels in the older sections describe the historical 17 December candidate.
+
+| Flow | Current implementation and evidence |
+|---|---|
+| Authoritative road shipping | Client [quote route](web-client/src/app/api/shipping/quote/route.ts), selected-cart and buy-now call [Online shipping service](web-client/backend/modules/shipping/shipping.service.ts) or the [canonical gateway](docker/three-tier/canonical/gateway.mjs). Both use [routed fee](packages/location/shipping-fee.mjs) and the [OSRM adapter](packages/location/road-routing.mjs). Missing routing config and provider failure stop the checkout before its order RPC. |
+| Routing configuration | Set server-only `GREENPLUS_ROAD_ROUTING_URL` on the Online Client runtime (D1/D3) and in the canonical gateway Compose environment (D2/D4). Use an approved HTTPS OSRM-compatible endpoint serving the delivery area. Local HTTP loopback is supported for local fixtures and installations. The canonical gateway image must contain the adapter once its authorized maintenance window allows an image update. |
+| Release parity | `npm run cutover:check` validates the current matrix via [parity audit](scripts/ci/three-tier-parity-audit.mjs) and [evidence validator](scripts/ci/cutover-evidence.mjs); use `npm run cutover:check -- --json` for full diagnostics. [Production Verify](.github/workflows/deploy-prod.yml) runs the same gate against the CI-verified source. |
 
 ## Delta 2026-12-18 — thay đổi trên snapshot 17/12
 
@@ -15,7 +49,7 @@ Các mục lịch sử bên dưới giữ nguyên định nghĩa kiến trúc/po
 | Lịch sử thanh toán và ghi chú | [payment route](web-client/src/app/api/payments/route.ts), [order route](web-client/src/app/api/orders/%5BorderId%5D/route.ts) → [business.mjs](docker/three-tier/canonical/business.mjs), owner/store claims. |
 | Migration | [manifest](docker/three-tier/full-schema/manifest.json) và [pinned lock](scripts/ci/supabase-migrations.lock.json): 27 migration, 54 bảng; [dynamic upgrade](scripts/three-tier-canonical-dynamic.mjs) chỉ thêm verified prefix, require suspension; [identity upgrade](scripts/three-tier-canonical-identity.mjs). |
 | Dev/cache | [dev-cache.mjs](scripts/dev-cache.mjs), [dev-prewarm.mjs](scripts/dev-prewarm.mjs), [docker-dev.mjs](scripts/docker-dev.mjs); .greenplus/cache metadata, .next/dev/cache compiler files, BuildKit Next cache mounts. |
-| Verification | [PATCH_README_20261218.md](PATCH_README_20261218.md): 36 focused test files 210 pass and 5 static checks; current live DB/hosted gates NOT TESTED/BLOCKED. |
+| Verification | [Historical patch checkpoint](CUTOVER_PROGRESS.md): 36 focused test files, 210 pass and 5 static checks. The README named in that checkpoint is absent from this worktree. |
 
 ---
 

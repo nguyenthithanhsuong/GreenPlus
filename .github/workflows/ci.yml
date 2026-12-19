@@ -227,6 +227,8 @@ jobs:
         run: node scripts/test-three-tier-commerce.mjs
       - name: Report REAL schema gaps for all 5 Docker storage scopes
         run: node scripts/ci/three-tier-parity-audit.mjs
+      - name: Verify cancellation migration and concurrent stock restoration on isolated PostgreSQL 17
+        run: node tests/e2e/cutover-postgres-fixture.mjs
       - name: Inventory and checkout transactions (ROLLBACK)
         run: node scripts/test-three-tier-transactions.mjs
       - name: Payment/delivery lifecycle transactions (ROLLBACK)

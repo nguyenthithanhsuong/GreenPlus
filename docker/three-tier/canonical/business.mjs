@@ -1,9 +1,10 @@
 /** Narrow transaction pilot. No generic service-role RPC forwarding. */
 import {validScope,UUID} from './contract.mjs';
+import {checkoutIntent} from '../../../packages/location/routed-checkout.mjs';
 export const BUSINESS_ROLE='greenplus_canonical_rpc';
-export const BUSINESS_OPS=Object.freeze({'shipping-quote':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_shipping'},checkout:{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_checkout'},'checkout-selected':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_checkout_selected'},'buy-now':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_buy_now'},'client-cart':{portal:'client',rpc:'gp_canonical_cart'},'shipper-availability':{portal:'shipper',rpc:'gp_canonical_availability'},'delivery-publish':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_publish_position'},'delivery-read':{portal:'client',permission:'customer.delivery.read',rpc:'gp_canonical_read_position'},'client-payment-history':{portal:'client',rpc:'gp_canonical_client_payment_history'},'client-order-note':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_client_order_note'},'client-order-cancel':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_client_order_cancel'},'client-orders':{portal:'client',rpc:'gp_canonical_client_orders'},'client-order-detail':{portal:'client',rpc:'gp_canonical_client_order_detail'},'shipper-deliveries':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_shipper_deliveries'},'delivery-status':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_delivery_status'},'shipper-delivery-detail':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_shipper_delivery_detail'},'admin-orders':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_orders'},'admin-order-detail':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_order_detail'},'admin-order-status':{portal:'admin',permission:'orders.update_status',rpc:'gp_canonical_admin_order_status'},'admin-deliveries':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_deliveries'},'admin-delivery-detail':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_delivery_detail'},'admin-delivery-shippers':{portal:'admin',permission:'orders.assign',rpc:'gp_canonical_admin_delivery_shippers'},'admin-delivery-assign':{portal:'admin',permission:'orders.assign',rpc:'gp_canonical_admin_delivery_assign'},'admin-delivery-status':{portal:'admin',permission:'orders.update_status',rpc:'gp_canonical_admin_delivery_status'}});
+export const BUSINESS_OPS=Object.freeze({'shipping-quote':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_shipping'},checkout:{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_checkout'},'checkout-selected':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_checkout_selected'},'buy-now':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_buy_now'},'client-cart':{portal:'client',rpc:'gp_canonical_cart'},'shipper-availability':{portal:'shipper',rpc:'gp_canonical_availability'},'delivery-publish':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_publish_position'},'delivery-read':{portal:'client',permission:'customer.delivery.read',rpc:'gp_canonical_read_position'},'client-payment-history':{portal:'client',rpc:'gp_canonical_client_payment_history'},'client-payment-begin':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_begin_payment'},'client-order-note':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_client_order_note'},'client-order-cancel':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_client_order_cancel'},'client-orders':{portal:'client',rpc:'gp_canonical_client_orders'},'client-order-detail':{portal:'client',rpc:'gp_canonical_client_order_detail'},'shipper-deliveries':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_shipper_deliveries'},'delivery-status':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_delivery_status'},'shipper-delivery-detail':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_shipper_delivery_detail'},'admin-orders':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_orders'},'admin-order-detail':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_order_detail'},'admin-order-status':{portal:'admin',permission:'orders.update_status',rpc:'gp_canonical_admin_order_status'},'admin-deliveries':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_deliveries'},'admin-delivery-detail':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_delivery_detail'},'admin-delivery-shippers':{portal:'admin',permission:'orders.assign',rpc:'gp_canonical_admin_delivery_shippers'},'admin-delivery-assign':{portal:'admin',permission:'orders.assign',rpc:'gp_canonical_admin_delivery_assign'},'admin-delivery-status':{portal:'admin',permission:'orders.update_status',rpc:'gp_canonical_admin_delivery_status'}});
 const lit=s=>`'${s.replaceAll("'","''")}'`;
-export function businessSql(databaseKey,schema){if(!validScope(databaseKey,schema))throw Error('Invalid business scope');const q=`"${schema}"`;const claims=`nullif(current_setting('request.jwt.claims',true),'')::jsonb`;const functions={gp_canonical_shipping:'',gp_canonical_checkout:'text,text,numeric,text,numeric,numeric',gp_canonical_checkout_selected:'text,text,numeric,text,numeric,numeric,uuid[]',gp_canonical_buy_now:'text,text,numeric,text,numeric,numeric,uuid,integer,text',gp_canonical_cart:'text,uuid,integer,uuid,text',gp_canonical_availability:'boolean',gp_canonical_publish_position:'uuid,double precision,double precision',gp_canonical_read_position:'uuid',gp_canonical_client_payment_history:'',gp_canonical_client_order_note:'uuid,text',gp_canonical_client_order_cancel:'uuid,text',gp_canonical_client_orders:'',gp_canonical_client_order_detail:'uuid',gp_canonical_shipper_deliveries:'',gp_canonical_delivery_status:'uuid,text,text',gp_canonical_shipper_delivery_detail:'uuid',gp_canonical_admin_orders:'text,date,date',gp_canonical_admin_order_detail:'uuid',gp_canonical_admin_order_status:'uuid,text,text,uuid',gp_canonical_admin_deliveries:'',gp_canonical_admin_delivery_detail:'uuid',gp_canonical_admin_delivery_shippers:'',gp_canonical_admin_delivery_assign:'uuid,uuid,text',gp_canonical_admin_delivery_status:'uuid,text,uuid,text',gp_canonical_sync_projection:'jsonb'};const readFunctions={gp_canonical_catalog_products:'text,uuid,text,numeric,numeric,text,integer,integer',gp_canonical_catalog_product:'uuid',gp_canonical_catalog_categories:'text'};
+export function businessSql(databaseKey,schema){if(!validScope(databaseKey,schema))throw Error('Invalid business scope');const q=`"${schema}"`;const claims=`nullif(current_setting('request.jwt.claims',true),'')::jsonb`;const functions={gp_canonical_routed_checkout:'jsonb',gp_canonical_shipping:'',gp_canonical_checkout:'text,text,numeric,text,numeric,numeric',gp_canonical_checkout_selected:'text,text,numeric,text,numeric,numeric,uuid[]',gp_canonical_buy_now:'text,text,numeric,text,numeric,numeric,uuid,integer,text',gp_canonical_cart:'text,uuid,integer,uuid,text',gp_canonical_availability:'boolean',gp_canonical_publish_position:'uuid,double precision,double precision',gp_canonical_read_position:'uuid',gp_canonical_client_payment_history:'',gp_canonical_begin_payment:'uuid,text,text',gp_canonical_client_order_note:'uuid,text',gp_canonical_client_order_cancel:'uuid,text',gp_canonical_client_orders:'',gp_canonical_client_order_detail:'uuid',gp_canonical_shipper_deliveries:'',gp_canonical_delivery_status:'uuid,text,text',gp_canonical_shipper_delivery_detail:'uuid',gp_canonical_admin_orders:'text,date,date',gp_canonical_admin_order_detail:'uuid',gp_canonical_admin_order_status:'uuid,text,text,uuid',gp_canonical_admin_deliveries:'',gp_canonical_admin_delivery_detail:'uuid',gp_canonical_admin_delivery_shippers:'',gp_canonical_admin_delivery_assign:'uuid,uuid,text',gp_canonical_admin_delivery_status:'uuid,text,uuid,text',gp_canonical_sync_projection:'jsonb'};const readFunctions={gp_canonical_catalog_products:'text,uuid,text,numeric,numeric,text,integer,integer',gp_canonical_catalog_product:'uuid',gp_canonical_catalog_categories:'text'};
 return `CREATE OR REPLACE FUNCTION ${q}.gp_canonical_actor(p_portal text) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE c jsonb := ${claims};
 BEGIN
@@ -12,6 +13,9 @@ BEGIN
  RETURN c;
 END $fn$;
 REVOKE ALL ON FUNCTION ${q}.gp_canonical_actor(text) FROM PUBLIC,anon,authenticated,service_role,greenplus_canonical_anon,greenplus_canonical_read,greenplus_canonical_write,${BUSINESS_ROLE};
+CREATE OR REPLACE FUNCTION ${q}.gp_canonical_routed_checkout(p_request jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE c jsonb := ${q}.gp_canonical_actor('client');
+BEGIN RETURN ${q}.gp_checkout_routed((c->>'user_id')::uuid,(c->>'store_id')::uuid,p_request); END $fn$;
 CREATE OR REPLACE FUNCTION ${q}.gp_canonical_shipping() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE c jsonb := ${q}.gp_canonical_actor('client'); v jsonb;
 BEGIN SELECT jsonb_build_object('latitude',s.latitude,'longitude',s.longitude,'config',ss.shipping_config) INTO v FROM ${q}.stores s LEFT JOIN ${q}.store_settings ss ON ss.store_id=s.store_id WHERE s.store_id=(c->>'store_id')::uuid; RETURN v; END $fn$;
@@ -311,6 +315,11 @@ BEGIN
   ORDER BY p.payment_date DESC NULLS LAST,p.payment_id LIMIT 500
  ) x;
  RETURN v;
+END $fn$;
+CREATE OR REPLACE FUNCTION ${q}.gp_canonical_begin_payment(p_order uuid,p_provider text,p_request_key text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE c jsonb := ${q}.gp_canonical_actor('client');
+BEGIN
+ RETURN ${q}.gp_begin_online_payment(p_order,(c->>'user_id')::uuid,(c->>'store_id')::uuid,p_provider,p_request_key);
 END $fn$;
 CREATE OR REPLACE FUNCTION ${q}.gp_canonical_client_order_note(p_order uuid,p_note text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE c jsonb := ${q}.gp_canonical_actor('client'); o ${q}.orders%ROWTYPE;
@@ -789,13 +798,13 @@ ${Object.entries(readFunctions).map(([f,args])=>`REVOKE ALL ON FUNCTION ${q}.${f
 export function businessPayload(op,body){
  if(!body||typeof body!=='object'||Array.isArray(body))throw Error('Invalid business payload');
  const allowed={
-  'shipping-quote':['addressId'],
-  checkout:['addressId','idempotencyKey','note'],
-  'checkout-selected':['addressId','idempotencyKey','note','cartItemIds'],
-  'buy-now':['addressId','idempotencyKey','note','productId','quantity','itemNote'],
+  'shipping-quote':['addressId','cartItemIds','productId','quantity','itemNote'],
+  checkout:['addressId','idempotencyKey','note','expectedTotal'],
+  'checkout-selected':['addressId','idempotencyKey','note','cartItemIds','expectedTotal'],
+  'buy-now':['addressId','idempotencyKey','note','productId','quantity','itemNote','expectedTotal'],
   'client-cart':['action','productId','quantity','cartItemId','note'],
   'shipper-availability':['available'],'delivery-publish':['orderId','latitude','longitude'],
-  'delivery-read':['orderId'],'client-payment-history':[],'client-order-note':['orderId','note'],'client-order-cancel':['orderId','note'],'client-orders':[],'client-order-detail':['orderId'],
+  'delivery-read':['orderId'],'client-payment-history':[],'client-payment-begin':['orderId','provider','requestKey'],'client-order-note':['orderId','note'],'client-order-cancel':['orderId','note'],'client-orders':[],'client-order-detail':['orderId'],
   'shipper-deliveries':[],'delivery-status':['orderId','currentStatus','status'],
   'shipper-delivery-detail':['orderId'],'admin-orders':['status','fromDate','toDate'],
   'admin-order-detail':['orderId'],'admin-order-status':['orderId','status','note','employeeId'],
@@ -806,23 +815,15 @@ export function businessPayload(op,body){
  if(!allowed||Object.keys(body).some(k=>!allowed.includes(k)))throw Error('Unexpected business field');
  if(op==='shipping-quote'){
   if(typeof body.addressId!=='string'||!UUID.test(body.addressId))throw Error('Invalid saved address');
-  return {addressId:body.addressId};
+  return {addressId:body.addressId, intent:checkoutIntent(body)};
  }
  if(['checkout','checkout-selected','buy-now'].includes(op)){
   if(!UUID.test(body.addressId??'')||typeof body.idempotencyKey!=='string'||
    !/^[A-Za-z0-9._:-]{8,128}$/.test(body.idempotencyKey)||
    body.note!==undefined&&(typeof body.note!=='string'||body.note.length>500))throw Error('Invalid checkout');
-  const common={addressId:body.addressId,p_idempotency_key:body.idempotencyKey,p_note:body.note??''};
-  if(op==='checkout')return common;
-  if(op==='checkout-selected'){
-   if(!Array.isArray(body.cartItemIds)||body.cartItemIds.length<1||body.cartItemIds.length>100||
-    body.cartItemIds.some(id=>!UUID.test(id))||new Set(body.cartItemIds).size!==body.cartItemIds.length)
-    throw Error('Invalid selected cart items');
-   return {...common,p_item_ids:body.cartItemIds};
-  }
-  if(!UUID.test(body.productId??'')||!Number.isInteger(body.quantity)||body.quantity<1||body.quantity>999||
-   body.itemNote!==undefined&&(typeof body.itemNote!=='string'||body.itemNote.length>250))throw Error('Invalid buy-now request');
-  return {...common,p_product:body.productId,p_quantity:body.quantity,p_item_note:body.itemNote??null};
+  const intent=checkoutIntent(body);
+  if(intent.mode!==({'checkout':'cart','checkout-selected':'selected','buy-now':'buy-now'}[op]))throw Error('Invalid checkout intent');
+  return {addressId:body.addressId,intent};
  }
  if(op==='client-cart'){
   if(!['read','add','set','remove','note'].includes(body.action)||body.productId!==undefined&&!UUID.test(body.productId)||
@@ -832,6 +833,10 @@ export function businessPayload(op,body){
   if(body.action==='remove'&&!UUID.test(body.productId??''))throw Error('Invalid cart request');
   if(body.action==='note'&&!UUID.test(body.cartItemId??body.productId??''))throw Error('Invalid cart request');
   return {p_action:body.action,p_product:body.productId??null,p_quantity:body.quantity??null,p_item:body.cartItemId??null,p_note:body.note??null};
+ }
+ if(op==='client-payment-begin'){
+  if(!UUID.test(body.orderId??'')||!['momo','vnpay'].includes(body.provider)||typeof body.requestKey!=='string'||!/^[A-Za-z0-9._:-]{8,128}$/.test(body.requestKey))throw Error('Invalid payment request');
+  return {p_order:body.orderId,p_provider:body.provider,p_request_key:body.requestKey};
  }
  if(op==='shipper-availability'){if(typeof body.available!=='boolean')throw Error('Invalid availability');return {p_available:body.available};}
  if(op==='admin-orders'){

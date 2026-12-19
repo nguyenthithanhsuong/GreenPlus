@@ -9,12 +9,13 @@ import {verifyImmutableBaseline,inventoryMigrations} from '../scripts/ci/migrati
 test('dynamic existing scope upgrades only exact pinned prefix; no historical rewrite',()=>{
   for(const schema of ['gp_control','pro_00000000000040008000000000000001','public']){
     const plan=dynamicMigrationPlan(schema);
-    const history=plan.slice(0,-1).map(m=>m.name+'|'+m.sha256).join('\n');
+    const history=plan.slice(0,26).map(m=>m.name+'|'+m.sha256).join('\n');
     const pending=dynamicPendingMigrationSql(schema,history,plan);
     assert.match(pending,/BEGIN;/);
     assert.match(pending,/Dynamic history changed; retry/);
     assert.match(pending,/gp_cancel_reserved_order/);
     assert.match(pending,/0027_atomic_order_cancellation\.sql/);
+    assert.match(pending,/0028_routed_checkout\.sql/);
     assert.match(pending,/COMMIT;$/);
     assert.doesNotMatch(pending,/CREATE TABLE IF NOT EXISTS ".*"\."orders"/);
     assert.throws(()=>dynamicPendingMigrationSql(schema,history.replace(/[0-9a-f]{64}/,'f'.repeat(64)),plan),/history drift/);

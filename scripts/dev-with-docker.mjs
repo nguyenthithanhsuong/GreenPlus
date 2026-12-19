@@ -50,6 +50,8 @@ const requiredDevAllFiles = [
   'supabase/config.toml',
   'supabase/migrations/0026_atomic_checkout_coordinates.sql',
   'supabase/migrations/0027_atomic_order_cancellation.sql',
+  'supabase/migrations/0028_routed_checkout.sql',
+  'supabase/migrations/0029_online_payment_lifecycle.sql',
   'packages/supabase-shared/src/server-transport.mjs',
   'web-admin/src/app/api/storage/signed-upload/route.ts',
 ];
@@ -60,7 +62,7 @@ export function assertDevAllFiles() {
   if (existsSync(manifest)) {
     try {
       const migrations = JSON.parse(readFileSync(manifest, 'utf8')).migrations;
-      if (!Array.isArray(migrations) || migrations.length !== 27) throw Error('expected 27 reviewed migration entries');
+      if (!Array.isArray(migrations) || migrations.length !== 29) throw Error('expected 29 reviewed migration entries');
       for (const item of migrations) {
         if (typeof item.name !== 'string' || !/^\d{4}_[\w-]+\.sql$/.test(item.name)) throw Error('invalid migration file name');
         const filename = `supabase/migrations/${item.name}`;

@@ -28,6 +28,8 @@
     "0024_account_and_loyalty_security.sql": "1c4a79862385afd92ee9f5e312a9fa6a67fcd5d3e23feee47d622ba779d1ca25",
     "0025_delivery_addresses_guest_security.sql": "07834230daa1c3efff6c7345521fb7da96b861b61d0d28ce828717e483b4b3ef",
     "0026_atomic_checkout_coordinates.sql": "3da48dfda29514a5734dd3e9221014d137053e429b11208f9606b96214295f8a",
-    "0027_atomic_order_cancellation.sql": "760ba064634c1cbb73b2e72f2fd91e18f60c34e1e499560f87944bf4eaf1311a"
+    "0027_atomic_order_cancellation.sql": "760ba064634c1cbb73b2e72f2fd91e18f60c34e1e499560f87944bf4eaf1311a",
+    "0028_routed_checkout.sql": "57e09cae5f773ca39227198af8875a9a61383e8960a1b1e40b7b2ddd58d09065",
+    "0029_online_payment_lifecycle.sql": "2d2476e9400041b1b290323d8fe11582eb16b9580a62d4e63fc5c6eee1cb5ba9"
   }
 }

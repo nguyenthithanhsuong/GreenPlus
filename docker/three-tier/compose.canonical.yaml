@@ -80,6 +80,17 @@ services:
     environment:
       CANONICAL_IDENTITY_KEY: ${CANONICAL_IDENTITY_KEY:-}
       CANONICAL_IDENTITY_JWT_SECRET: ${CANONICAL_IDENTITY_JWT_SECRET:-}
+      GREENPLUS_ROAD_ROUTING_URL: ${GREENPLUS_ROAD_ROUTING_URL:-}
+      MOMO_PARTNER_CODE: ${MOMO_PARTNER_CODE:-}
+      MOMO_ACCESS_KEY: ${MOMO_ACCESS_KEY:-}
+      MOMO_SECRET_KEY: ${MOMO_SECRET_KEY:-}
+      MOMO_IPN_URL: ${MOMO_CANONICAL_IPN_URL:-}
+      MOMO_REDIRECT_URL: ${MOMO_REDIRECT_URL:-}
+      MOMO_ENDPOINT: ${MOMO_ENDPOINT:-https://test-payment.momo.vn/v2/gateway/api/create}
+      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
+      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
+      VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-}
+      VNPAY_PAYMENT_URL: ${VNPAY_PAYMENT_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
       CANONICAL_GATEWAY_KEY: ${CANONICAL_GATEWAY_KEY:?Run npm run docker -- canonical up}
       CANONICAL_JWT_SECRET: ${CANONICAL_JWT_SECRET:?Run npm run docker -- canonical up}
     ports:

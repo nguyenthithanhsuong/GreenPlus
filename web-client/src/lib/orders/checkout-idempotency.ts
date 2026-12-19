@@ -31,7 +31,7 @@ function fingerprint(context: CheckoutContext): string {
       .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
     deliveryAddress: context.deliveryAddress.trim(),
     ...(context.deliveryAddressId ? {deliveryAddressId:context.deliveryAddressId} : {}),
-    deliveryFee: context.deliveryFee,
+    // Route fees can change during retry of an already committed intent.
     paymentMethod: context.paymentMethod ?? "cod",
     note: context.note?.trim() ?? "",
   });

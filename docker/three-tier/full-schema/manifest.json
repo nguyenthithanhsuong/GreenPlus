@@ -108,6 +108,14 @@
     {
       "name": "0027_atomic_order_cancellation.sql",
       "sha256": "760ba064634c1cbb73b2e72f2fd91e18f60c34e1e499560f87944bf4eaf1311a"
+    },
+    {
+      "name": "0028_routed_checkout.sql",
+      "sha256": "57e09cae5f773ca39227198af8875a9a61383e8960a1b1e40b7b2ddd58d09065"
+    },
+    {
+      "name": "0029_online_payment_lifecycle.sql",
+      "sha256": "2d2476e9400041b1b290323d8fe11582eb16b9580a62d4e63fc5c6eee1cb5ba9"
     }
   ]
 }

@@ -5,14 +5,12 @@ import { getSupabaseServer } from "../../../../../backend/core/supabase";
 import { LocationError } from "../../../../../../packages/location/index.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { AppError } from "../../../../../backend/core/errors";
-import { orderFacade } from "../../../../../backend/modules/orders/facades/order.facade";
-import { PaymentMethod } from "../../../../../backend/modules/orders/order.types";
 import {
   assertCustomerId,
   requireCustomerIdentity,
 } from "../../../../../backend/core/request-auth";
 import { resolveStoreContext } from "../../../../../backend/core/store-context";
-import { shippingQuote } from "../../../../../backend/modules/shipping/shipping.service";
+import { routedCheckout } from "../../../../../backend/modules/shipping/shipping.service";
 import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { canonicalAction } from "../../../../../../packages/supabase-shared/src/canonical-request.mjs";
 import { businessResponse } from "../../../../../../packages/supabase-shared/src/business-api.mjs";
@@ -31,28 +29,8 @@ type BuyNowBody = {
   note?: string;
   paymentMethod?: string;
   idempotencyKey?: string;
+  expectedTotal?: number;
 };
-
-const userBuyNowLocks = new Map<string, Promise<unknown>>();
-
-async function withUserLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
-  const prev = userBuyNowLocks.get(key) ?? Promise.resolve();
-  let release!: () => void;
-  const current = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const chained = prev.then(() => current);
-  userBuyNowLocks.set(key, chained);
-  await prev;
-  try {
-    return await fn();
-  } finally {
-    release();
-    if (userBuyNowLocks.get(key) === chained) {
-      userBuyNowLocks.delete(key);
-    }
-  }
-}
 
 export const POST = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
@@ -86,9 +64,9 @@ export const POST = withSentry(async (request: Request) => {
 
     userId = assertCustomerId(body.userId ?? body.user_id, identity.userId);
     const productId = typeof body.productId === "string" ? body.productId.trim() : "";
-    const quantity = Number(body.quantity ?? 0);
+    const quantity = body.quantity ?? 0;
 
-    if (!productId || !Number.isInteger(quantity) || quantity <= 0 || quantity > 999) {
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(productId) || !Number.isInteger(quantity) || quantity <= 0 || quantity > 999) {
       return NextResponse.json(
         { error: "Thông tin sản phẩm hoặc số lượng không hợp lệ." },
         { status: 400 },
@@ -128,6 +106,7 @@ export const POST = withSentry(async (request: Request) => {
         )("buy-now", {
           addressId: body.deliveryAddressId.trim(),
           idempotencyKey,
+          expectedTotal:body.expectedTotal,
           note: body.note ?? "",
           productId,
           quantity,
@@ -170,85 +149,10 @@ export const POST = withSentry(async (request: Request) => {
       );
     }
 
-    const shipping = await shippingQuote(store.storeId, {
-      latitude: location.latitude,
-      longitude: location.longitude,
-    });
-    const deliveryFee = shipping.fee;
-
-    const rawPaymentMethod = (body.paymentMethod?.trim() ?? "cod").toLowerCase();
-    const paymentMethod: PaymentMethod =
-      rawPaymentMethod === "momo" ||
-      rawPaymentMethod === "vnpay" ||
-      rawPaymentMethod === "bank_transfer"
-        ? rawPaymentMethod
-        : "cod";
-
-    const note = body.note ?? "";
-
-    // Isolated temporary cart so the user's existing shopping cart is NEVER touched.
-    const result = await withUserLock(`${userId}:${store.storeId}`, async () => {
-      const db = getSupabaseServer();
-      const futureTimestamp = new Date(Date.now() + 5000).toISOString();
-      const { data: tempCart, error: tempCartErr } = await db
-        .from("carts")
-        .insert({
-          user_id: userId,
-          store_id: store.storeId,
-          created_at: futureTimestamp,
-          updated_at: futureTimestamp,
-        })
-        .select("cart_id")
-        .single();
-
-      if (tempCartErr || !tempCart?.cart_id) {
-        throw new AppError(
-          "Không thể khởi tạo phiên mua ngay. Vui lòng thử lại.",
-          500,
-        );
-      }
-
-      const tempCartId = String(tempCart.cart_id);
-      try {
-        const { error: insertItemErr } = await db.from("cart_items").insert({
-          cart_id: tempCartId,
-          store_id: store.storeId,
-          product_id: productId,
-          quantity,
-          note: itemNote,
-        });
-
-        if (insertItemErr) {
-          throw new AppError(
-            "Không thể chuẩn bị sản phẩm mua ngay.",
-            500,
-          );
-        }
-
-        return await orderFacade.createOrderFromCart({
-          userId,
-          storeId: store.storeId,
-          idempotencyKey,
-          deliveryAddress,
-          deliveryLatitude: location.latitude,
-          deliveryLongitude: location.longitude,
-          deliveryFee,
-          note,
-          paymentMethod,
-        });
-      } finally {
-        await db
-          .from("cart_items")
-          .delete()
-          .eq("cart_id", tempCartId)
-          .eq("store_id", store.storeId);
-        await db
-          .from("carts")
-          .delete()
-          .eq("cart_id", tempCartId)
-          .eq("user_id", userId);
-      }
-    });
+    const paymentMethod=typeof body.paymentMethod==='string'?body.paymentMethod.trim().toLowerCase():'cod';
+    if(paymentMethod!=='cod')return NextResponse.json({error:'Hiện chỉ hỗ trợ COD',code:'PAYMENT_METHOD_UNAVAILABLE'},{status:422});
+    const result=await routedCheckout(userId,store.storeId,{address:deliveryAddress,latitude:location.latitude,longitude:location.longitude},
+      {productId,quantity,itemNote,idempotencyKey,note:body.note,expectedTotal:body.expectedTotal});
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
