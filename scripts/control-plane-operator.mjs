@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { canonicalRoute, dynamicTarget, TARGETS, UUID } from '../docker/three-tier/canonical/contract.mjs';
 import { dynamicMigrationPlan } from './three-tier-full-schema.mjs';
 import { controlConfig, controlRpc } from '../packages/supabase-shared/src/control-plane.mjs';
-import { canonicalInfrastructure } from './canonical-infrastructure.mjs';
+import { canonicalInfrastructure, canonicalResourceSnapshot } from './canonical-infrastructure.mjs';
 
 const execute = promisify(execFile);
 const root = resolve(import.meta.dirname, '..');
@@ -90,6 +90,34 @@ export function metricSql(row,target) {
     'projectedStatus',(SELECT status FROM ${s}.stores WHERE store_id=${id}))`;
 }
 
+// Database-wide counters; never attribute a shared database's activity to one tenant.
+export const databaseMetricSql = `SELECT json_build_object(
+ 'postgresVersion',current_setting('server_version'),'databaseBytes',pg_database_size(current_database()),
+ 'connections',numbackends,'maxConnections',current_setting('max_connections')::integer,
+ 'activeConnections',(SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND state='active' AND pid<>pg_backend_pid()),
+ 'commits',xact_commit,'rollbacks',xact_rollback,'blocksRead',blks_read,'blocksHit',blks_hit,
+ 'tempBytes',temp_bytes,'deadlocks',deadlocks,'statsReset',stats_reset)
+ FROM pg_stat_database WHERE datname=current_database()`;
+
+export async function databaseSnapshots(rows,run){
+  const targets=[catalog,...Object.values(TARGETS).map(t=>({service:'greenplus-three-tier-'+t.service+'-1',db:t.db,compose:t.service})),
+    ...rows.map(operatorTarget)];
+  const unique=new Map(targets.map(t=>[t.service+'/'+t.db,t]));
+  return Promise.all([...unique.values()].map(async target=>{
+    // Allowlisted by owner() and read-only SQL; no caller-selected command or database.
+    const metrics=await sql(target,databaseMetricSql,run).catch(()=>null);
+    return {service:target.service,database:target.db,metrics,checkedAt:new Date().toISOString()};
+  }));
+}
+async function pressureSnapshot(env,fetcher){
+  const key=env.CANONICAL_GATEWAY_KEY||env.GREENPLUS_CANONICAL_GATEWAY_KEY;
+  if(!hex(key))return null;
+  try{
+    const r=await fetcher('http://127.0.0.1:4200/internal/catalog-pressure',{headers:{'x-greenplus-canonical-key':key},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(3000)});
+    return r.ok?await r.json():null;
+  }catch{return null;}
+}
+
 export function actionAllowed(row,action) {
   const target=operatorTarget(row);
   if(target.assignmentKind!=='dynamic')return false;
@@ -98,8 +126,8 @@ export function actionAllowed(row,action) {
     action==='activate'&&['SUSPENDED','PROVISIONED'].includes(row.status);
 }
 
-async function inventory(run,env,fetcher,operatorEnabled,page) {
-  const all=await registry(run);
+async function inventory(run,env,fetcher,operatorEnabled,page,storeId,includeResources=false) {
+  const all=await registry(run,storeId?'WHERE store_id='+quote(storeId)+'::uuid':'');
   const rows=all.slice(page*10,page*10+10);
   let stores=[];
   if(rows.length)stores=await sql(shared,`SELECT coalesce(json_agg(t),'[]') FROM (SELECT store_id,name,status FROM gp_control.stores WHERE store_id IN (${rows.map(r=>{if(!validId(r.store_id))throw Error('Invalid ID');return quote(r.store_id)}).join(',')})) t`,run);
@@ -121,7 +149,11 @@ async function inventory(run,env,fetcher,operatorEnabled,page) {
        {headers:keyHeaders(key),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(4000)});
     if(r.ok)jobs=await r.json();
   }catch{}
-  return {items,total:all.length,page,services,jobs,operatorEnabled:operatorEnabled&&Array.isArray(jobs),checkedAt:new Date().toISOString()};
+  const [resources,databases,pressure]=includeResources?await Promise.all([
+    services?canonicalResourceSnapshot(services,run).catch(()=>null):null,
+    databaseSnapshots(rows,run).catch(()=>null),pressureSnapshot(env,fetcher),
+  ]):[null,null,null];
+  return {items,total:all.length,page,services,resources,databases,pressure,jobs,operatorEnabled:operatorEnabled&&Array.isArray(jobs),checkedAt:new Date().toISOString()};
 }
 
 async function readAction(req){
@@ -145,8 +177,12 @@ export function createControlOperator({identityKey,env=process.env,run=execute,f
       const enabled=env.GREENPLUS_CONTROL_PLANE_OPERATOR==='true';
       if(url.pathname==='/v1/operator/inventory'&&req.method==='GET'){
         const pageRaw=url.searchParams.get('page')??'0';
-        if(!/^\d{1,4}$/.test(pageRaw)||[...url.searchParams.keys()].some(k=>k!=='page'))throw fail(400,'Invalid page');
-        return send(res,200,await inventory(run,env,fetcher,enabled,Number(pageRaw)));
+        if(!/^\d{1,4}$/.test(pageRaw)||[...url.searchParams.keys()].some(k=>!['page','storeId','resources'].includes(k)))throw fail(400,'Invalid page');
+        const storeId=url.searchParams.get('storeId');
+        if(storeId!==null&&(!validId(storeId)||pageRaw!=='0'))throw fail(400,'Invalid store ID');
+        const resources=url.searchParams.get('resources');
+        if(resources!==null&&resources!=='1')throw fail(400,'Invalid resource option');
+        return send(res,200,await inventory(run,env,fetcher,enabled,Number(pageRaw),storeId,resources==='1'));
       }
       if(url.pathname!=='/v1/operator/action'||req.method!=='POST'||url.search)throw fail(404,'Not found');
       if(!enabled)throw fail(403,'Local maintenance not enabled');

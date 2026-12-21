@@ -1,5 +1,6 @@
 /** Canonical operator data plane plus a restricted server-side Admin session pilot. No public browser credentials. */
 import { createServer } from 'node:http';
+import { createCatalogPressure } from './catalog-pressure.mjs';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { canonicalRoute, READ_TABLES, WRITE_TABLES, TARGETS, UUID } from './contract.mjs';
@@ -35,13 +36,20 @@ function authorized(supplied,secret){return validSecret(supplied)&&timingSafeEqu
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));}
 async function body(req,max=65536){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>max)throw Error('body too large');chunks.push(chunk);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
 async function request(fetcher,url,init={}){const r=await fetcher(url,{...init,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error('upstream unavailable');return r.json();}
-export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret,fetcher=fetch,routingEndpoint=process.env.GREENPLUS_ROAD_ROUTING_URL}){
+export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret,fetcher=fetch,routingEndpoint=process.env.GREENPLUS_ROAD_ROUTING_URL,catalogRpm=Number(process.env.GREENPLUS_DEMO_CATALOG_RPM||0)}){
   if(!validSecret(key)||!validSecret(jwtSecret)||key===jwtSecret)throw Error('Configure independent canonical gateway and JWT secrets');
   if((identityKey||identitySecret)&&(!validSecret(identityKey)||!validSecret(identitySecret)||new Set([key,jwtSecret,identityKey,identitySecret]).size!==4))throw Error('Independent identity credentials required');
+  const pressure=createCatalogPressure({rpm:catalogRpm});
   return createServer(async(req,res)=>{
     try{
       const url=new URL(req.url,'http://localhost');
       if(req.method==='GET'&&url.pathname==='/health')return json(res,200,{status:'live',applicationParity:false});
+      // Private operator endpoint: deliberately outside the remote bridge allowlist.
+      if(url.pathname==='/internal/catalog-pressure'){
+        if(!authorized(req.headers['x-greenplus-canonical-key'],key))return json(res,401,{error:'Unauthorized'});
+        if(req.method!=='GET'||url.search)return json(res,405,{error:'Method not allowed'});
+        return json(res,200,pressure.snapshot());
+      }
       const momoNotify=url.pathname==='/v1/payments/momo/notify';
       const vnpayNotify=url.pathname==='/v1/payments/vnpay/notify';
       if(momoNotify||vnpayNotify){
@@ -509,6 +517,12 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
           payload={p_keyword:keyword?.trim()||null,p_category_id:uuid,p_certification:certification?.trim()||null,
             p_min_price:min,p_max_price:max,p_sort:sort,p_page:page,p_limit:limit};
         }
+        const admission=pressure.admit(route.storeId,route.databaseKey);
+        if(!admission.allowed){
+          res.setHeader('Retry-After',String(admission.retryAfter));
+          return json(res,429,{error:'Catalog tenant rate limit exceeded'});
+        }
+        res.once('finish',()=>admission.finish(res.statusCode));
         const r=await fetcher(route.url+'rpc/'+rpcName,{method:'POST',
           headers:{Authorization:`Bearer ${canonicalJwt(route,false,jwtSecret)}`,'Content-Type':'application/json','Content-Profile':route.schema,'Accept-Profile':route.schema},
           body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(8000)});

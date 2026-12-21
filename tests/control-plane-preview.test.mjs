@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { withProviderRoute,controlConfig,previewBlockedPath } from '../packages/supabase-shared/src/control-plane.mjs';
 import { runWithProvider, currentProvider, runtimeProviderEnabled } from '../packages/supabase-shared/src/provider-context.mjs';
 import { selectBackend } from '../packages/supabase-shared/src/backend-provider.mjs';
-const env={GREENPLUS_CONTROL_PLANE_MODE:'preview',VERCEL_ENV:'preview'};
+const env={VERCEL:'1',VERCEL_ENV:'production'};
 const snapshot = provider=>({provider,version:2,lease:'00000000-0000-4000-8000-000000000001'});
 const req=(path='/api/products',method='GET')=>new Request('https://preview.example.test'+path,{method});
 test('fixed mode passes through without contacting control database',async()=>{
@@ -11,8 +12,9 @@ test('fixed mode passes through without contacting control database',async()=>{
  assert.equal(res.status,200);
 });
 test('request pinning remains isolated across concurrent asynchronous operations',async()=>{
- const before=process.env.GREENPLUS_CONTROL_PLANE_MODE;
- process.env.GREENPLUS_CONTROL_PLANE_MODE='preview';
+ const keys=['VERCEL','VERCEL_ENV','GREENPLUS_CONTROL_PLANE_MODE','GREENPLUS_DOCKER'];
+ const before=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+ Object.assign(process.env,{VERCEL:'1',VERCEL_ENV:'production',GREENPLUS_CONTROL_PLANE_MODE:'fixed',GREENPLUS_DOCKER:'true'});
  try {
   const result=await Promise.all(['supabase-online','docker-multitenant'].map(provider=>runWithProvider(snapshot(provider),async()=>{
    await new Promise(r=>setTimeout(r,provider==='supabase-online'?10:1));
@@ -20,7 +22,7 @@ test('request pinning remains isolated across concurrent asynchronous operations
   })));
   assert.deepEqual(result,['supabase-online','docker-multitenant']);
   assert.throws(()=>selectBackend(),/trusted request snapshot/);
- } finally {if(before===undefined)delete process.env.GREENPLUS_CONTROL_PLANE_MODE;else process.env.GREENPLUS_CONTROL_PLANE_MODE=before;}
+ } finally {for(const k of keys) {if(before[k]===undefined)delete process.env[k];else process.env[k]=before[k];}}
 });
 test('routing version changes on next request without changing environment',async()=>{
  let provider='supabase-online', released=0;
@@ -36,15 +38,15 @@ test('routing version changes on next request without changing environment',asyn
  assert.equal(b.headers.get('x-greenplus-provider'),'docker-multitenant');
  assert.equal(released,2);
 });
-test('unreachable control, paused state, and production fail closed',async()=>{
+test('unreachable control, paused state and malformed snapshot fail closed on hosted main',async()=>{
  let called=0;
  const h=()=>{called++;return Response.json({});};
- for(const [e,rpc] of [[env,async()=>{throw Error('down');}],[env,async()=>({paused:true})],[{...env,VERCEL_ENV:'production'},async()=>snapshot('supabase-online')]]){
+ for(const [e,rpc] of [[env,async()=>{throw Error('down');}],[env,async()=>({paused:true})],[env,async()=>({provider:'unknown',version:2,lease:snapshot('supabase-online').lease})]]){
   assert.equal((await withProviderRoute(h,{env:e,rpc})(req())).status,503);
  }
  assert.equal(called,0);
 });
-test('preview rejects business writes, payment, cron and stream',async()=>{
+test('hosted demo rejects business writes, payment, cron and stream',async()=>{
  const h=withProviderRoute(()=>{throw Error('unexpected');},{env,rpc:()=>{throw Error('unexpected');}});
  assert.equal((await h(req('/api/products','POST'))).status,409);
  for(const path of ['/api/payments/session','/api/ai/cron','/api/activity/stream','/api/storage/signed-upload'])assert.equal((await h(req(path))).status,409);
@@ -74,4 +76,53 @@ test('portal routing uses anon + restricted router secret, not control service r
  });
  assert.equal(result.provider,'supabase-online');
  await assert.rejects(controlRpc('gp_cp_change',{},env),/independent control credential/);
+});
+
+test('hosted Vercel demo does not depend on either user selector, and local fixed mode remains available',()=>{
+ for(const hosted of [{VERCEL:'1',VERCEL_ENV:'production'},{VERCEL:'1',VERCEL_ENV:'preview'},{VERCEL:'1'},{VERCEL_ENV:'production'}]){
+  assert.equal(runtimeProviderEnabled(hosted),true);
+  assert.equal(runtimeProviderEnabled({...hosted,GREENPLUS_CONTROL_PLANE_MODE:'fixed',GREENPLUS_DOCKER:'true'}),true);
+  assert.equal(runtimeProviderEnabled({...hosted,GREENPLUS_CONTROL_PLANE_MODE:'preview',GREENPLUS_DOCKER:'false'}),true);
+ }
+ assert.equal(runtimeProviderEnabled({GREENPLUS_DOCKER:'true'}),false);
+ assert.equal(selectBackend({GREENPLUS_DOCKER:'true'}),'docker-multitenant');
+ assert.equal(runtimeProviderEnabled({VERCEL:'1',VERCEL_ENV:'development'}),false);
+ assert.equal(runtimeProviderEnabled({GREENPLUS_CONTROL_PLANE_MODE:'preview'}),true);
+});
+test('missing control credentials cannot silently use an otherwise available business DB',async()=>{
+ const handler=withProviderRoute(()=>{throw Error('must not be called');},{env:{...env,GREENPLUS_DOCKER:'false',NEXT_PUBLIC_SUPABASE_URL:'https://business.supabase.co'}});
+ const response=await handler(req('/api/auth/sign-in','POST'));
+ assert.equal(response.status,503);
+ assert.deepEqual(await response.json(),{error:'Control plane unavailable'});
+});
+test('mock hosted login and readiness share registry; mutations remain denied',async()=>{
+ let provider='supabase-online', acquisitions=0, releases=0;
+ const handler=withProviderRoute(()=>Response.json({provider:currentProvider().provider}),{
+  env,rpc:async(name)=>{if(name==='gp_cp_acquire'){acquisitions++;return snapshot(provider);}releases++;}
+ });
+ // Admin, Manager and Client use the standard path; Shipper may use a nested path.
+ for(const path of ['/api/auth/sign-in','/api/auth/sign-in','/api/auth/sign-in','/api/shipper/auth/sign-in']){
+  const response=await handler(req(path,'POST'));
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('x-greenplus-provider'),'supabase-online');
+ }
+ provider='docker-multitenant';
+ const response=await handler(req('/api/ready'));
+ assert.equal(response.headers.get('x-greenplus-provider'),'docker-multitenant');
+ assert.equal((await handler(req('/api/orders','POST'))).status,409);
+ assert.equal((await handler(req('/api/payments/session','GET'))).status,409);
+ assert.equal(acquisitions,5);
+ assert.equal(releases,5);
+});
+
+test('all four real portal entry points use the shared provider wrapper',()=>{
+ const source = relative=>readFileSync(new URL('../'+relative, import.meta.url),'utf8');
+ for(const portal of ['admin','manager','shipper','client']){
+  const root='web-'+portal+'/src/app/api/';
+  assert.match(source(root+'ready/route.ts'),/export const GET = withProviderRoute/);
+  assert.match(source(root+'auth/sign-in/route.ts'),portal==='manager'?/export \{ POST \} from .*web-admin.*auth\/sign-in\/route/:/export const POST = withProviderRoute/);
+ }
+ assert.match(source('web-admin/src/app/system/page.tsx'),/runtimeProviderEnabled\(\)/);
+ assert.match(source('web-admin/src/app/settings/tenant-demo/page.tsx'),/if \(runtimeProviderEnabled\(\)/);
+ assert.match(source('web-admin/src/app/api/control-plane/route.ts'),/if \(!runtimeProviderEnabled\(\)\)/);
 });

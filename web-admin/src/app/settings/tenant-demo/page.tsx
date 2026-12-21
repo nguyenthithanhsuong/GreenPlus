@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { runtimeProviderEnabled } from "../../../../../packages/supabase-shared/src/provider-context.mjs";
 import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import AdminShell from "../../../../frontend/shared/AdminShell";
 import CatalogLabEntry from "../../../../frontend/settings/CatalogLabEntry";
@@ -12,7 +13,7 @@ export default async function CatalogLabPage({
 }: {
   searchParams: Promise<{ section?: string | string[] }>;
 }) {
-  if (process.env.GREENPLUS_CONTROL_PLANE_MODE === "preview" || process.env.GREENPLUS_TENANCY_DEMO !== "true" || selectBackend() !== "supabase-online") notFound();
+  if (runtimeProviderEnabled() || process.env.GREENPLUS_TENANCY_DEMO !== "true" || selectBackend() !== "supabase-online") notFound();
   const enabled = (await cookies()).get("greenplus_admin_storage_view")?.value === "docker";
   if (!enabled) return (
     <AdminShell title="Catalog lab" description="Không gian thử nghiệm sử dụng dữ liệu mẫu.">

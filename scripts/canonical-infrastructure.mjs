@@ -64,3 +64,19 @@ export async function canonicalInfrastructure(tenants, run = execute) {
   }
   return [...fixed, ...dynamic].map(spec => inventoryRow(spec, owned, named));
 }
+
+// Snapshot only for running, uniquely-owned containers from the inventory; no caller-supplied names.
+export async function canonicalResourceSnapshot(services,run=execute) {
+  const names=services.filter(s=>s.state==='running'&&typeof s.name==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(s.name)).map(s=>s.name).slice(0,40);
+  if(!names.length)return [];
+  const {stdout}=await run('docker',['stats','--no-stream','--format','{{json .}}',...names],{timeout:8000,maxBuffer:256*1024,windowsHide:true});
+  const checkedAt=new Date().toISOString();
+  return stdout.trim().split(/\r?\n/).filter(Boolean).flatMap(line=>{
+    const row=JSON.parse(line);
+    if(!names.includes(row.Name))return [];
+    const percent=x=>typeof x==='string'&&/^\d+(?:\.\d+)?%$/.test(x)?Number(x.slice(0,-1)):null;
+    const usage=typeof row.MemUsage==='string'&&/^\d+(?:\.\d+)?\s*(?:[kKMGTPE]i?B|B)\s*\/\s*\d+(?:\.\d+)?\s*(?:[kKMGTPE]i?B|B)$/.test(row.MemUsage)?row.MemUsage:null;
+    const io=x=>typeof x==='string'&&/^\d+(?:\.\d+)?\s*(?:[kKMGTPE]i?B|B)\s*\/\s*\d+(?:\.\d+)?\s*(?:[kKMGTPE]i?B|B)$/.test(x)?x:null;
+    return [{networkIO:io(row.NetIO),blockIO:io(row.BlockIO),pids:/^\d+$/.test(String(row.PIDs))?Number(row.PIDs):null,service:services.find(s=>s.name===row.Name)?.service,cpuPercent:percent(row.CPUPerc),memoryPercent:percent(row.MemPerc),memoryUsage:usage,checkedAt}];
+  });
+}

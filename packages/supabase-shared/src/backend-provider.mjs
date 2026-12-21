@@ -1,5 +1,5 @@
 import { currentProvider, runtimeProviderEnabled } from './provider-context.mjs';
-/** Fixed deployment or trusted per-request control-plane snapshot (preview). */
+/** Fixed deployment or trusted per-request hosted demo routing snapshot. */
 export const BACKENDS = Object.freeze(['supabase-online','docker-multitenant']);
 const localGateway = 'http://127.0.0.1:4200';
 const privateContainerGateway = 'http://canonical-gateway:4200';

@@ -17,7 +17,7 @@ export function controlConfig(env = process.env) {
   return {base, key};
 }
 export async function controlRpc(name, body = {}, env = process.env, fetcher = fetch) {
-  if (!['gp_cp_acquire','gp_cp_release','gp_cp_status','gp_cp_change','gp_cp_maintenance_begin','gp_cp_maintenance_finish'].includes(name)) throw Error('Invalid control operation');
+  if (!['gp_cp_acquire','gp_cp_release','gp_cp_status','gp_cp_change','gp_cp_maintenance_begin','gp_cp_maintenance_finish','gp_cp_diagnostic_begin'].includes(name)) throw Error('Invalid control operation');
   const routing = name==='gp_cp_acquire' || name==='gp_cp_release';
   let base,key;
   if (routing) {
@@ -45,16 +45,16 @@ const unavailable = (message, status=503) => Response.json({error:message},{stat
 export function withProviderRoute(handler, { env = process.env, rpc = controlRpc } = {}) {
   return async function (...args) {
     let enabled;
-    try { enabled = runtimeProviderEnabled(env); } catch { return unavailable('Provider pilot unavailable'); }
+    try { enabled = runtimeProviderEnabled(env); } catch { return unavailable('Provider routing configuration unavailable'); }
     if (!enabled || currentProvider()) return handler.apply(this,args);
     const request = args[0];
     if (request?.url) {
       const path = new URL(request.url).pathname;
-      if (previewBlockedPath(path)) return unavailable('Operation not certified for runtime provider preview',409);
+      if (previewBlockedPath(path)) return unavailable('Operation not certified for runtime provider demo',409);
       const method = request.method ?? 'GET';
-      // Pilot is read-only for business data; only existing business login/logout may write.
+      // Hosted demo is read-only for business data; only existing business login/logout may write.
       if (!['GET','HEAD','OPTIONS'].includes(method) && !/\/api\/(?:shipper\/)?auth\/(?:sign-in|sign-out)$/.test(path))
-        return unavailable('Business mutations are disabled in provider preview',409);
+        return unavailable('Business mutations are disabled in provider demo',409);
     }
     let snapshot;
     try { snapshot = await rpc('gp_cp_acquire',{},env); } catch { return unavailable('Control plane unavailable'); }

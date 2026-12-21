@@ -3,6 +3,32 @@
 **Ngày cập nhật**: 2026-12-20
 **Trạng thái tổng thể hiện tại: NO GO / CHƯA FULL CUTOVER VERIFIED.** Các PASS bên dưới trước checkpoint này là lịch sử, không phải bằng chứng revision hiện tại.
 
+## Seminar metrics & bounded catalog pressure — 2026-12-21
+
+- Added authenticated Admin metrics page: catalog/fixed/dynamic DB per page PostgreSQL snapshots (connection, transactions, blocks, temp, deadlocks), Docker CPU/RAM/I/O/PIDs, and per-tenant catalog pressure observations. Shared DB numbers are not per-tenant resource use.
+- Optional host-only catalog quota; default disabled; verified active tenant before admission; private snapshot not bridged directly. Gateway fixed-window counters are process-local, not full rate limiting. Bounded loopback test and read-only owned Docker DB synthetic probe added; no workload executed on real tenant data here.
+- 29 focused and 24 regression Node tests passed; CI static passed. Real Docker/Vercel runtime and full Next build NOT TESTED (snapshot lacks dependencies/credentials). Cutover validator blocked by missing Git metadata. No acceptance certification. Guide: control-plane/SEMINAR_METRICS_DEMO.md.
+
+## Hosted Vercel seminar routing — option A — 2026-12-21
+
+- Owner reported /api/health 200 and /api/ready 503 Provider pilot unavailable;
+  exact root cause: old runtimeProviderEnabled rejected VERCEL_ENV=production.
+- Owner selected a restricted disposable-data demo on Vercel main. Hosted
+  requests now require the independent Control Plane snapshot without either
+  custom selector flag. Old local fixed-mode launch commands unchanged; legacy
+  local opt-in rehearsal remains compatible. Missing Control DB credentials are
+  a 503, not fallback. The same write restrictions, provider pinning, leases,
+  MFA, membership and target readiness remain. All four ready/login route
+  source entry points verified, including Manager's shared re-export.
+- 29/29 focused Node tests, 33/33 provider/bridge/tenant regression tests,
+  CI static validation pass. Cutover command exit 1: source ZIP lacks Git
+  metadata. No Next build/typecheck or real hosted DB/auth/bridge execution
+  (dependencies/credentials/runtime unavailable); no full cutover certified.
+- Next owner action: apply patch, remove hosted selectors, verify control-only
+  project credentials and SQL, deploy same commit to 4 projects, test /api/ready
+  and global /control MFA, then pause/drain/activate with demo fixtures only.
+  See control-plane/HOSTED_DEMO.md for rollback. No data/migration changed.
+
 ## Environment consolidation — 2026-12-21 (source ZIP candidate)
 
 - All four portal configs, host launcher, AI Docker, web Compose, gateway writer,
@@ -225,3 +251,6 @@ The routed checkout SQL used the promotion-aware free_from threshold, but the Ma
 - New responsive independent control UI separates Supabase business stores and Docker operator inventory; actual Postgres/table/ledger metrics with per-store counts, no fake values. New local operator requires global MFA/membership plus existing identity credential, bridge token, local Docker ownership; optional host-only dynamic maintenance with durable lease/audit. Global create/edit still use existing fixed business Admin as explicitly documented; no raw shell/SQL or production enablement.
 - Corrected Gateway image imports, Catalog healthy reuse, migration-count output and canonical/legacy check script split (CI legacy job remains legacy).
 - Offline command: `node --test tests/ci-pipeline.test.mjs tests/control-plane-operator.test.mjs tests/control-plane-preview.test.mjs tests/canonical-tier-and-bridge.test.mjs tests/remote-bridge-hardening.test.mjs`: 35 pass, 0 fail. Next.js deps absent; no new live SQL/host/Browser/Vercel evidence. Production cutover remains NO GO.
+
+### 2026-12-21 — Observability incremental checkpoint
+Added independent provider detail views, bounded Docker resource snapshot, service diagnostics, explicit rate-limited synthetic AI/Better Stack tests and persisted routing audit; shared Admin/Manager scoped audit polling. No existing modules removed. 38 targeted offline tests passed (Node 24, ~0.63s runner; commands in OBSERVABILITY_PATCH.md). Live credentials/Docker/Next dependencies unavailable; no live acceptance evidence. Previous cutover gate unchanged. Next: apply control-plane/diagnostics.sql in dedicated control project, restart bridge/provisioner, run typecheck/lint/build, validate cases in control-plane/README.md section 7.

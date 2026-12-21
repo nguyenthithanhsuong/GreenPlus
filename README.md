@@ -68,9 +68,11 @@ npm run typecheck   # TypeScript
 npm run build       # Full production build
 ```
 
-## Backend selection — 2026-12-10
+## Backend selection — local fixed mode and hosted seminar demo
 
-`GREENPLUS_DOCKER` is the sole application backend selector: `false` (also the default when unset) selects Supabase Online, and `true` selects Docker Full Multi-tenancy. The legacy `GREENPLUS_BACKEND` variable is rejected as a mode selector. Docker Full Multi-tenancy remains fail-closed until application parity and runtime gates pass; no startup command silently switches it to Supabase. Supabase Local remains a legacy developer utility, not an application backend.
+For Vercel demo deployments (including main), all four portals now use the dedicated Control Plane registry with the existing read-routing restrictions. No user-defined hosted mode selector is required. See [hosted demo setup and rollback](control-plane/HOSTED_DEMO.md). This is not full production cutover; use isolated disposable data. The fixed-mode settings below still apply to local launchers and containers.
+
+`GREENPLUS_DOCKER` is the local fixed-mode application backend selector: `false` (also the default when unset) selects Supabase Online, and `true` selects Docker Full Multi-tenancy. The legacy `GREENPLUS_BACKEND` variable is rejected as a mode selector. Docker Full Multi-tenancy remains fail-closed until application parity and runtime gates pass; no startup command silently switches it to Supabase. Supabase Local remains a legacy developer utility, not an application backend.
 
 | Mode | Status | Command |
 |---|---|---|

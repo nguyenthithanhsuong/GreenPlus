@@ -91,6 +91,7 @@ services:
       VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
       VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-}
       VNPAY_PAYMENT_URL: ${VNPAY_PAYMENT_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+      GREENPLUS_DEMO_CATALOG_RPM: ${GREENPLUS_DEMO_CATALOG_RPM:-0}
       CANONICAL_GATEWAY_KEY: ${CANONICAL_GATEWAY_KEY:?Run npm run docker -- canonical up}
       CANONICAL_JWT_SECRET: ${CANONICAL_JWT_SECRET:?Run npm run docker -- canonical up}
     ports:
