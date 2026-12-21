@@ -48,6 +48,7 @@
     "docker:worker": "node scripts/docker-tenant-worker.mjs",
     "docker:provisioner": "node scripts/canonical-provision-service.mjs",
     "docker:bridge": "node scripts/canonical-remote-bridge.mjs",
+    "docker:live": "node scripts/docker-live.mjs",
     "dev:ai": "node scripts/docker-ops.mjs ai-start",
     "supabase:migrations:check": "node scripts/ci/supabase-migration-gate.mjs --static",
     "supabase:migrations:status": "npm exec --yes --package=supabase@3.2.0 -- node scripts/ci/supabase-migration-gate.mjs --report",
