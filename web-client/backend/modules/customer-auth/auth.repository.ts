@@ -1,4 +1,5 @@
-import { supabaseServer } from "../../core/supabase";
+import { storageFor } from "../../../../packages/supabase-shared/src/storage-provider.mjs";
+import { identityDb as supabaseServer } from "../../core/identity-db";
 import { UserStatus } from "./auth.types";
 
 const PROFILE_IMAGE_BUCKET = "User_Images";
@@ -23,7 +24,7 @@ export class AuthRepository {
       .select(
         "user_id,role_id,name,email,password,phone,address,image_url,status,created_at",
       )
-      .ilike("email", email)
+      .ilike("email", email.replace(/[\\%_]/g, "\\$&"))
       .limit(1);
 
     if (error) {
@@ -195,7 +196,7 @@ export class AuthRepository {
   }
 
   async uploadProfileImage(path: string, file: File): Promise<void> {
-    const { error } = await supabaseServer.storage
+    const { error } = await storageFor(supabaseServer)
       .from(PROFILE_IMAGE_BUCKET)
       .upload(path, file, {
         contentType: file.type || undefined,
@@ -207,7 +208,7 @@ export class AuthRepository {
   }
 
   getProfileImagePublicUrl(path: string): string {
-    const { data } = supabaseServer.storage
+    const { data } = storageFor(supabaseServer)
       .from(PROFILE_IMAGE_BUCKET)
       .getPublicUrl(path);
     return data.publicUrl;

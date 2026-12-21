@@ -39,7 +39,7 @@ test('human communication restricts threads to actors with an actual order relat
 test('client and shipper include role-aware AI pages',()=>{
  for(const file of ['web-client/src/app/ai/chat/page.tsx','web-client/src/app/ai/recipes/page.tsx','web-client/src/app/support/page.tsx','web-shipper/src/app/ai/chat/page.tsx','web-shipper/src/app/support/page.tsx','web-admin/src/app/ai/page.tsx'])
   assert.ok(existsSync(new URL('../'+file,import.meta.url)),file);
- const code=load('web-admin/src/lib/portal-access.ts');
+ const code=load('packages/staff-core/portal-access.mjs');
  assert.match(code,/"\/ai\/chat"/);
  assert.match(code,/"\/ai\/support"/);
 });

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeShipperProfile } from '../src/lib/shipper-profile.mjs';
+import { React, render, loadComponent } from './helpers/render-component.mjs';
 
 const content = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
 
@@ -31,7 +32,7 @@ test('profile edits require cookie-based shipper authentication and guard origin
   assert.match(route, /get\("origin"\)/);
   assert.match(route, /\.eq\("user_id", user\.user_id\)/);
   assert.match(route, /normalizeShipperProfile/);
-  assert.doesNotMatch(route, /localhost:3001|GREENPLUS_SHIPPER_API_BASE_URL/);
+  assert.doesNotMatch(route, /localhost:300[012]|GREENPLUS_SHIPPER_API_BASE_URL/);
 });
 
 test('password update verifies current password and compares previous hash', () => {
@@ -43,11 +44,18 @@ test('password update verifies current password and compares previous hash', () 
   assert.match(route, /get\("origin"\)/);
 });
 
-test('mobile Shipper shell matches Web Client 500px canvas and background', () => {
-  const css = content('../src/app/globals.css');
-  assert.match(css, /--gp-max-width:\s*500px/);
-  assert.match(css, /linear-gradient\(160deg, #0f172a 0%, #115e59 55%, #10b981 100%\)/);
-  assert.match(css, /\.gp-phone-frame/);
-  assert.match(css, /\.gp-mobile-navigation/);
-  assert.doesNotMatch(css, /grid-template-columns:\s*236px/);
+test('Shipper shell exposes a labelled workspace on the semantic responsive canvas', () => {
+  const Shell = loadComponent(new URL('../src/frontend/shared/ShipperShell.tsx', import.meta.url), {
+    pathname: '/profile',
+    overrides: { '../dashboard/NavigationBar': { __esModule: true, default: () => React.createElement('span', null, 'Điều hướng') } },
+  });
+  const html = render(React.createElement(Shell, { title: 'Cá nhân', description: 'Thông tin tài khoản', icon: 'profile' }, 'Hồ sơ'));
+  assert.match(html, /data-gp-shipper-shell/);
+  assert.match(html, /<h1>Cá nhân<\/h1>/);
+  assert.match(html, /aria-label="Điều hướng chính"/);
+  assert.match(html, /<main\b[^>]*id="[^"]+"/);
+  const css = content('../src/frontend/shared/ShipperShell.module.css');
+  assert.match(css, /background:\s*var\(--gp-canvas\)/);
+  assert.match(css, /@media\s*\(min-width:\s*1024px\)/);
+  assert.match(css, /grid-template-columns:\s*216px\s+minmax\(0,\s*1fr\)/);
 });

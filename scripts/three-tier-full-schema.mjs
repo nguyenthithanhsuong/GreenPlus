@@ -33,10 +33,10 @@ export const canonicalTableNames = Object.freeze([...new Set(observed.flatMap(m 
 // tenant-scoped support tables. The checksum-pinned migration manifest remains
 // the authority; this explicit inventory guard catches an unreviewed change
 // BEFORE any Docker schema writes.
-const requiredSupportTables = Object.freeze(['support_inquiries', 'support_inquiry_messages']);
+const requiredSupportTables = Object.freeze(['support_inquiries', 'support_inquiry_messages', 'gp_customer_addresses', 'gp_shipper_availability', 'gp_delivery_positions', 'gp_guest_quota', 'gp_payment_attempts', 'gp_payment_events', 'gp_payment_refunds', 'gp_ai_jobs']);
 function assertCanonicalTableInventory() {
-  if (canonicalTableNames.length !== 46 || requiredSupportTables.some(t => !canonicalTableNames.includes(t))) {
-    throw Error('Expected canonical table inventory changed (46 tables incl. 0022 support); update verifier deliberately.');
+  if (canonicalTableNames.length !== 58 || requiredSupportTables.some(t => !canonicalTableNames.includes(t))) {
+    throw Error('Expected canonical table inventory changed (58 tables incl. account, payment lifecycle and business security); update verifier deliberately.');
   }
 }
 const mode = process.argv.includes('--check') ? 'check' : process.argv.includes('--plan') ? 'plan' : 'apply';
@@ -49,8 +49,8 @@ function assertManifest() {
       throw Error(`Supabase migration history drift at ${m.name}: expected ${expected.name}/${expected.sha256}. Auto-apply blocked.`);
     }
   }
-  if (observed.length !== 23 || fileNames[0] !== '0001_baseline_greenplus.sql' || !fileNames.at(-1).startsWith('0023_')) {
-    throw Error('This release mirrors only 0001–0023; review new migrations and test DB behavior before deploying.');
+  if (observed.length !== 34 || fileNames[0] !== '0001_baseline_greenplus.sql' || !fileNames.at(-1).startsWith('0034_')) {
+    throw Error('This release mirrors only 0001–0034; review new migrations and test DB behavior before deploying.');
   }
   assertCanonicalTableInventory();
 }
@@ -60,7 +60,7 @@ function assertManifest() {
 // which is implemented with a built-in PG generator in bootstrap.sql.
 const unsupportedExtensions = ['pg_stat_statements','pgcrypto','supabase_vault','uuid-ossp'];
 export function transformSupabaseSql(sql, schema) {
-  if (!['public','pro_a','pro_b'].includes(schema)) throw Error('Invalid target schema');
+  if (!['public','pro_a','pro_b','gp_control'].includes(schema) && !/^pro_[a-f0-9]{32}$/.test(schema)) throw Error('Invalid target schema');
   let result = sql.replace(/CREATE EXTENSION IF NOT EXISTS "([^"]+)" WITH SCHEMA "([^"]+)"\s*;/g,
     (statement, name) => {
       if (!unsupportedExtensions.includes(name)) throw Error(`Unreviewed extension: ${name}`);
@@ -126,14 +126,14 @@ function verifyHistory(history, t, requireComplete) {
     if (row.digest !== expected.sha256) throw Error(`${t.service}: migration checksum mismatch at ${key}. Stop; inspect drift.`);
   }
   if (requireComplete && history.length !== allowed.size) {
-    throw Error(`${t.service}: only ${history.length}/${allowed.size} migrations applied. Run npm run docker:three-tier:full-migrate.`);
+    throw Error(`${t.service}: only ${history.length}/${allowed.size} migrations applied. Run npm run docker:full-migrate.`);
   }
 }
 // Pure SQL builder is also exercised by offline regression tests: a previously
 // stale hardcoded 44-table check passed the unit suite but blocked Docker after
 // migration 0022 had already committed.
 export function buildCanonicalVerificationSql(schema) {
-  if (!['public','pro_a','pro_b'].includes(schema)) throw Error('Invalid target schema');
+  if (!['public','pro_a','pro_b','gp_control'].includes(schema) && !/^pro_[a-f0-9]{32}$/.test(schema)) throw Error('Invalid target schema');
   const expectedList = canonicalTableNames.map(name => escaped(name)).join(',');
   return `SELECT CASE WHEN
       NOT EXISTS (SELECT 1 FROM unnest(ARRAY[${expectedList}]::text[]) t(name) WHERE to_regclass(${escaped(schema)} || '.' || t.name) IS NULL)
@@ -143,10 +143,22 @@ export function buildCanonicalVerificationSql(schema) {
       AND to_regclass(${escaped(`${schema}.tenant_storage_registry`)}) IS NOT NULL
       AND to_regclass(${escaped(`${schema}.role_permissions`)}) IS NOT NULL
       AND to_regprocedure(${escaped(`${schema}.checkout_cart(uuid,uuid,text,text,numeric,text,text)`)}) IS NOT NULL
+      AND to_regprocedure(${escaped(`${schema}.checkout_cart_with_coordinates(uuid,uuid,text,text,numeric,text,text,numeric,numeric)`)}) IS NOT NULL
+      AND to_regprocedure(${escaped(`${schema}.gp_cancel_reserved_order(uuid,uuid,uuid,text,boolean)`)}) IS NOT NULL
+      AND to_regprocedure(${escaped(`${schema}.gp_checkout_routed(uuid,uuid,jsonb)`)}) IS NOT NULL
+      AND to_regprocedure(${escaped(`${schema}.gp_routed_shipping_fee(jsonb,numeric,numeric)`)}) IS NOT NULL
+      AND to_regprocedure(${escaped(`${schema}.gp_begin_online_payment(uuid,uuid,uuid,text,text)`)}) IS NOT NULL
+      AND to_regprocedure(${escaped(`${schema}.gp_lookup_payment_attempt(text,text)`)}) IS NOT NULL
+      AND to_regprocedure(${escaped(`${schema}.gp_apply_payment_notification(text,text,text,numeric,boolean,text)`)}) IS NOT NULL
       AND to_regprocedure(${escaped(`${schema}.gp_consume_submission_quota(uuid,uuid,text,integer)`)}) IS NOT NULL
       AND EXISTS (SELECT 1 FROM pg_class WHERE oid=to_regclass(${escaped(`${schema}.users`)}) AND relrowsecurity)
       AND EXISTS (SELECT 1 FROM pg_class WHERE oid=to_regclass(${escaped(`${schema}.support_inquiries`)}) AND relrowsecurity)
       AND EXISTS (SELECT 1 FROM pg_class WHERE oid=to_regclass(${escaped(`${schema}.support_inquiry_messages`)}) AND relrowsecurity)
+      ${requiredSupportTables.slice(2).map(name=>`AND EXISTS (SELECT 1 FROM pg_class WHERE oid=to_regclass(${escaped(schema+'.'+name)}) AND relrowsecurity)`).join('\n      ')}
+      AND to_regprocedure(${escaped(`${schema}.gp_read_delivery_position(uuid,uuid)`)}) IS NOT NULL
+      AND to_regprocedure(${escaped(`${schema}.gp_claim_ai_job(uuid)`)}) IS NOT NULL
+      AND to_regprocedure(${escaped(`${schema}.gp_finish_ai_job(uuid,uuid,uuid,jsonb,boolean)`)}) IS NOT NULL
+      AND to_regprocedure(${escaped(`${schema}.gp_submit_complaint(uuid,uuid,uuid,text,text)`)}) IS NOT NULL
       THEN 'PASS' ELSE 'FAIL' END;`;
 }
 // psql -q only silences command tags: plain SELECT output still contains a
@@ -162,15 +174,26 @@ export function buildCanonicalVerificationCopySql(schema) {
 // the next schema drift can be identified without deleting any Docker volume or
 // editing a previously applied migration.
 export function buildCanonicalFailureDiagnosticsCopySql(schema) {
-  if (!['public', 'pro_a', 'pro_b'].includes(schema)) throw Error('Invalid target schema');
+  if (!['public', 'pro_a', 'pro_b', 'gp_control'].includes(schema) && !/^pro_[a-f0-9]{32}$/.test(schema)) throw Error('Invalid target schema');
   const expectedList = canonicalTableNames.map(name => escaped(name)).join(',');
-  const rlsTables = ['users', 'support_inquiries', 'support_inquiry_messages'];
+  const rlsTables = ['users', ...requiredSupportTables];
   const rlsFailures = rlsTables.map(name =>
     `SELECT ${escaped('RLS disabled or table missing: ' + name)} AS reason WHERE NOT EXISTS (SELECT 1 FROM pg_class WHERE oid=to_regclass(${escaped(schema + '.' + name)}) AND relrowsecurity)`
   );
   const functions = [
     'checkout_cart(uuid,uuid,text,text,numeric,text,text)',
+    'checkout_cart_with_coordinates(uuid,uuid,text,text,numeric,text,text,numeric,numeric)',
+    'gp_checkout_routed(uuid,uuid,jsonb)',
+    'gp_begin_online_payment(uuid,uuid,uuid,text,text)',
+    'gp_lookup_payment_attempt(text,text)',
+    'gp_apply_payment_notification(text,text,text,numeric,boolean,text)',
+    'gp_claim_ai_job(uuid)',
+    'gp_finish_ai_job(uuid,uuid,uuid,jsonb,boolean)',
+    'gp_submit_complaint(uuid,uuid,uuid,text,text)',
+    'gp_routed_shipping_fee(jsonb,numeric,numeric)',
+    'gp_cancel_reserved_order(uuid,uuid,uuid,text,boolean)',
     'gp_consume_submission_quota(uuid,uuid,text,integer)',
+    'gp_read_delivery_position(uuid,uuid)',
   ];
   const rpcFailures = functions.map(name =>
     `SELECT ${escaped('RPC missing: ' + name)} AS reason WHERE to_regprocedure(${escaped(schema + '.' + name)}) IS NULL`
@@ -194,7 +217,7 @@ function verifyCanonicalObjects(t) {
         .split(/\r?\n/).filter(Boolean);
       throw Error(`${t.service}/${schema}: canonical table/RLS/RPC verification failed. ${details.length ? details.join('; ') : 'No failing predicate found; check scalar verdict and Docker output (' + JSON.stringify(result.slice(0, 100)) + ').'}`);
     }
-    console.log(`PASS ${t.service}/${schema}: 46 canonical SQL tables, support RLS, checkout and submission-quota RPCs`);
+    console.log(`PASS ${t.service}/${schema}: ${canonicalTableNames.length} canonical SQL tables, support RLS, checkout, payment and submission-quota RPCs`);
   }
 }
 
@@ -248,7 +271,7 @@ async function main() {
     verifyHistory(readHistory(t), t, true);
     verifyCanonicalObjects(t);
   }
-  console.log('Canonical 0001–0023 SQL migrations applied/verified in all five new PG17 scopes. Legacy PG16 volumes unchanged.');
+  console.log('Canonical 0001–0028 SQL migrations applied/verified in all five new PG17 scopes. Legacy PG16 volumes unchanged.');
   console.log('NOT FULL SERVICE PARITY: Supabase Auth, Realtime, Storage and application API routing remain separate. Do not cut over production.');
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -256,3 +279,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 }
 export const fullSchemaTargets = targets;
 export { assertManifest, main as runFullSchemaMigrations };
+
+// Dynamic scopes keep their own ledger, avoiding interference with the fixed-scope runner.
+export function dynamicMigrationPlan(schema) {
+  assertManifest();
+  return observed.map(m=>({name:m.name,sha256:manifest.migrations.find(x=>x.name===m.name).sha256,sql:transformSupabaseSql(m.source,schema)}));
+}

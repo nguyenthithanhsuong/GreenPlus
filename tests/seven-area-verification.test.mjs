@@ -10,11 +10,11 @@ test('exactly seven product groups plus independent CI/CD gate',()=>{
   assert.ok(plan.every(group=>group.checks.length>0));
   assert.ok(plan.flatMap(g=>g.checks).every(c=>!c.args.join(' ').includes('down --volumes')&&!c.args.includes('migrate')));
 });
-test('full mode adds 9 quality gates, requires real dependencies',()=>{
+test('full mode adds 12 quality gates, requires real dependencies',()=>{
   const options=parseOptions(['--full']);const plan=createPlan(options);
-  assert.equal(plan[4].checks.filter(s=>s.label.includes('production build')).length,3);
-  assert.equal(plan[4].checks.filter(s=>s.label.includes('ESLint')).length,3);
-  assert.equal(plan[4].checks.filter(s=>s.label.includes('typecheck')).length,3);
+  assert.equal(plan[4].checks.filter(s=>s.label.includes('production build')).length,4);
+  assert.equal(plan[4].checks.filter(s=>s.label.includes('ESLint')).length,4);
+  assert.equal(plan[4].checks.filter(s=>s.label.includes('typecheck')).length,4);
 });
 test('staging/android gated by explicit opt-in and no hardcoded host',()=>{
   const basic=createPlan(parseOptions([]));

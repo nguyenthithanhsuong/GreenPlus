@@ -5,16 +5,20 @@ import { readFileSync } from 'node:fs';
 const root = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 
-test('desktop theme dropdown opens downward, not above the 96px fixed trigger', () => {
+test('appearance control stays in settings with a touch target and visible keyboard focus', () => {
   const css = read('packages/support-ui/theme.css');
-  assert.match(css, /@media\s*\(min-width:\s*1024px\)\s*\{[\s\S]*?\.gp-theme-switcher\s*\{[^}]*top:\s*96px;[^}]*\}[\s\S]*?\.gp-theme-options\s*\{[^}]*top:\s*calc\(100%\s*\+\s*8px\);[^}]*bottom:\s*auto;/);
-  assert.match(css, /\.gp-theme-options\s*\{[^}]*bottom:\s*calc\(100%\s*\+\s*8px\)/);
+  assert.match(css, /\.gp-theme-option\s*\{[^}]*min-height:\s*76px/);
+  assert.match(css, /\.gp-theme-option:has\(input:focus-visible\)\s*\{[^}]*outline:/);
+  assert.doesNotMatch(css, /\.gp-theme-switcher\s*\{/);
+  const control = read('packages/support-ui/ThemePreferences.tsx');
+  assert.match(control, /type="radio"/);
+  assert.match(control, /id: "system"/);
 });
 
-test('cross-app E2E checks menu items are in viewport, without force click', () => {
-  const e2e = read('tests/e2e/theme-preferences.spec.ts');
-  assert.match(e2e, /\[390,768,1366\]/);
-  assert.match(e2e, /expect\(darkOption\)\.toBeInViewport\(\)/);
-  assert.match(e2e, /expect\(lightOption\)\.toBeInViewport\(\)/);
+test('profile E2E checks rendered colors and an accessible toggle, without force click', () => {
+  const e2e = read('tests/e2e/client-profile-appearance.spec.ts');
+  assert.match(e2e, /expect\(choice\)\.toBeInViewport\(\)/);
+  assert.match(e2e, /toHaveCSS\("background-color"/);
+  assert.match(e2e, /toBeGreaterThanOrEqual\(4\.5\)/);
   assert.doesNotMatch(e2e, /force\s*:\s*true/);
 });

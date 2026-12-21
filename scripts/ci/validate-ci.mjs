@@ -29,7 +29,7 @@ if(!ci.includes('run: node scripts/ci/check-docker-tenants.mjs --advisory'))thro
 if(!ci.includes('run: node scripts/ci/check-external.mjs --output'))throw Error('Missing advisory provider diagnostics');
 if(!ci.includes('if: always()\n    needs: [pipeline-contracts'))throw Error('CI report must run even when a required gate fails');
 if(!existsSync(resolve(root,'.github/workflows/ci-cd-reports.yml')))throw Error('Missing dedicated Actions CI/CD Reports dashboard');
-for(const app of ['web-admin','web-client']){
+for(const app of ['web-admin','web-manager','web-client','web-shipper']){
  const df=read(`${app}/Dockerfile`);
  for(const secret of ['SUPABASE_SERVICE_ROLE_KEY','SENTRY_AUTH_TOKEN','BETTER_STACK_SOURCE_TOKEN']){
   const forbidden=new RegExp(`^(?:ARG|ENV)\\s+${secret}(?:\\s|=)`, 'm');

@@ -1,3 +1,4 @@
+import { AppError } from "../../core/errors";
 import { supabaseServer } from "../../core/supabase";
 import { OrderStatus, PaymentMethod } from "./order.types";
 
@@ -29,6 +30,9 @@ export type OrderItemRow = {
 
 export type OrderItemImageRow = {
   order_id: string;
+  product_id: string;
+  quantity: number;
+  price: number;
   products: RelObj;
 };
 
@@ -45,6 +49,15 @@ export type PaymentHistoryRow = {
 };
 
 export class OrderRepository {
+  async cancelReservedOrder(input: {userId:string;storeId:string;orderId:string;note:string}): Promise<{order_id:string;status:"cancelled";payment_status:"cancelled";message:string}> {
+    const {data,error}=await supabaseServer.rpc("gp_cancel_reserved_order",{
+      p_order:input.orderId,p_store:input.storeId,p_customer:input.userId,p_note:input.note,p_staff:false,
+    });
+    if(error)throw new AppError("Không thể hủy đơn hàng",error.code==="40001"?409:error.code==="22023"?400:503);
+    if(data?.error)throw new AppError(data.error==="not_found"?"Không tìm thấy đơn hàng":"Không thể hủy đơn ở trạng thái hiện tại; liên hệ cửa hàng",data.error==="not_found"?404:409);
+    if(data?.status!=="cancelled"||data?.order_id!==input.orderId)throw new AppError("Invalid cancellation response",503);
+    return data;
+  }
   async checkoutCart(input: {
     userId: string;
     storeId: string;
@@ -56,7 +69,7 @@ export class OrderRepository {
     note: string | null;
     paymentMethod: PaymentMethod;
   }): Promise<{ order_id: string; status: "pending"; total_amount: number }> {
-    const { data, error } = await supabaseServer.rpc("checkout_cart", {
+    const { data, error } = await supabaseServer.rpc("checkout_cart_with_coordinates", {
       p_user_id: input.userId,
       p_store_id: input.storeId,
       p_idempotency_key: input.idempotencyKey,
@@ -64,6 +77,8 @@ export class OrderRepository {
       p_delivery_fee: input.deliveryFee,
       p_note: input.note,
       p_payment_method: input.paymentMethod,
+      p_delivery_latitude: input.deliveryLatitude,
+      p_delivery_longitude: input.deliveryLongitude,
     });
 
     if (error) {
@@ -78,22 +93,6 @@ export class OrderRepository {
     if (!result?.order_id || result.status !== "pending") {
       throw new Error("Checkout RPC returned an invalid result");
     }
-    // checkout_cart is legacy RPC without coordinate arguments. Scope the follow-up
-    // update to the exact user/store/order and retain idempotent checkout semantics.
-    const { error: geoError } = await supabaseServer
-      .from("orders")
-      .update({
-        delivery_latitude: input.deliveryLatitude,
-        delivery_longitude: input.deliveryLongitude,
-      })
-      .eq("order_id", result.order_id)
-      .eq("user_id", input.userId)
-      .eq("store_id", input.storeId);
-    if (geoError)
-      throw new Error(
-        "Order was created, but could not save delivery coordinates: " +
-          geoError.message,
-      );
     return {
       order_id: result.order_id,
       status: "pending",
@@ -233,7 +232,7 @@ export class OrderRepository {
 
     const { data, error } = await supabaseServer
       .from("order_items")
-      .select("order_id,products(image_url)")
+      .select("order_id,product_id,quantity,price,products(name,image_url)")
       .in("order_id", orderIds)
       .eq("store_id", storeId);
 
@@ -311,19 +310,54 @@ export class OrderRepository {
   ): Promise<{ cart_id: string; user_id: string; store_id: string } | null> {
     const { data, error } = await supabaseServer
       .from("carts")
-      .select("cart_id,user_id,store_id")
+      .select("cart_id,user_id,store_id,updated_at,created_at")
       .eq("user_id", userId)
       .eq("store_id", storeId)
-      .maybeSingle();
+      .order("updated_at", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false })
+      .order("cart_id", { ascending: true })
+      .limit(20);
 
     if (error) {
       throw new Error(error.message);
     }
 
-    return (
-      (data as { cart_id: string; user_id: string; store_id: string } | null) ??
-      null
+    const carts = (data ?? []) as Array<{
+      cart_id: string;
+      user_id: string;
+      store_id: string;
+    }>;
+    if (carts.length === 0) {
+      return null;
+    }
+    if (carts.length === 1) {
+      return {
+        cart_id: String(carts[0].cart_id),
+        user_id: String(carts[0].user_id),
+        store_id: String(carts[0].store_id),
+      };
+    }
+
+    const cartIds = carts.map((row) => String(row.cart_id));
+    const { data: itemRows } = await supabaseServer
+      .from("cart_items")
+      .select("cart_id")
+      .in("cart_id", cartIds)
+      .eq("store_id", storeId)
+      .limit(50);
+
+    const populatedCartIds = new Set(
+      (itemRows ?? []).map((row) => String(row.cart_id)),
     );
+    const chosen =
+      carts.find((row) => populatedCartIds.has(String(row.cart_id))) ??
+      carts[0];
+
+    return {
+      cart_id: String(chosen.cart_id),
+      user_id: String(chosen.user_id),
+      store_id: String(chosen.store_id),
+    };
   }
 
   async listCartItems(
@@ -602,37 +636,24 @@ export class OrderRepository {
   async updateOrderFields(input: {
     orderId: string;
     storeId: string;
-    deliveryAddress?: string;
-    deliveryLatitude?: number;
-    deliveryLongitude?: number;
-    deliveryFee?: number;
-    note?: string | null;
-  }): Promise<void> {
-    const payload: Record<string, unknown> = {};
-
-    if (typeof input.deliveryAddress === "string") {
-      payload.delivery_address = input.deliveryAddress;
-      payload.delivery_latitude = input.deliveryLatitude;
-      payload.delivery_longitude = input.deliveryLongitude;
+    userId: string;
+    expectedStatus: OrderStatus;
+    note: string | null;
+  }): Promise<boolean> {
+    if (input.expectedStatus !== "pending" && input.expectedStatus !== "confirmed") {
+      return false;
     }
-
-    if (typeof input.deliveryFee === "number") {
-      payload.delivery_fee = input.deliveryFee;
-    }
-
-    if (typeof input.note !== "undefined") {
-      payload.note = input.note;
-    }
-
-    const { error } = await supabaseServer
+    const { data, error } = await supabaseServer
       .from("orders")
-      .update(payload)
+      .update({ note: input.note })
       .eq("order_id", input.orderId)
-      .eq("store_id", input.storeId);
-
-    if (error) {
-      throw new Error(error.message);
-    }
+      .eq("store_id", input.storeId)
+      .eq("user_id", input.userId)
+      .eq("status", input.expectedStatus)
+      .select("order_id")
+      .maybeSingle();
+    if (error) throw new Error("Failed to update order note");
+    return data?.order_id === input.orderId;
   }
 }
 

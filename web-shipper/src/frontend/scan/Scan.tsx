@@ -1,34 +1,41 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useLayoutEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { orderSupportHref, supportId } from "../../lib/support-navigation.mjs";
+import dynamic from "next/dynamic";
 import {
   AlertCircle,
   Camera,
   CameraOff,
   ClipboardList,
+  ImagePlus,
   LoaderCircle,
   MapPin,
+  MessageCircle,
   Navigation2,
-  ScanLine,
   Search,
   ShieldCheck,
-  Wallet,
+  X,
 } from "lucide-react";
 import ShipperShell from "../shared/ShipperShell";
 import Modal from "../shared/Modal";
 import StatusBadge from "../shared/StatusBadge";
-import InfoRow from "../shared/InfoRow";
 import type { Delivery } from "../../lib/delivery-types";
-import dynamic from "next/dynamic";
-import jsQR from "jsqr";
+import { parseOrderCode } from "../../lib/scan-helpers.mjs";
+import useQrCamera from "./useQrCamera";
+import { decodeQrPhoto } from "./qr-decoder";
+import styles from "./Scan.module.css";
 
 const DeliveryMapPanel = dynamic(() => import("../map/DeliveryMapPanel"), {
   ssr: false,
+  loading: () => (
+    <div role="status" className={styles.feedback}>
+      <LoaderCircle size={18} className="animate-spin" /> Đang mở bản đồ…
+    </div>
+  ),
 });
-type Detector = {
-  detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
-};
 const money = (value: number) =>
   new Intl.NumberFormat("vi-VN", {
     style: "currency",
@@ -36,311 +43,376 @@ const money = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value);
 
-export default function ScanScreen() {
+export default function ScanScreen({
+  initialOrderId = "",
+}: {
+  initialOrderId?: string;
+}) {
   const router = useRouter();
-  const video = useRef<HTMLVideoElement>(null);
-  const imageCanvas = useRef<HTMLCanvasElement | null>(null);
-  const stream = useRef<MediaStream | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const scanningRef = useRef(false);
-  const [active, setActive] = useState(false);
+  const {
+    video,
+    state: cameraState,
+    error: cameraError,
+    start: startCamera,
+    stop: stopCamera,
+    clearError: clearCameraError,
+  } = useQrCamera();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const codeInput = useRef<HTMLInputElement>(null);
+  const mounted = useRef(false);
+  const operation = useRef(0);
+  const locked = useRef(false);
+  const request = useRef<AbortController | null>(null);
   const [code, setCode] = useState("");
   const [result, setResult] = useState<Delivery | null>(null);
   const [mapOrder, setMapOrder] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const stop = useCallback(() => {
-    if (timer.current) {
-      clearInterval(timer.current);
-      timer.current = null;
-    }
-    stream.current?.getTracks().forEach((track) => track.stop());
-    stream.current = null;
-    scanningRef.current = false;
-    setActive(false);
+  const [busy, setBusy] = useState<"photo" | "lookup" | null>(null);
+  const restoreLookup = useRef<((code: string) => Promise<void>) | null>(null);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      operation.current += 1;
+      request.current?.abort();
+      locked.current = false;
+    };
   }, []);
-  useEffect(
-    () => () => {
-      if (timer.current) clearInterval(timer.current);
-      stream.current?.getTracks().forEach((track) => track.stop());
-    },
-    [],
-  );
-
-  async function lookup(value: string) {
-    const orderId = value.trim().replace(/^greenplus:\/?\/?/i, "");
-    if (!orderId) {
-      setError("Vui lòng nhập mã đơn hàng cần tra cứu.");
-      return;
-    }
-    stop();
-    setBusy(true);
+  useEffect(() => {
+    if (supportId(initialOrderId)) void restoreLookup.current?.(initialOrderId);
+  }, [initialOrderId]);
+  function begin(kind: "photo" | "lookup") {
+    if (locked.current) return null;
+    locked.current = true;
+    stopCamera();
+    clearCameraError();
     setError("");
+    setBusy(kind);
+    return ++operation.current;
+  }
+  const current = (id: number) => mounted.current && id === operation.current;
+  function finish(id: number) {
+    if (!current(id)) return;
+    locked.current = false;
+    setBusy(null);
+    request.current = null;
+  }
+  function cancel() {
+    operation.current += 1;
+    request.current?.abort();
+    request.current = null;
+    locked.current = false;
+    setBusy(null);
+  }
+  async function findOrder(value: string, id: number) {
+    const orderId = parseOrderCode(value);
+    if (!orderId)
+      throw new Error(
+        "Mã chưa hợp lệ. Hãy dùng mã đơn đầy đủ; không dùng mã rút gọn hoặc đường dẫn.",
+      );
+    if (!current(id)) return;
+    setCode(orderId);
+    setBusy("lookup");
     setResult(null);
+    const controller = new AbortController();
+    request.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 15000);
     try {
       const response = await fetch("/api/shipper/deliveries", {
         cache: "no-store",
+        signal: controller.signal,
       });
+      if (!current(id)) return;
       if (response.status === 401) {
         router.replace("/login");
         return;
       }
       const data = await response.json();
+      if (!current(id)) return;
       if (!response.ok)
-        throw new Error(data.error || "Không tải được danh sách đơn hàng");
-      const candidates: Delivery[] = Array.isArray(data.items)
-        ? data.items
-        : [];
-      const found = candidates.find(
+        throw new Error(
+          data.error || "Chưa tải được đơn hàng. Hãy thử tra cứu lại.",
+        );
+      const items: Delivery[] = Array.isArray(data.items) ? data.items : [];
+      const found = items.find(
         (item) => item.order_id.toLowerCase() === orderId.toLowerCase(),
       );
       if (!found)
         throw new Error(
-          "Không tìm thấy đơn được phân công cho bạn với mã này.",
+          "Không tìm thấy đơn được phân công cho bạn với mã này. Hãy kiểm tra lại mã đầy đủ.",
         );
       setResult(found);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không tìm thấy đơn hàng");
+      if (controller.signal.aborted && current(id))
+        throw new Error("Tra cứu quá lâu. Hãy kiểm tra kết nối rồi thử lại.");
+      throw e;
     } finally {
-      setBusy(false);
+      clearTimeout(timeout);
     }
   }
-
-  // Pure on-device image decoding: no camera frame or photo is uploaded.
-  function decodeQrFrame(source: CanvasImageSource, width: number, height: number): string {
-    if (!width || !height) return "";
-    const canvas = imageCanvas.current ?? document.createElement("canvas");
-    imageCanvas.current = canvas;
-    // Bounded image processing avoids unbounded memory use from large photos.
-    const scale = Math.min(1, 1280 / Math.max(width, height));
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (!context) return "";
-    context.drawImage(source, 0, 0, canvas.width, canvas.height);
-    const image = context.getImageData(0, 0, canvas.width, canvas.height);
-    return jsQR(image.data, image.width, image.height)?.data?.trim() ?? "";
+  async function lookup(value: string) {
+    const id = begin("lookup");
+    if (id === null) return;
+    try {
+      await findOrder(value, id);
+    } catch (e) {
+      if (current(id))
+        setError(
+          e instanceof Error
+            ? e.message
+            : "Không tra cứu được đơn hàng. Hãy thử lại.",
+        );
+    } finally {
+      finish(id);
+    }
   }
-
+  useLayoutEffect(() => {
+    restoreLookup.current = lookup;
+  });
   async function scanPhoto(file: File | undefined) {
     if (!file) return;
-    setError("");
-    if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) {
-      setError("Vui lòng chọn ảnh mã QR hợp lệ, tối đa 8 MB.");
-      return;
-    }
-    setBusy(true);
+    const id = begin("photo");
+    if (id === null) return;
     try {
-      const image = await createImageBitmap(file);
-      let decoded = "";
-      try { decoded = decodeQrFrame(image, image.width, image.height); }
-      finally { image.close(); }
-      if (!decoded) throw new Error("Không tìm thấy mã QR trong ảnh. Hãy thử ảnh rõ hơn hoặc nhập mã thủ công.");
-      setCode(decoded);
-      await lookup(decoded);
+      if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024)
+        throw new Error("Hãy chọn ảnh QR, tối đa 8 MB.");
+      const value = await decodeQrPhoto(file);
+      if (!current(id)) return;
+      if (!value)
+        throw new Error(
+          "Chưa đọc được mã QR trong ảnh. Hãy chọn ảnh rõ nét hơn hoặc nhập mã bên dưới.",
+        );
+      await findOrder(value, id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không đọc được ảnh QR.");
+      if (current(id))
+        setError(
+          e instanceof Error
+            ? e.message
+            : "Không đọc được ảnh. Hãy thử ảnh PNG/JPEG hoặc nhập mã.",
+        );
     } finally {
-      setBusy(false);
+      finish(id);
     }
   }
-
-  async function start() {
-    if (active || stream.current) return;
-    setError("");
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setError("Camera không khả dụng. Hãy chọn ảnh QR hoặc nhập mã thủ công.");
-        return;
-      }
-      const camera = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
-        audio: false,
-      });
-      stream.current = camera;
-      if (!video.current) {
-        stop();
-        return;
-      }
-      video.current.srcObject = camera;
-      await video.current.play();
-      setActive(true);
-      const BarcodeDetector = (
-        window as unknown as {
-          BarcodeDetector?: new (options: { formats: string[] }) => Detector;
-        }
-      ).BarcodeDetector;
-      const nativeDetector = BarcodeDetector
-        ? new BarcodeDetector({ formats: ["qr_code"] })
-        : null;
-      timer.current = setInterval(async () => {
-        if (scanningRef.current || !video.current) return;
-        scanningRef.current = true;
-        try {
-          let decoded = "";
-          if (nativeDetector) {
-            try {
-              const rows = await nativeDetector.detect(video.current);
-              decoded = rows[0]?.rawValue?.trim() ?? "";
-            } catch {
-              // Native detector may fail for a frame: use jsQR below.
-            }
-          }
-          if (!decoded) {
-            decoded = decodeQrFrame(
-              video.current,
-              video.current.videoWidth,
-              video.current.videoHeight,
-            );
-          }
-          if (decoded) {
-            setCode(decoded);
-            void lookup(decoded);
-          }
-        } catch {
-          // A single unreadable video frame must not disable the camera.
-        } finally {
-          scanningRef.current = false;
-        }
-      }, 550);
-    } catch {
-      stop();
-      setError("Không mở được camera. Hãy cấp quyền Camera, dùng ảnh hoặc nhập mã thủ công.");
-    }
-  }
-
+  const feedback = error;
+  const cameraOn = cameraState !== "off";
   return (
     <ShipperShell
       title="Tra cứu mã đơn"
       description="Quét QR hoặc nhập mã của đơn hàng được phân công"
       icon="scan"
     >
-      <div className="space-y-4">
-        <section
-          className="gp-card overflow-hidden p-4"
-          aria-label="Quét mã QR"
-        >
-          <div className="mb-4 flex items-center gap-3">
-            <span className="gp-heading-icon">
-              <Camera size={21} />
+      <div className={styles.layout}>
+        <section className={styles.card} aria-labelledby="scan-camera-title">
+          <div className={styles.sectionHeading}>
+            <span className={styles.icon}>
+              <Camera size={20} aria-hidden="true" />
             </span>
             <div>
-              <h2 className="font-extrabold">Quét bằng camera</h2>
-              <p className="gp-muted">Đưa mã QR vào giữa khung hình</p>
+              <h2 id="scan-camera-title">Quét QR đơn hàng</h2>
+              <p>Đưa mã vào khung, giữ thiết bị ổn định.</p>
             </div>
           </div>
-          <div className="relative h-52 overflow-hidden rounded-2xl bg-slate-900">
+          <div
+            className={`${styles.preview} ${cameraOn ? styles.previewActive : ""}`}
+          >
             <video
               ref={video}
               playsInline
               muted
-              className={`h-full w-full object-cover ${active ? "block" : "hidden"}`}
+              aria-label="Hình ảnh camera quét QR"
+              hidden={cameraState !== "scanning"}
             />
-            {!active && (
-              <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-slate-300">
-                <CameraOff size={37} className="text-emerald-300" />
-                <p className="text-sm font-semibold">Camera chưa được bật</p>
-                <p className="max-w-52 text-xs leading-5 text-slate-400">
-                  Nhấn nút bên dưới để bắt đầu quét mã
-                </p>
+            {cameraState !== "scanning" && (
+              <div className={styles.cameraPlaceholder}>
+                {cameraState === "requesting" ? (
+                  <LoaderCircle
+                    size={28}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <CameraOff size={28} aria-hidden="true" />
+                )}
+                <span role="status">
+                  {cameraState === "requesting"
+                    ? "Đang chờ quyền camera…"
+                    : "Camera đang tắt"}
+                </span>
               </div>
             )}
-            {active && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-[18%_25%] rounded-2xl border-[3px] border-emerald-400/80 shadow-[0_0_0_999px_#020b1430]"
-              />
+            {cameraState === "scanning" && (
+              <>
+                <span className={styles.scanFrame} aria-hidden="true" />
+                <span className={styles.scanHint}>
+                  Đang quét · Căn mã QR trong khung
+                </span>
+              </>
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => (active ? stop() : void start())}
-            className={`mt-4 w-full ${active ? "gp-secondary-button" : "gp-primary-button"}`}
-          >
-            {active ? <CameraOff size={18} /> : <Camera size={18} />}
-            {active ? "Tắt camera" : "Bật camera quét mã"}
-          </button>
-          <label className="gp-secondary-button mt-3 flex w-full cursor-pointer items-center justify-center gap-2 text-center">
-            <ScanLine size={18} aria-hidden="true" /> Quét QR từ ảnh
+          <div className={styles.cameraActions}>
+            <button
+              type="button"
+              className={styles.primary}
+              disabled={busy !== null}
+              onClick={() => {
+                if (cameraOn) stopCamera();
+                else {
+                  setError("");
+                  void startCamera((value) => void lookup(value));
+                }
+              }}
+            >
+              {cameraOn ? (
+                <CameraOff size={18} aria-hidden="true" />
+              ) : (
+                <Camera size={18} aria-hidden="true" />
+              )}
+              {cameraState === "requesting"
+                ? "Hủy bật camera"
+                : cameraState === "scanning"
+                  ? "Tắt camera"
+                  : "Bật camera"}
+            </button>
+            <button
+              type="button"
+              className={styles.secondary}
+              disabled={busy !== null}
+              onClick={() => {
+                stopCamera();
+                fileInput.current?.click();
+              }}
+            >
+              <ImagePlus size={18} aria-hidden="true" /> Chọn ảnh QR
+            </button>
             <input
+              ref={fileInput}
               type="file"
               accept="image/*"
               className="sr-only"
-              disabled={busy}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
+              tabIndex={-1}
+              aria-label="Chọn ảnh mã QR"
+              disabled={busy !== null}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
                 void scanPhoto(file);
               }}
             />
-          </label>
-          <p className="gp-muted mt-3 text-center text-xs">
-            Camera yêu cầu HTTPS hoặc localhost. Bạn cũng có thể chọn ảnh QR hoặc nhập mã thủ công.
-            Ảnh được xử lý ngay trên thiết bị, không tải lên máy chủ.
+          </div>
+          <p className={styles.privacy}>
+            Camera chỉ bật khi bạn chọn. Ảnh được đọc trên thiết bị, không tải
+            lên máy chủ.
           </p>
+          {cameraError && (
+            <div className={`${styles.feedback} ${styles.error}`} role="alert">
+              <AlertCircle size={18} aria-hidden="true" />
+              <p>{cameraError}</p>
+            </div>
+          )}
         </section>
-        <section className="gp-card p-4" aria-label="Tra cứu thủ công">
-          <div className="mb-5 flex items-center gap-3">
-            <span className="gp-heading-icon">
-              <Search size={21} />
+        <section className={styles.card} aria-labelledby="scan-manual-title">
+          <div className={styles.sectionHeading}>
+            <span className={styles.icon}>
+              <Search size={20} aria-hidden="true" />
             </span>
             <div>
-              <h2 className="font-extrabold">Nhập mã thủ công</h2>
-              <p className="gp-muted">Không cần bật camera</p>
+              <h2 id="scan-manual-title">Nhập mã đơn</h2>
+              <p>Dùng khi không tiện quét QR.</p>
             </div>
           </div>
           <form
-            onSubmit={(event) => {
-              event.preventDefault();
+            onSubmit={(e) => {
+              e.preventDefault();
               void lookup(code);
             }}
           >
-            <label className="gp-label" htmlFor="shipper-order-code">
-              Mã đơn hàng
+            <label className={styles.label} htmlFor="shipper-order-code">
+              Mã đơn đầy đủ
             </label>
-            <input
-              id="shipper-order-code"
-              className="gp-input"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              autoComplete="off"
-              placeholder="Nhập mã đơn được phân công"
-            />
+            <div className={styles.inputWrap}>
+              <input
+                ref={codeInput}
+                id="shipper-order-code"
+                value={code}
+                disabled={busy !== null}
+                onChange={(e) => setCode(e.target.value)}
+                maxLength={128}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                enterKeyHint="search"
+                aria-describedby="scan-code-hint"
+                placeholder="Nhập hoặc dán mã đơn hàng"
+              />
+              {code && (
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  aria-label="Xóa mã đã nhập"
+                  onClick={() => {
+                    setCode("");
+                    setError("");
+                    clearCameraError();
+                    codeInput.current?.focus();
+                  }}
+                >
+                  <X size={17} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <p id="scan-code-hint" className={styles.hint}>
+              Sao chép mã đầy đủ từ đơn được phân công.
+            </p>
             <button
-              disabled={busy}
               type="submit"
-              className="gp-primary-button mt-4 w-full"
+              className={styles.primary}
+              disabled={busy !== null || !code.trim()}
             >
-              {busy ? (
-                <LoaderCircle size={17} className="animate-spin" />
-              ) : (
-                <Search size={17} />
-              )}{" "}
-              Tra cứu đơn hàng
+              <Search size={18} aria-hidden="true" /> Tra cứu đơn hàng
             </button>
           </form>
-          {error && (
-            <div role="alert" className="gp-alert mt-4">
-              <AlertCircle size={18} />
-              {error}
+          {(feedback || busy) && (
+            <div
+              className={`${styles.feedback} ${feedback ? styles.error : ""}`}
+              role={feedback ? "alert" : "status"}
+            >
+              {feedback ? (
+                <AlertCircle size={18} aria-hidden="true" />
+              ) : (
+                <LoaderCircle
+                  size={18}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
+              )}
+              <p>
+                {feedback ||
+                  (busy === "photo"
+                    ? "Đang đọc ảnh QR…"
+                    : "Đang tra cứu đơn hàng…")}
+              </p>
+              {busy && (
+                <button
+                  type="button"
+                  className={styles.cancel}
+                  onClick={cancel}
+                >
+                  Hủy
+                </button>
+              )}
             </div>
           )}
-          <div className="mt-6 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
-            <p className="flex items-center gap-2 text-sm font-extrabold text-emerald-900">
-              <ShieldCheck size={18} /> Bảo mật đơn hàng
-            </p>
-            <p className="mt-2 text-xs leading-6 text-emerald-900/80">
-              Bạn chỉ có thể tra cứu những đơn đã được hệ thống phân công. Mã
-              của người khác sẽ không hiển thị thông tin khách hàng.
-            </p>
-          </div>
+          <p className={styles.scope}>
+            <ShieldCheck size={17} aria-hidden="true" /> Chỉ hiển thị đơn được
+            phân công cho bạn. Tra cứu không thay đổi trạng thái đơn.
+          </p>
         </section>
       </div>
       {result && !mapOrder && (
         <Modal
           title="Chi tiết đơn tra cứu"
-          description={`Mã #${result.order_id.slice(0, 8)}`}
+          description={`Đơn #${result.order_id.slice(0, 8)}`}
           icon={ClipboardList}
           onClose={() => setResult(null)}
           footer={
@@ -348,7 +420,10 @@ export default function ScanScreen() {
               <button
                 type="button"
                 className="gp-secondary-button"
-                onClick={() => setResult(null)}
+                onClick={() => {
+                  setResult(null);
+                  codeInput.current?.focus();
+                }}
               >
                 Đóng
               </button>
@@ -357,40 +432,61 @@ export default function ScanScreen() {
                 className="gp-primary-button"
                 onClick={() => setMapOrder(result.order_id)}
               >
-                <Navigation2 size={16} /> Bản đồ
+                <Navigation2 size={17} aria-hidden="true" /> Bản đồ
               </button>
             </>
           }
         >
-          <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#f6faf7] p-4">
-            <span className="text-sm font-bold text-slate-600">
-              Trạng thái giao hàng
-            </span>
+          <div className={styles.resultStatus}>
+            <span>Trạng thái giao hàng</span>
             <StatusBadge status={result.status} />
           </div>
-          <dl className="mt-3">
-            <InfoRow icon={ClipboardList} label="Mã đơn đầy đủ">
-              {result.order_id}
-            </InfoRow>
-            <InfoRow icon={MapPin} label="Khách hàng & địa chỉ giao">
-              {result.customer_name}
-              <p className="gp-muted mt-1 font-normal">
-                {result.delivery_address || "Chưa có địa chỉ giao hàng"}
-              </p>
-            </InfoRow>
-            <InfoRow icon={Wallet} label="Giá trị đơn">
-              {money(result.total_amount)}
-            </InfoRow>
+          <dl className={styles.resultDetails}>
+            <div>
+              <dt>Mã đơn đầy đủ</dt>
+              <dd className={styles.fullCode}>{result.order_id}</dd>
+            </div>
+            <div>
+              <dt>
+                <MapPin size={16} aria-hidden="true" /> Khách hàng & địa chỉ
+                giao
+              </dt>
+              <dd>
+                {result.customer_name}
+                <p>{result.delivery_address || "Chưa có địa chỉ giao hàng"}</p>
+              </dd>
+            </div>
+            <div>
+              <dt>Giá trị đơn</dt>
+              <dd>{money(result.total_amount)}</dd>
+            </div>
           </dl>
+          <p className={styles.hint}>
+            Giá trị đơn không phải xác nhận số tiền đã thu.
+          </p>
+          {result.store_id && (
+            <Link
+              className={styles.contactLink}
+              prefetch={false}
+              href={orderSupportHref(
+                result.order_id,
+                result.store_id,
+                `/scan?orderId=${result.order_id}`,
+              )}
+            >
+              <MessageCircle size={17} />
+              Nhắn về đơn này
+            </Link>
+          )}
         </Modal>
       )}
       {mapOrder && (
         <DeliveryMapPanel
+          key={mapOrder}
           orderId={mapOrder}
-          onClose={() => {
-            setMapOrder(null);
-            setResult(null);
-          }}
+          statusVersion={result?.status}
+          returnTo={`/scan?orderId=${mapOrder}`}
+          onClose={() => setMapOrder(null)}
         />
       )}
     </ShipperShell>

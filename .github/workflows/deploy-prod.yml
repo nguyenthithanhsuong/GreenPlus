@@ -29,13 +29,18 @@ jobs:
           set -euo pipefail
           latest="$(git rev-parse HEAD)"
           test "$VERIFIED_SHA" = "$latest" || { echo 'CI passed for an outdated commit; not promoting it.'; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify required cutover evidence for this candidate
+        run: npm run cutover:check
       - name: Authenticate to GHCR
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Confirm ALL three images exist for CI-verified SHA
+      - name: Confirm all four portal images exist for CI-verified SHA
         shell: bash
         env:
           VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
@@ -43,7 +48,7 @@ jobs:
           set -euo pipefail
           repo="${GITHUB_REPOSITORY,,}"
           tag="sha-${VERIFIED_SHA}"
-          for app in admin client shipper; do
+          for app in admin manager client shipper; do
             docker manifest inspect "ghcr.io/${repo}/web-${app}:${tag}" >/dev/null
             echo "PASS web-${app}:${tag} exists"
           done
@@ -53,6 +58,7 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
           VERCEL_PROJECT_ADMIN: ${{ vars.VERCEL_PROJECT_ADMIN }}
+          VERCEL_PROJECT_MANAGER: ${{ vars.VERCEL_PROJECT_MANAGER }}
           VERCEL_PROJECT_CLIENT: ${{ vars.VERCEL_PROJECT_CLIENT }}
           VERCEL_PROJECT_SHIPPER: ${{ vars.VERCEL_PROJECT_SHIPPER }}
           GITHUB_SHA: ${{ github.event.workflow_run.head_sha }}

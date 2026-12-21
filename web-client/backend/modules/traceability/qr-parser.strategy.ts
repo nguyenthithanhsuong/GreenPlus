@@ -3,6 +3,8 @@ import { AppError } from "../../core/errors";
 export type ParsedQrPayload = {
   productId: string;
   batchId: string;
+  checksum: string | null;
+  version: string | null;
 };
 
 export interface QrParseStrategy {
@@ -16,11 +18,11 @@ class QueryStringQrParseStrategy implements QrParseStrategy {
     const productId = params.get("product_id")?.trim() ?? "";
     const batchId = params.get("batch_id")?.trim() ?? "";
 
-    if (!productId || !batchId) {
+    if (rawQr.length > 2048 || !productId || !batchId || ["product_id", "batch_id", "checksum", "v"].some(k => params.getAll(k).length > 1)) {
       throw new AppError("QR code must contain product_id and batch_id", 400);
     }
 
-    return { productId, batchId };
+    return { productId, batchId, checksum:params.get("checksum"), version:params.get("v") };
   }
 }
 

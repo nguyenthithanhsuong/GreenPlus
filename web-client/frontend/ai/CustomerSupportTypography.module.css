@@ -1,0 +1,56 @@
+/* Page headings opt in without changing shared Customer header defaults. */
+.page > div > header h1 {
+  font-size: var(--gp-customer-type-support-page-size);
+  font-weight: var(--gp-customer-type-heading-weight);
+}
+
+@media (max-width: 640px) {
+  .page > div > header h1 {
+    font-size: var(--gp-customer-type-support-page-compact-size);
+  }
+}
+
+/* These rules apply only to the customer wrapper around LiveSupportView. */
+.live :global(.gp-live-support) {
+  font-size: var(--gp-customer-type-support-body-size);
+}
+
+.live :global(.gp-live-support) :global(.font-semibold) {
+  font-weight: var(--gp-customer-type-label-weight);
+}
+
+.live :global(.gp-live-support) :global(.font-bold) {
+  font-weight: var(--gp-customer-type-button-weight);
+}
+
+.live :global(.gp-live-support) > header h2 {
+  font-size: var(--gp-customer-type-support-section-size);
+  font-weight: var(--gp-customer-type-heading-weight);
+}
+
+.live :global(.gp-live-support) :global(.text-sm) {
+  font-size: var(--gp-customer-type-support-body-size);
+}
+
+.live :global(.gp-live-support) p:global(.text-base) {
+  font-size: var(--gp-customer-type-support-body-size);
+}
+
+.live :global(.gp-live-support) span:global(.text-base) {
+  font-size: var(--gp-customer-type-support-thread-size);
+  font-weight: var(--gp-customer-type-label-weight);
+}
+
+.live :global(.gp-live-support) button > span:global(.text-sm),
+.live :global(.gp-live-support) article > p:first-child {
+  font-size: var(--gp-customer-type-support-meta-size);
+}
+
+.live :global(.gp-live-support) article > p:first-child {
+  font-weight: var(--gp-customer-type-label-weight);
+}
+
+/* Preserve 16px shared support inputs while adopting the Customer scale. */
+.live :global(.gp-live-support) input:global(.text-base) {
+  font-size: var(--gp-customer-type-size-16);
+}

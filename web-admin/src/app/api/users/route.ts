@@ -8,6 +8,10 @@ import {
   assertEmployeeRoleId,
 } from "../../../../backend/core/manager-scope";
 import { createServiceRoleSupabaseClient } from "../../../../backend/core/supabase";
+import { controlPlaneDb } from "../../../../backend/core/identity-db";
+import { syncCanonicalControl } from "../../../../backend/core/canonical-control-sync";
+import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { canonicalAction } from "../../../../../packages/supabase-shared/src/canonical-request.mjs";
 import { AppError } from "../../../../backend/core/errors";
 import type { UserSummary } from "../../../../backend/modules/users/user-management.types";
 import {
@@ -52,7 +56,50 @@ export const GET = withSentry(async (request: Request) => {
     if (!scopedStores.length) {
       items = [];
     } else {
-      const db = createServiceRoleSupabaseClient();
+      const docker = selectBackend() === "docker-multitenant";
+      // Docker: identity/control-plane rows come from canonical gp_control;
+      // orders/deliveries live in tenant databases and are read through the
+      // session-authorized canonical Admin actions (per store, gateway RBAC).
+      const db = docker ? controlPlaneDb() : createServiceRoleSupabaseClient();
+      const tenantRelationships = async (
+        table: "orders" | "deliveries",
+      ): Promise<Array<Record<string, string>>> => {
+        const rows: Array<Record<string, string>> = [];
+        for (const storeId of scopedStores) {
+          let result: unknown;
+          try {
+            result = await canonicalAction(request, "admin", storeId)(
+              table === "orders" ? "admin-orders" : "admin-deliveries",
+              {},
+            );
+          } catch (error) {
+            const status = Number((error as { status?: number })?.status);
+            throw new AppError(
+              "Failed to load store relationship data",
+              [401, 403, 404].includes(status) ? status : 503,
+            );
+          }
+          if (!Array.isArray(result))
+            throw new AppError("Invalid Docker relationship response", 503);
+          // Canonical actions cap at 500 rows; fail closed rather than
+          // silently dropping users from large stores.
+          if (result.length >= 500)
+            throw new AppError(
+              "Too many store-related records; use narrower store scope",
+              503,
+            );
+          for (const row of result as Array<Record<string, unknown>>) {
+            const userId = table === "orders" ? row.user_id : row.employee_id;
+            if (typeof userId === "string" && userId)
+              rows.push(
+                table === "orders"
+                  ? { user_id: userId, store_id: storeId }
+                  : { employee_id: userId, store_id: storeId },
+              );
+          }
+        }
+        return rows;
+      };
       // Membership covers staff, deliveries cover assigned shippers, and orders
       // cover customers even when users.store_id is null (global user record).
       // All four lookups are filtered by store BEFORE user identities are loaded.
@@ -65,6 +112,8 @@ export const GET = withSentry(async (request: Request) => {
         orderColumn: string,
         onlyActive = false,
       ): Promise<Array<Record<string, string>>> => {
+        if (docker && (table === "orders" || table === "deliveries"))
+          return tenantRelationships(table);
         const rows: Array<Record<string, string>> = [];
         for (let page = 0; page < 80; page++) {
           const from = page * 500;
@@ -280,7 +329,7 @@ export const POST = withSentry(async (request: Request) => {
   });
 
   if (actor.role === "manager" && body.storeId && body.roleId) {
-    const { error } = await createServiceRoleSupabaseClient()
+    const { error } = await controlPlaneDb()
       .from("store_members")
       .upsert(
         {
@@ -297,6 +346,11 @@ export const POST = withSentry(async (request: Request) => {
         503,
       );
   }
+  await syncCanonicalControl(request, {
+    userId: created.user_id,
+    storeId: body.storeId ?? created.store_id,
+    roleId: created.role_id,
+  });
 
   logger.info("Create user success", {
     userId: created.user_id,

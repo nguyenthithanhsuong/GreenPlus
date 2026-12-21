@@ -152,6 +152,7 @@ mobile/*-twa/assetlinks.generated.json
 
 # Docker three-tier demo secrets
 docker/three-tier/.env
+docker/three-tier/demo-credentials.json
 
 # Local database exports must not be committed.
 backup_data.sql
@@ -161,3 +162,4 @@ backups/
 # Root-managed diagnostics and incremental build artifacts
 artifacts/
 .cache/
+.greenplus/

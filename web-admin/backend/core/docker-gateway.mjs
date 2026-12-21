@@ -4,6 +4,8 @@
  * Remote access requires BOTH an HTTPS allowlisted hostname and an Access
  * service token. This does not turn the demo gateway into a production backend.
  */
+import { selectBackend } from "../../../packages/supabase-shared/src/backend-provider.mjs";
+
 const KEY_BYTES = 32;
 
 export class DockerGatewayError extends Error {
@@ -17,6 +19,7 @@ export class DockerGatewayError extends Error {
 export function dockerGatewayConfiguration(env = process.env) {
   const unavailable = (reason) => ({ configured: false, reason });
   if (env.GREENPLUS_TENANCY_DEMO !== "true") return unavailable("Docker tenancy is disabled");
+  if (selectBackend(env) !== "supabase-online") return unavailable("Catalog lab is disabled in Canonical Docker mode");
   const key = env.GREENPLUS_DOCKER_GATEWAY_KEY ?? "";
   if (Buffer.byteLength(key) < KEY_BYTES) return unavailable("Docker gateway key is missing or too short");
   const address = env.GREENPLUS_DOCKER_GATEWAY_URL;

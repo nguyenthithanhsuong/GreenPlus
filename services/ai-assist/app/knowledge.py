@@ -3,16 +3,19 @@ import re
 import unicodedata
 from functools import lru_cache
 from .schemas import ChatRequest
-from .llm import grounded_reply, casual_reply
+from .llm import grounded_reply
 
 FALLBACK = "Mình chưa tìm được thông tin đã được cửa hàng xác nhận về nội dung này. Mình có thể chuyển bạn tới nhân viên hỗ trợ."
 FALLBACK_EN = "I couldn't find verified store information for this question. I can refer you to store support."
 
 # Reject matches based only on common suffixes such as "hàng" in "khách hàng".
-STOP_WORDS = frozenset("toi ban minh cua la co khong va cho voi trong nhu nao the nao duoc gi ve hoi hay mot may den khi nhu the ra sao tai nhung cac thuong ban hay shop greenplus hang khach minh chinh sach quy dinh".split())
+STOP_WORDS = frozenset("toi ban minh cua la co khong va cho voi trong nhu nao the nao duoc gi ve hoi hay mot may den khi nhu the ra sao tai nhung cac thuong ban hay shop greenplus hang khach minh chinh sach quy dinh can kiem truoc".split())
+STOP_WORDS = STOP_WORDS | frozenset(
+    "dang hien hien_tai".split()
+)
 
 def key_terms(text: str) -> set[str]:
-    return {term for term in re.findall(r"[a-z0-9]+", normalized(text))
+    return {term for term in re.findall(r"[a-z0-9_]+", canonical(text))
             if len(term) >= 2 and term not in STOP_WORDS}
 
 def relevant_question(query: str, faq_question: str, score: float) -> bool:
@@ -20,6 +23,11 @@ def relevant_question(query: str, faq_question: str, score: float) -> bool:
     faq = key_terms(faq_question)
     overlap = q & faq
     if not overlap:
+        return False
+    if any(word in q and word not in faq for word in ("huy", "xoa", "khoa", "rut")):
+        return False
+    intents = re.findall(r"\b(?:hoan tien|doi tra|phi giao|han su dung|mat khau|thanh toan|mo cua|dong cua)\b", canonical(query))
+    if any(intent not in canonical(faq_question) for intent in intents):
         return False
     # Two shared content terms are a good minimum for ordinary questions.
     # A single exact distinctive word can be used only for very short questions
@@ -31,6 +39,13 @@ def relevant_question(query: str, faq_question: str, score: float) -> bool:
 def normalized(text: str) -> str:
     plain = unicodedata.normalize("NFD", text.casefold())
     return "".join(ch for ch in plain if unicodedata.category(ch) != "Mn").replace("đ", "d")
+
+
+def canonical(text: str) -> str:
+    value = normalized(text)
+    for pattern, replacement in [(r"\b(?:phi ship|cuoc ship|cuoc van chuyen|phi van chuyen)\b", "phi giao"), (r"\b(?:shipper|tai xe|nguoi giao hang|nhan vien giao hang)\b", "nguoi giao"), (r"\b(?:han dung|ngay het han)\b", "han su dung"), (r"\b(?:tra lai tien|refund)\b", "hoan tien"), (r"\b(?:tra lai|doi hang)\b", "doi tra"), (r"\b(?:password|mat ma)\b", "mat khau"), (r"\bnhan hang\b", "nhan_hang")]:
+        value = re.sub(pattern, replacement, value)
+    return value
 
 
 def smalltalk(text: str) -> str | None:
@@ -48,29 +63,6 @@ def smalltalk(text: str) -> str | None:
 
 
 
-BUSINESS_HINTS = (
-    "cua hang", "san pham", "don hang", "don cua", "doi tra", "doi hang", "tra hang",
-    "hoan tien", "khuyen mai", "giam gia", "gia ban", "bao gia", "shipper", "giao hang",
-    "van chuyen", "thanh toan", "phi", "chinh sach", "quy dinh", "dieu kien", "ton kho",
-    "hang hoa", "mua hang", "gio hang", "chi nhanh", "hoa don", "hoan don", "ma don",
-    "voucher", "loyalty", "tich diem", "khieu nai", "bao hanh", "hoan tra", "auth",
-    "nhan vien", "quan ly", "manager", "admin", "greenplus a", "greenplus b",
-    "nguyen lieu", "cong thuc", "thuc don", "dinh duong", "lo hang", "han su dung",
-    "bao mat", "tai khoan", "dang nhap", "dat hang", "bao cao", "du bao", "phan quyen",
-    "order", "orders", "store", "opening hours", "hours", "shipping", "delivery",
-    "payment", "refund", "price", "inventory", "return", "purchase", "schedule",
-    "database", "customer account", "track package",
-)
-
-
-def business_question(body: ChatRequest) -> bool:
-    combined = normalized(body.question)
-    # An elliptical question after a business turn must keep the earlier safety classification.
-    if len(body.question) < 70 and body.history:
-        previous = next((turn.content for turn in reversed(body.history) if turn.role == "user"), "")
-        if previous:
-            combined += " " + normalized(previous)
-    return any(re.search(r"(?<!\w)" + re.escape(hint) + r"(?!\w)", combined) for hint in BUSINESS_HINTS)
 
 def retrieval_question(body: ChatRequest) -> str:
     """Attach last user turn to short elliptical follow-ups, never cross actor/store boundaries."""
@@ -104,7 +96,7 @@ def fast_faq_sources(query, knowledge):
         score = 0.65 * len(common) / max(1, len(terms)) + 0.35 * len(common) / max(1, len(title_terms))
         if normalized(query).strip() == normalized(item.question).strip():
             score = 1.0
-        if len(common) >= 2 or (min(len(terms), len(title_terms)) <= 1 and score >= 0.9):
+        if normalized(query).strip() == normalized(item.question).strip() or (relevant_question(query,item.question,score) and (len(common) >= 2 or (min(len(terms), len(title_terms)) <= 1 and score >= 0.9))):
             matches.append((round(score, 4), index))
     return sorted(matches, key=lambda pair: (-pair[0], pair[1]))
 
@@ -113,11 +105,11 @@ def ranked_sources(query, knowledge, store_id=""):
     if not knowledge:
         return []
     # Include store_id AND approved text in the cache key: no cross-tenant reuse.
-    documents = tuple((item.question + " ") * 3 + item.answer[:1800] for item in knowledge)
+    documents = tuple((canonical(item.question) + " ") * 4 + canonical(item.answer[:1000]) for item in knowledge)
     try:
         from sklearn.metrics.pairwise import cosine_similarity
         vectorizer, matrix = _cached_index(str(store_id), documents)
-        scores = cosine_similarity(vectorizer.transform([query]), matrix)[0]
+        scores = cosine_similarity(vectorizer.transform([canonical(query)]), matrix)[0]
     except ValueError:
         return []
     return sorted(((float(score), index) for index, score in enumerate(scores)), reverse=True)
@@ -144,10 +136,6 @@ async def answer(body: ChatRequest):
         return {"answer": greeting, "sources": [], "confidence": 0.0, "mode": "smalltalk", "level": level, "handoff": False}
 
     if not body.knowledge:
-        if level == "high" and not business_question(body):
-            general = await casual_reply(body.question, history=body.history, locale=body.locale)
-            if general:
-                return {"answer": general, "sources": [], "confidence": 0.0, "mode": "llm_general", "level": level, "handoff": False}
         return {"answer": ("No approved store articles are available. Please contact store support." if english
                           else "Cửa hàng chưa có tài liệu phù hợp được duyệt. Vui lòng liên hệ nhân viên hỗ trợ để xác nhận thông tin."),
                 "sources": [], "confidence": 0.0, "mode": "no_verified_knowledge", "level": level, "handoff": True}
@@ -159,20 +147,16 @@ async def answer(body: ChatRequest):
     else:
         ranked = ranked_sources(query, body.knowledge, body.store_id)
         qualified = [(score, index) for score, index in ranked
-                     if score >= 0.145 and relevant_question(query, body.knowledge[index].question, score)]
+                     if score >= 0.145 and (canonical(query).strip() == canonical(body.knowledge[index].question).strip() or relevant_question(query, body.knowledge[index].question, score))]
     score, best = qualified[0] if qualified else (0.0, 0)
     if not qualified:
-        if level == "high" and not business_question(body):
-            general = await casual_reply(body.question, history=body.history, locale=body.locale)
-            if general:
-                return {"answer": general, "sources": [], "confidence": 0.0, "mode": "llm_general", "level": level, "handoff": False}
         return {"answer": FALLBACK_EN if english else FALLBACK, "sources": [],
                 "confidence": round(ranked[0][0], 4) if ranked else 0.0,
                 "mode": "no_verified_match", "level": level, "handoff": True}
 
     matched = body.knowledge[best]
     relevant = [body.knowledge[index] for value, index in qualified[:3]
-                if value >= max(0.15, score * 0.55)]
+                if index == best or value >= max(0.15, score * 0.55)]
 
     if level == "low":
         return {"answer": matched.answer, "sources": [matched.id], "confidence": round(score, 4),
@@ -181,19 +165,19 @@ async def answer(body: ChatRequest):
     if level == "medium":
         # Local-only RAG: rank approved FAQs, then produce an explicit, bounded
         # natural-language wrapper. No external provider/LLM, no unsupported facts.
-        lead = "According to the store's approved information: " if english else "Theo thông tin cửa hàng đã duyệt: "
-        return {"answer": lead + matched.answer, "sources": [matched.id],
+        return {"answer": matched.answer.strip(), "sources": [matched.id],
                 "confidence": round(score, 4), "mode": "rag_local", "level": level, "handoff": False}
 
     # High is the only level allowed to send bounded approved FAQ text online.
-    generated = await grounded_reply(body.question, matched.answer, history=body.history,
+    generated = await grounded_reply(body.question, matched.answer,
         sources=[{"question": entry.question, "answer": entry.answer} for entry in relevant], locale=body.locale)
     if generated == "__NOT_GROUNDED__":
         return {"answer": FALLBACK_EN if english else FALLBACK, "sources": [],
                 "confidence": round(score, 4), "mode": "no_verified_match", "level": level, "handoff": True}
-    return {"answer": generated or matched.answer,
-            "sources": [entry.id for entry in relevant] if generated else [matched.id],
+    selected = next((entry for entry in relevant if generated and generated == entry.answer.strip()), None)
+    return {"answer": selected.answer.strip() if selected else matched.answer,
+            "sources": [selected.id if selected else matched.id],
             "confidence": round(score, 4),
-            "mode": "hybrid_rag_llm" if generated else "retrieval",
+            "mode": "hybrid_rag_llm" if selected else "retrieval",
             "level": level, "handoff": False,
-            "degraded": generated is None}
+            "degraded": selected is None}

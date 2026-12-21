@@ -70,14 +70,19 @@ export class ProductRepository {
     return (data as ProductRow | null) ?? null;
   }
 
-  /** Sellable stock in this store only; never include expired or sold-out batches. */
-  async getSellableStockMap(
+  /** Sellable stock & nearest expiry in this store only; never include expired or sold-out batches. */
+  async getSellableStockSummaryMap(
     productIds: string[],
     storeId: string,
-  ): Promise<Map<string, number>> {
+  ): Promise<
+    Map<string, { availableQuantity: number; nearestExpireDate: string | null }>
+  > {
     if (productIds.length === 0) return new Map();
 
-    const result = new Map<string, number>();
+    const result = new Map<
+      string,
+      { availableQuantity: number; nearestExpireDate: string | null }
+    >();
     // Same embedded inventory source and store filter as the product-detail API.
     // Paging avoids silently treating products beyond PostgREST's row cap as sold out.
     for (let i = 0; i < productIds.length; i += 50) {
@@ -110,12 +115,41 @@ export class ProductRepository {
           }, 0);
           if (!isSellableBatch(batch.status, batch.expire_date, available))
             continue;
-          result.set(productId, (result.get(productId) ?? 0) + available);
+          const expireDate = batch.expire_date
+            ? String(batch.expire_date)
+            : null;
+          const existing = result.get(productId);
+          const nearestExpireDate =
+            existing?.nearestExpireDate && expireDate
+              ? expireDate < existing.nearestExpireDate
+                ? expireDate
+                : existing.nearestExpireDate
+              : (existing?.nearestExpireDate ?? expireDate);
+          result.set(productId, {
+            availableQuantity: (existing?.availableQuantity ?? 0) + available,
+            nearestExpireDate,
+          });
         }
         if (batches.length < 1000) break;
         offset += 1000;
       }
     }
+    return result;
+  }
+
+  /** Sellable stock in this store only; never include expired or sold-out batches. */
+  async getSellableStockMap(
+    productIds: string[],
+    storeId: string,
+  ): Promise<Map<string, number>> {
+    const summaryMap = await this.getSellableStockSummaryMap(
+      productIds,
+      storeId,
+    );
+    const result = new Map<string, number>();
+    summaryMap.forEach((entry, productId) => {
+      result.set(productId, entry.availableQuantity);
+    });
     return result;
   }
 
@@ -235,6 +269,60 @@ export class ProductRepository {
     });
 
     return supplierMap;
+  }
+
+  async getReviewSummaryMap(
+    productIds: string[],
+  ): Promise<Map<string, { average: number | null; count: number }>> {
+    const summaryMap = new Map<
+      string,
+      { average: number | null; count: number }
+    >();
+    if (productIds.length === 0) {
+      return summaryMap;
+    }
+
+    try {
+      const accum = new Map<string, { sum: number; count: number }>();
+
+      for (let i = 0; i < productIds.length; i += 50) {
+        const chunk = productIds.slice(i, i + 50);
+        const { data, error } = await supabaseServer
+          .from("reviews")
+          .select("product_id,rating")
+          .in("product_id", chunk);
+
+        if (error) {
+          return summaryMap;
+        }
+
+        (data ?? []).forEach((row) => {
+          const productId = row.product_id ? String(row.product_id) : "";
+          const rating = Number(row.rating);
+          if (!productId || !Number.isFinite(rating) || rating <= 0) {
+            return;
+          }
+          const current = accum.get(productId) ?? { sum: 0, count: 0 };
+          current.sum += rating;
+          current.count += 1;
+          accum.set(productId, current);
+        });
+      }
+
+      accum.forEach((entry, productId) => {
+        summaryMap.set(productId, {
+          average:
+            entry.count > 0
+              ? Math.round((entry.sum / entry.count) * 10) / 10
+              : null,
+          count: entry.count,
+        });
+      });
+    } catch {
+      return summaryMap;
+    }
+
+    return summaryMap;
   }
 
   async getLatestPriceForProduct(

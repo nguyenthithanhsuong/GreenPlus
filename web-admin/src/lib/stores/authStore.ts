@@ -46,7 +46,7 @@ export const useAuthStore = create<AuthState>()(
       clearAuth: () => set({ session: null, user: null, initialized: true }),
     }),
     {
-      name: "gp_admin_auth",
+      name: process.env.NEXT_PUBLIC_STAFF_SURFACE === "manager" ? "gp_manager_auth" : "gp_admin_auth",
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         session: state.session,

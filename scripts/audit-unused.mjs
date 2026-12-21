@@ -17,7 +17,7 @@ const codeExtensions = new Set(['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.
 const textExtensions = new Set([...codeExtensions, '.json', '.yaml', '.yml', '.toml', '.md', '.mdx', '.css', '.scss', '.html', '.sh', '.ps1', '.py', '.dart', '.sql']);
 const extensions = ['.ts', '.tsx', '.mts', '.js', '.jsx', '.mjs', '.cjs', '.json', '.css', '.scss'];
 const specialNextFiles = /^(?:page|layout|route|loading|error|global-error|not-found|default|template|head|instrumentation|middleware|sitemap|robots|manifest|icon|apple-icon|opengraph-image|twitter-image)\.(?:[cm]?[jt]sx?|json)$/;
-const appPrefixes = ['web-admin', 'web-client', 'web-shipper'];
+const appPrefixes = ['web-admin', 'web-manager', 'web-client', 'web-shipper'];
 const normalize = v => v.split(sep).join('/');
 
 export async function listRepoFiles(root) {

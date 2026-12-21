@@ -1,4 +1,4 @@
-# Optional override: connect the containerized Admin to the existing three-tier
+# Optional override: connect the containerized staff portals to the existing three-tier
 # gateway over Docker's private network. NEVER publish DB/PostgREST ports.
 # Usage through: node scripts/three-tier-app-stack.mjs up
 services:
@@ -11,7 +11,17 @@ services:
       GREENPLUS_DOCKER_INTERNAL_ENABLED: "true"
       GREENPLUS_DOCKER_GATEWAY_URL: http://gateway:4100
       # Provided by the orchestrator as an ephemeral process env var, NOT .env.
-      GREENPLUS_DOCKER_GATEWAY_KEY: ${GREENPLUS_DOCKER_GATEWAY_KEY:?Use docker:three-tier:apps:up}
+      GREENPLUS_DOCKER_GATEWAY_KEY: ${GREENPLUS_DOCKER_GATEWAY_KEY:?Use node scripts/three-tier-app-stack.mjs up --lab}
+  web-manager:
+    networks:
+      - default
+      - greenplus_tenancy
+    environment:
+      GREENPLUS_TENANCY_DEMO: "true"
+      GREENPLUS_DOCKER_INTERNAL_ENABLED: "true"
+      GREENPLUS_DOCKER_GATEWAY_URL: http://gateway:4100
+      # Provided by the orchestrator as an ephemeral process env var, NOT .env.
+      GREENPLUS_DOCKER_GATEWAY_KEY: ${GREENPLUS_DOCKER_GATEWAY_KEY:?Use node scripts/three-tier-app-stack.mjs up --lab}
 networks:
   greenplus_tenancy:
     name: greenplus-three-tier_default

@@ -1,3 +1,4 @@
+import { isStaffRole, staffCookieName } from "@/lib/staff-surface";
 import { readBoundedJson } from "../../../../../../packages/ai-core/response.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
@@ -6,10 +7,12 @@ import { authFacade } from "../../../../../backend/modules/admin-auth/facades/au
 import { AuthRepository as AdminAuthRepository } from "../../../../../backend/modules/admin-auth/auth.repository";
 import { logger } from "@/lib/logger";
 
-const ALLOWED_ROLES = new Set(["admin", "manager", "employee"]);
+
 
 export const POST = withSentry(
   async (request) => {
+    const origin = request.headers.get("origin");
+    if (origin && origin !== new URL(request.url).origin) return NextResponse.json({error:"Invalid origin"},{status:403});
     const start = Date.now();
     const body = await readBoundedJson(request,{maxBytes:8192}).catch(error=>{
       throw new AppError(error instanceof Error?error.message:"Invalid JSON",Number(error?.status) || 400);
@@ -26,7 +29,7 @@ export const POST = withSentry(
 
     let data;
     try {
-      data = await authFacade.signIn({ email, password });
+      data = await authFacade.signIn({ email, password, otp: typeof body?.otp === "string" ? body.otp : undefined }, isStaffRole);
     } catch (error) {
       if (
         error instanceof AppError &&
@@ -52,12 +55,12 @@ export const POST = withSentry(
     const roleName =
       typeof data.role_name === "string" ? data.role_name.toLowerCase() : "";
 
-    if (!roleName || !ALLOWED_ROLES.has(roleName)) {
+    if (!roleName || !isStaffRole(roleName)) {
       logger.warn("Admin sign-in blocked - unauthorized role", {
         roleName,
       });
       throw new AppError(
-        "Only admin, manager, or employee can access this portal",
+        "This role cannot access this portal",
         403,
       );
     }
@@ -73,7 +76,7 @@ export const POST = withSentry(
       role_name: roleName || null,
     });
 
-    response.cookies.set("gp_admin_auth", data.session.access_token, {
+    response.cookies.set(staffCookieName, data.session.access_token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",

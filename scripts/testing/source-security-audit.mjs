@@ -3,7 +3,7 @@
 import {readdirSync,readFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {resolve,relative,extname} from 'node:path';
 import {pathToFileURL} from 'node:url';
-const roots=['web-admin/backend','web-admin/src','web-admin/frontend','web-client/backend','web-client/src','web-client/frontend','web-shipper/src','packages'];
+const roots=['web-admin/backend','web-admin/src','web-admin/frontend','web-client/backend','web-client/src','web-client/frontend','web-shipper/src','web-manager/src','packages'];
 const extensions=new Set(['.ts','.tsx','.js','.mjs','.mts']);
 const ignore=new Set(['node_modules','.next','.git','dist','coverage','out','tests','test','public']);
 const fatalRules=[

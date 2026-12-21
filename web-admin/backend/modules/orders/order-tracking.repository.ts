@@ -1,3 +1,6 @@
+import { AppError } from "../../core/errors";
+import { requireStorePermissionForUser } from "../../core/authorization";
+import { activeTenantScope } from "../../core/tenant-store";
 import { createServiceRoleSupabaseClient } from "../../core/supabase";
 import {OrderDetailRow, OrderItemRow, OrderListRow, OrderStatus, PaymentMethod, PaymentStatus} from "./order-tracking.types";
 
@@ -43,11 +46,6 @@ type OrderDbRow = {
   users?: UserJoin;
   payments?: PaymentJoin;
   order_items?: OrderItemJoin;
-};
-
-type DeliveryDbRow = {
-  delivery_id: string;
-  pickup_time: string | null;
 };
 
 export class OrderTrackingRepository {
@@ -103,9 +101,30 @@ export class OrderTrackingRepository {
     return data ? this.toOrderDetailRow(data as OrderDbRow) : null;
   }
 
+  async cancelReservedOrder(orderId:string,note?:string):Promise<OrderDetailRow> {
+    const {data:order,error:readError}=await this.supabase.from("orders").select("order_id,store_id").eq("order_id",orderId).maybeSingle();
+    if(readError)throw new AppError("Không thể đọc đơn hàng",503);
+    if(!order)throw new AppError("Order not found",404);
+    const scope=activeTenantScope();
+    if(scope){
+      if(!scope.storeIds.includes(order.store_id))throw new AppError("Store access denied",403);
+      await requireStorePermissionForUser(scope.userId,order.store_id,"orders.update_status");
+    }
+    const {data,error}=await this.supabase.rpc("gp_cancel_reserved_order",{
+      p_order:orderId,p_store:order.store_id,p_customer:null,p_note:note??"",p_staff:true,
+    });
+    if(error)throw new AppError("Không thể hủy đơn hàng",error.code==="40001"?409:error.code==="22023"?400:503);
+    if(data?.error)throw new AppError(data.error==="not_found"?"Order not found":"Đơn đã giao, đã thanh toán hoặc cần đối soát tồn kho; không thể hủy",data.error==="not_found"?404:409);
+    if(data?.status!=="cancelled")throw new AppError("Invalid cancellation response",503);
+    const updated=await this.findOrderById(orderId);
+    if(!updated)throw new AppError("Order not found",404);
+    return updated;
+  }
+
   async updateOrderStatus(input: {
     orderId: string;
     status: OrderStatus;
+    expectedStatus: OrderStatus;
   }): Promise<OrderDetailRow | null> {
     const { data, error } = await this.supabase
       .from("orders")
@@ -114,6 +133,7 @@ export class OrderTrackingRepository {
         updated_at: new Date().toISOString(),
       })
       .eq("order_id", input.orderId)
+      .eq("status", input.expectedStatus)
       .select(
         "order_id,user_id,order_date,status,total_amount,delivery_address,delivery_fee,note,created_at,users(name,phone),payments(method,status),order_items(order_item_id,order_id,product_id,batch_id,quantity,price,products(name),note)",
       )
@@ -151,66 +171,34 @@ export class OrderTrackingRepository {
     const { error } = await this.supabase
       .from("orders")
       .update({
-        status: input.status,
         note: input.note?.trim() || null,
       })
-      .eq("order_id", input.orderId);
+      .eq("order_id", input.orderId)
+      .eq("status", input.status);
 
     if (error) {
       throw new Error(error.message);
     }
   }
 
-  async ensureDeliveryForOrder(input: {
-    orderId: string;
-    note?: string;
-    employeeId?: string;
-  }): Promise<void> {
-    const { data: existing, error: existingError } = await this.supabase
-      .from("deliveries")
-      .select("delivery_id,pickup_time")
-      .eq("order_id", input.orderId)
-      .limit(1)
-      .maybeSingle();
-
-    if (existingError) {
-      throw new Error(existingError.message);
-    }
-
-    const now = new Date().toISOString();
-
-    if (!existing) {
-      const { error: insertError } = await this.supabase
-        .from("deliveries")
-        .insert({
-          order_id: input.orderId,
-          employee_id: input.employeeId || null,
-          status: "delivering",
-          pickup_time: now,
-          note: input.note?.trim() || null,
-        });
-
-      if (insertError) {
-        throw new Error(insertError.message);
-      }
-
-      return;
-    }
-
-    const delivery = existing as DeliveryDbRow;
-    const { error: updateError } = await this.supabase
-      .from("deliveries")
-      .update({
-        employee_id: input.employeeId || null,
-        status: "delivering",
-        pickup_time: delivery.pickup_time ?? now,
-        note: input.note?.trim() || null,
-      })
-      .eq("delivery_id", delivery.delivery_id);
-
-    if (updateError) {
-      throw new Error(updateError.message);
-    }
+  async startDelivery(input: { orderId: string; employeeId?: string; note?: string }): Promise<OrderDetailRow> {
+    const scope = activeTenantScope();
+    const store = scope?.storeIds[0];
+    if (!scope || !store) throw new AppError("Store delivery permission required", 403);
+    await requireStorePermissionForUser(scope.userId, store, "orders.update_status");
+    if (input.employeeId) await requireStorePermissionForUser(scope.userId, store, "orders.assign");
+    const { error } = await this.supabase.rpc("gp_start_order_delivery", {
+      p_actor:scope.userId, p_store:store, p_order:input.orderId, p_shipper:input.employeeId ?? null, p_note:input.note ?? null,
+    });
+    if (error?.code === "P0002") throw new AppError("Order not found",404);
+    if (error?.code === "42501") throw new AppError("Delivery denied",403);
+    if (error && ["23514","23505","40001","40P01"].includes(error.code))
+      throw new AppError("Order, assignment or reservation changed. Refresh and retry.",409);
+    if (error && ["22023","22P02"].includes(error.code)) throw new AppError("Invalid delivery request",400);
+    if (error) throw new AppError("Delivery unavailable",503);
+    const result = await this.findOrderById(input.orderId);
+    if (!result) throw new AppError("Could not read the updated order",503);
+    return result;
   }
 
   private toOrderListRow(row: OrderDbRow): OrderListRow {

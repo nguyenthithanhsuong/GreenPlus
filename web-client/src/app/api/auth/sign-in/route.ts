@@ -7,10 +7,13 @@ import { AuthRepository } from "../../../../../backend/modules/customer-auth/aut
 import { logger } from "@/lib/logger";
 
 export const POST = withSentry(async (request: Request) => {
+    const origin = request.headers.get("origin");
+    if (origin && origin !== new URL(request.url).origin) return NextResponse.json({error:"Invalid origin"},{status:403});
   const body = (await readBoundedJson(request,{maxBytes:8192}).catch(error=>{
     throw new AppError(error instanceof Error?error.message:"Invalid JSON",Number(error?.status) || 400);
   })) as {
     email?: string;
+    otp?: string;
     password?: string;
   };
 
@@ -26,6 +29,7 @@ export const POST = withSentry(async (request: Request) => {
     const data = await authFacade.signIn({
       email,
       password: body.password ?? "",
+      otp: typeof body.otp === "string" ? body.otp : undefined,
     });
 
     logger.info("Login success", {

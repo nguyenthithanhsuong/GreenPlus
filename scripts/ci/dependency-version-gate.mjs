@@ -19,7 +19,7 @@ export function versionAtLeast(version,min=MIN_SAFE_NEXT){
 export function validateDependencyVersions({root,workspaces,lock}){
   const errors=[];
   if(!versionAtLeast(root?.overrides?.next)) errors.push('root overrides.next');
-  for(const app of ['admin','client','shipper']){
+  for(const app of ['admin','manager','client','shipper']){
     const w=workspaces[app];
     const l=lock?.packages?.[`web-${app}`];
     if(!versionAtLeast(w?.dependencies?.next))errors.push(`web-${app} dependencies.next`);
@@ -35,7 +35,7 @@ export function validateDependencyVersions({root,workspaces,lock}){
   if(pinned && versionAtLeast(pinned)){
     if(lock?.packages?.['node_modules/next']?.version!==pinned)errors.push('lock next differs from root override');
     if(lock?.packages?.['node_modules/eslint-config-next']?.version!==pinned)errors.push('lock eslint-config-next differs from root override');
-    for(const app of ['admin','client','shipper']){
+    for(const app of ['admin','manager','client','shipper']){
       const w=workspaces[app],l=lock?.packages?.[`web-${app}`];
       for(const [label,actual] of [
         ['manifest next',w?.dependencies?.next],
@@ -51,7 +51,7 @@ export function checkWorkingTree(base=resolve(import.meta.dirname,'../..')){
   const read=file=>JSON.parse(readFileSync(resolve(base,file),'utf8'));
   return validateDependencyVersions({
     root:read('package.json'),
-    workspaces:Object.fromEntries(['admin','client','shipper'].map(app=>[app,read(`web-${app}/package.json`)])),
+    workspaces:Object.fromEntries(['admin','manager','client','shipper'].map(app=>[app,read(`web-${app}/package.json`)])),
     lock:read('package-lock.json'),
   });
 }

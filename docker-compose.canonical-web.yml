@@ -1,0 +1,29 @@
+x-canonical-env: &canonical-env
+  GREENPLUS_CANONICAL_GATEWAY_URL: http://canonical-gateway:4200
+  GREENPLUS_CANONICAL_GATEWAY_KEY: ${GREENPLUS_CANONICAL_GATEWAY_KEY:-}
+  GREENPLUS_CANONICAL_IDENTITY_KEY: ${GREENPLUS_CANONICAL_IDENTITY_KEY:-}
+  GREENPLUS_STORAGE_INTERNAL_URL: http://storage-gateway:8340
+  GREENPLUS_TENANCY_DEMO: "false"
+  SUPABASE_SERVICE_ROLE_KEY: ""
+
+x-canonical-web: &canonical-web
+  environment: *canonical-env
+  networks: [default, canonical-edge]
+
+services:
+  web-admin:
+    <<: *canonical-web
+    environment:
+      <<: *canonical-env
+      GREENPLUS_PROVISIONER_URL: ${GREENPLUS_PROVISIONER_URL:-}
+      GREENPLUS_BRIDGE_TOKEN: ${GREENPLUS_BRIDGE_TOKEN:-}
+      GREENPLUS_BRIDGE_CF_ACCESS_CLIENT_ID: ${GREENPLUS_BRIDGE_CF_ACCESS_CLIENT_ID:-}
+      GREENPLUS_BRIDGE_CF_ACCESS_CLIENT_SECRET: ${GREENPLUS_BRIDGE_CF_ACCESS_CLIENT_SECRET:-}
+  web-manager: *canonical-web
+  web-shipper: *canonical-web
+  web-client: *canonical-web
+
+networks:
+  canonical-edge:
+    name: greenplus-three-tier_canonical-edge
+    external: true

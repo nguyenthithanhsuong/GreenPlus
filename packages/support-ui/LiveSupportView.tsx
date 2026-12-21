@@ -14,7 +14,7 @@ function subscribeLanguage(onChange:()=>void){
 
 type Inquiry = { id:string; subject:string; status:string; created_at:string; created_by:string };
 type Message = { id:string; body:string; sender_role:string; created_at:string };
-type Props = { storeId?:string|null; ready?:boolean; title?:string; canManage?:boolean; canEscalate?:boolean };
+type Props = { storeId?:string|null; ready?:boolean; title?:string; canManage?:boolean; canEscalate?:boolean; showLoadFeedback?:boolean };
 async function loadJson<T>(url:string, init?:RequestInit):Promise<T>{
   const response=await fetch(url,{credentials:"same-origin",cache:"no-store",...init});
   const data:unknown=await response.json().catch(()=>null);
@@ -24,7 +24,7 @@ async function loadJson<T>(url:string, init?:RequestInit):Promise<T>{
   }
   return data as T;
 }
-export default function LiveSupportView({storeId,ready=true,title="Nhắn trực tiếp với nhân viên",canManage=false,canEscalate=false}:Props){
+export default function LiveSupportView({storeId,ready=true,title="Nhắn trực tiếp với nhân viên",canManage=false,canEscalate=false,showLoadFeedback=false}:Props){
   const locale=useSyncExternalStore(subscribeLanguage,getLanguage,serverLanguage);
   const t=useCallback((key:SupportMessageKey)=>supportMsg(locale,key),[locale]);
   const [items,setItems]=useState<Inquiry[]>([]);
@@ -32,6 +32,8 @@ export default function LiveSupportView({storeId,ready=true,title="Nhắn trực
   const [subject,setSubject]=useState("");
   const [draft,setDraft]=useState("");
   const [messages,setMessages]=useState<Message[]>([]);
+  const [listState,setListState]=useState<"loading"|"ready"|"error">("loading");
+  const [messageState,setMessageState]=useState<{key:string;status:"loading"|"ready"|"error"}>({key:"",status:"loading"});
   // Keep messages tied to the selected store+conversation so changing stores
   // never leaves the previous tenant's conversation visible while loading.
   const [messageContext,setMessageContext]=useState("");
@@ -51,10 +53,12 @@ export default function LiveSupportView({storeId,ready=true,title="Nhắn trực
     listingInFlight.current=true;
     try {
       const data=await loadJson<{items:Inquiry[]}>(`/api/support/inquiries${query}`);
+      if(!Array.isArray(data.items))throw new Error(t("loadingError"));
       setItems(data.items);
-    } catch(e){setError(e instanceof Error?e.message:t("loadingError"));}
+      setListState("ready");
+    } catch(e){setListState("error");if(!showLoadFeedback)setError(e instanceof Error?e.message:t("loadingError"));}
     finally { listingInFlight.current=false; }
-  },[ready,query,t]);
+  },[ready,query,t,showLoadFeedback]);
   const refreshMessages=useCallback(async(force=false)=>{
     if(!ready||!selected)return;
     const key=`${selected}:${query}`;
@@ -67,16 +71,18 @@ export default function LiveSupportView({storeId,ready=true,title="Nhắn trực
     const serial=++requestId.current;
     try{
       const data=await loadJson<{items:Message[]}>(`/api/support/inquiries/${encodeURIComponent(selected)}/messages${query}`,{signal:controller.signal});
+      if(!Array.isArray(data.items))throw new Error(t("messageError"));
       if(serial===requestId.current&&!controller.signal.aborted){
         setMessageContext(key);
+        setMessageState({key,status:"ready"});
         setMessages(previous=>previous.length===data.items.length && previous.every((message,i)=>message.id===data.items[i]?.id && message.body===data.items[i]?.body)?previous:data.items);
       }
     } catch(e){
-      if(!controller.signal.aborted&&serial===requestId.current)setError(e instanceof Error?e.message:t("messageError"));
+      if(!controller.signal.aborted&&serial===requestId.current){setMessageState({key,status:"error"});if(!showLoadFeedback)setError(e instanceof Error?e.message:t("messageError"));}
     } finally {
       if(currentMessageRequest.current?.controller===controller)currentMessageRequest.current=null;
     }
-  },[ready,selected,query,t]);
+  },[ready,selected,query,t,showLoadFeedback]);
   useEffect(()=>{void refresh();},[refresh]);
   useEffect(()=>{
     if(!ready)return;
@@ -114,6 +120,7 @@ export default function LiveSupportView({storeId,ready=true,title="Nhắn trực
   },[messages,messageContext]);
   const currentMessageKey=`${selected}:${query}`;
   const visibleMessages=messageContext===currentMessageKey?messages:[];
+  const messagesLoading=messageState.key!==currentMessageKey||messageState.status==="loading";
   async function create(){
     if(busy||!subject.trim())return;
     setBusy(true);setError("");
@@ -155,13 +162,15 @@ export default function LiveSupportView({storeId,ready=true,title="Nhắn trực
     </div>
     <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(230px,320px)_minmax(0,1fr)]">
       <div className="max-h-[55vh] min-w-0 space-y-2 overflow-y-auto" aria-label={t("conversation")}>
-        {items.length===0?<p className="rounded-xl bg-slate-50 p-4 text-slate-500">{t("empty")}</p>:items.map(item=><button key={item.id} type="button" onClick={()=>{setSelected(item.id);setMessages([]);setMessageContext("");nearBottom.current=true;}} className={`w-full rounded-xl border p-4 text-left transition hover:border-emerald-400 ${item.id===selected?"border-emerald-600 bg-emerald-50":"border-slate-200 bg-white"}`}>
+        {showLoadFeedback&&ready&&listState!=="ready"?<div role={listState==="error"?"alert":"status"} className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600"><p>{t(listState==="error"?"loadingError":"loadingConversations")}</p>{listState==="error"?<button type="button" onClick={()=>{setListState("loading");void refresh();}} className="mt-2 min-h-9 font-semibold text-emerald-700 underline">{t("retry")}</button>:null}</div>:null}
+        {items.length===0?(!showLoadFeedback||(ready&&listState==="ready"))?<p className="rounded-xl bg-slate-50 p-4 text-slate-500">{t("empty")}</p>:null:items.map(item=><button key={item.id} type="button" onClick={()=>{if(showLoadFeedback&&item.id===selected)return;if(showLoadFeedback)setMessageState({key:`${item.id}:${query}`,status:"loading"});setSelected(item.id);setMessages([]);setMessageContext("");nearBottom.current=true;}} className={`w-full rounded-xl border p-4 text-left transition hover:border-emerald-400 ${item.id===selected?"border-emerald-600 bg-emerald-50":"border-slate-200 bg-white"}`}>
           <span className="block truncate text-base font-bold text-slate-800">{item.subject}</span><span className="mt-1 block text-sm text-slate-500">{item.status==="open"?t("open"):t("resolved")}</span>
         </button>)}
       </div>
       <section className="min-w-0 rounded-2xl border border-slate-200 p-3 md:p-5" aria-label={t("messages")}>
         {!selected?<p className="p-8 text-center text-base text-slate-500">{t("pick")}</p>:<>
           <div ref={messageViewport} onScroll={event=>{const element=event.currentTarget;nearBottom.current=element.scrollHeight-element.scrollTop-element.clientHeight<100;}} className="max-h-[50vh] min-h-56 space-y-3 overflow-y-auto" aria-live="polite" aria-relevant="additions text">
+            {showLoadFeedback&&messagesLoading?<p role="status" className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{t("loadingMessages")}</p>:showLoadFeedback&&messageState.status==="error"?<div role="alert" className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600"><p>{t("messageError")}</p><button type="button" onClick={()=>{setMessageState({key:currentMessageKey,status:"loading"});void refreshMessages(true);}} className="mt-2 min-h-9 font-semibold text-emerald-700 underline">{t("retry")}</button></div>:showLoadFeedback&&visibleMessages.length===0?<p className="p-3 text-sm text-slate-500">{t("emptyMessages")}</p>:null}
             {visibleMessages.map(message=><article key={message.id} className="rounded-xl bg-slate-50 p-3"><p className="text-sm font-bold text-emerald-800">{message.sender_role} · {new Date(message.created_at).toLocaleString("vi-VN")}</p><p className="mt-1 whitespace-pre-wrap break-words text-base text-slate-800">{message.body}</p></article>)}
           </div>
           {canManage&&items.some(item=>item.id===selected&&item.status==="open")?<div className="mt-3 flex flex-wrap gap-2">

@@ -10,8 +10,11 @@ async function fixture(callback){
   let body='';for await(const part of req)body+=part;
   requests.push({url:req.url,method:req.method,key:req.headers['x-ai-service-key'],body});
   if(req.url==='/v1/chat'){
-   res.setHeader('Content-Type','application/json');res.end(JSON.stringify({answer:'FAQ đã được duyệt',sources:['faq1'],mode:'retrieval'}));
-  } else {res.writeHead(404);res.end('not found');}
+   const input=JSON.parse(body);
+   const sources=input.question==='foreign' ? ['other-tenant'] : ['faq1'];
+   res.setHeader('Content-Type','application/json');
+   res.end(JSON.stringify({answer:'FAQ đã được duyệt',sources,mode:'retrieval',confidence:1,level:'low',handoff:false}));
+  } else {res.setHeader('Content-Type','application/json');res.end('{broken');}
  });server.listen(0,'127.0.0.1');await once(server,'listening');
  const prior={runtime:process.env.GREENPLUS_AI_RUNTIME,url:process.env.GREENPLUS_AI_SERVICE_URL,key:process.env.GREENPLUS_AI_SERVICE_KEY,vercel:process.env.VERCEL};
  delete process.env.GREENPLUS_AI_RUNTIME;delete process.env.VERCEL;
@@ -25,8 +28,9 @@ async function fixture(callback){
 }
 test('Docker mode sends JSON and its private service key only to the intended localhost AI service',async()=>{
  await fixture(async({requests})=>{
-  const result=await callAiService('chat',{question:'Đổi trả hàng?'});
+  const result=await callAiService('chat',{question:'Đổi trả hàng?',level:'low',knowledge:[{id:'faq1',answer:'FAQ đã được duyệt'}]});
   assert.equal(result.mode,'retrieval');assert.equal(result.sources[0],'faq1');
+  assert.equal(result.runtime,'fastapi');
   assert.equal(requests.length,1);assert.equal(requests[0].url,'/v1/chat');assert.equal(requests[0].method,'POST');
   assert.equal(requests[0].key,key);assert.equal(JSON.parse(requests[0].body).question,'Đổi trả hàng?');
  });
@@ -41,5 +45,16 @@ test('Docker mode rejects unknown operation and insecure service origins',async(
 test('Docker mode reports invalid JSON responses instead of treating them as success',async()=>{
  await fixture(async()=>{
   await assert.rejects(()=>callAiService('forecast',{}),AiUnavailableError);
+ });
+});
+test('approved source ownership is required and explicit runtime cannot be inferred over',async()=>{
+ await fixture(async()=>{
+  await assert.rejects(callAiService('chat',{question:'foreign',level:'low',knowledge:[{id:'faq1',answer:'FAQ đã được duyệt'}]}),AiUnavailableError);
+  process.env.VERCEL='1';
+  process.env.GREENPLUS_AI_RUNTIME='docker';
+  delete process.env.GREENPLUS_AI_SERVICE_URL;
+  await assert.rejects(callAiService('complaints',{}),AiUnavailableError);
+  process.env.GREENPLUS_AI_RUNTIME='invalid';
+  await assert.rejects(callAiService('complaints',{}),AiUnavailableError);
  });
 });

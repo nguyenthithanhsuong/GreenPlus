@@ -1,3 +1,4 @@
+import { storageFor } from "../../../../../../../packages/supabase-shared/src/storage-provider.mjs";
 import { randomUUID } from "node:crypto";
 import { requireAiActor } from "../../../../../../backend/modules/ai-assist/actor";
 import { aiErrorResponse, checkOrigin, AiError } from "../../../../../../backend/modules/ai-assist/errors";
@@ -18,9 +19,9 @@ export async function POST(request: Request) {
       throw new AiError("Chỉ nhận JPEG, PNG hoặc WebP dưới 5MB", 400);
     const path = `promotions/${actor.storeId}/${randomUUID()}.${types[file.type]}`;
     const client = aiDb();
-    const { error } = await client.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+    const { error } = await storageFor(client).from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
     if (error) throw new AiError("Không tải được ảnh khuyến mãi lên Storage", 503);
-    const { data } = client.storage.from(BUCKET).getPublicUrl(path);
+    const { data } = storageFor(client).from(BUCKET).getPublicUrl(path);
     return Response.json({ imageUrl: data.publicUrl }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return aiErrorResponse(error); }
 }

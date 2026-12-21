@@ -10,9 +10,11 @@ export const SLOTS = Object.freeze({
 export function validateTenant(tenant) {
   if (!tenant || typeof tenant !== "object") throw new Error("Missing tenant record");
   if (!TIERS.includes(tenant.tier)) throw new Error("Unknown tenant tier");
-  if (!SLOTS[tenant.tier].includes(tenant.slot)) throw new Error("Untrusted storage slot");
+
   if (typeof tenant.store_id !== "string" || !UUID.test(tenant.store_id))
     throw new Error("Invalid tenant identifier");
+  const dynamic = tenant.tier !== "regular" && tenant.slot === `${tenant.tier}_${tenant.store_id.toLowerCase().replaceAll("-", "")}`;
+  if (!SLOTS[tenant.tier].includes(tenant.slot) && !dynamic) throw new Error("Untrusted storage slot");
   return tenant;
 }
 

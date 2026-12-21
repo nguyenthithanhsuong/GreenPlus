@@ -1,0 +1,14 @@
+.badge[data-status] {
+  padding: 6px 10px;
+  font-size: var(--gp-shipper-type-status-size);
+  font-weight: 600;
+  line-height: 1.4;
+  border: 1px solid currentColor;
+}
+.badge[data-status="picked_up"] {
+  color: var(--gp-shipper-picked-up);
+  background: var(--gp-shipper-picked-up-soft);
+}
+.badge svg {
+  flex-shrink: 0;
+}

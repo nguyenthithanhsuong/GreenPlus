@@ -9,6 +9,8 @@ export function normalizeDelivery(row) {
     delivery_address: String(row.delivery_address ?? ''),
     total_amount: Number.isFinite(Number(row.total_amount)) ? Number(row.total_amount) : 0,
     status: row.status, pickup_time: row.pickup_time ?? null,
+    order_date: row.order_date ?? null, delivery_time: row.delivery_time ?? null,
+    store_id: typeof row.store_id === 'string' ? row.store_id : null,
   };
 }
 export function allowedTransition(from, to) {

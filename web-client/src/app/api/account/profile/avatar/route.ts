@@ -8,7 +8,7 @@ import {
 import { logger } from "@/lib/logger";
 
 export const POST = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const formData = await request.formData();
 
   const userIdRaw = formData.get("userId");

@@ -1,12 +1,17 @@
 "use client";
 
+import styles from "./auth-screen.module.css";
+import typography from "../../../frontend/shared/CustomerAccessTypography.module.css";
+import { AuthOptions, OtpField } from "../../../../packages/support-ui/AuthOptions";
+import { needsOtp, loginFeedback } from "../../../../packages/support-ui/auth-feedback.mjs";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useState } from "react";
 import ConfirmActionDialog from "../../../frontend/shared/ConfirmActionDialog";
 import { useAuthStore } from "@/lib/stores/authStore";
-import { Eye, EyeOff, Leaf } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Leaf, QrCode, ShoppingBag, Sparkles, Store } from "lucide-react";
 import { logger } from "@/lib/logger";
 
 type AuthMode = "login" | "register";
@@ -57,6 +62,8 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpRequired, setOtpRequired] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,13 +144,13 @@ export function AuthScreen({ mode }: AuthScreenProps) {
 
     try {
       if (isLogin) {
-        logger.info("Login attempt", { email });
+        logger.info("Login attempt");
         const start = Date.now();
 
         const signInResponse = await fetch("/api/auth/sign-in", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email, password, otp }),
         });
 
         const signInData = (await signInResponse
@@ -159,6 +166,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
               ? String((signInData as { error: string }).error)
               : "Không thể đăng nhập.";
 
+          if (needsOtp(signInResponse.status, message)) setOtpRequired(true);
           if (
             typeof signInData === "object" &&
             signInData !== null &&
@@ -166,12 +174,12 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           ) {
             const status = (signInData as { status?: string }).status;
             if (status === "banned") {
-              logger.warn("Login blocked: account banned", { email });
+              logger.warn("Login blocked: account banned");
               setBannedDialogOpen(true);
               return;
             } else if (status === "inactive" || status === "suspended") {
               logger.warn("Login blocked: account inactive/suspended", {
-                email,
+
                 status,
               });
               setUnlockDialogOpen(true);
@@ -180,35 +188,33 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           }
 
           if (message.includes("banned")) {
-            logger.warn("Login blocked: banned (message)", { email });
+            logger.warn("Login blocked: banned (message)");
             setBannedDialogOpen(true);
             return;
           }
 
           if (message.includes("account is not active")) {
-            logger.warn("Login blocked: account not active (message)", {
-              email,
-            });
+            logger.warn("Login blocked: account not active (message)");
             setUnlockDialogOpen(true);
             return;
           }
 
           logger.error("Login failed", {
-            email,
+
             message,
             status: signInResponse.status,
             duration_ms,
           });
-          throw new Error(message);
+          throw new Error(loginFeedback(signInResponse.status, message));
         }
 
-        logger.info("Login success", { email, duration_ms });
+        logger.info("Login success", { duration_ms });
         setSuccess("Đăng nhập thành công.");
         applyLoginResponse(signInData);
         return;
       }
 
-      logger.info("Register attempt", { email, name });
+      logger.info("Register attempt");
       const start = Date.now();
 
       const response = await fetch("/api/auth/register", {
@@ -226,7 +232,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             ? String((data as { error: string }).error)
             : "Không thể đăng ký.";
         logger.error("Register failed", {
-          email,
+
           message,
           status: response.status,
           duration_ms,
@@ -234,7 +240,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
         throw new Error(message);
       }
 
-      logger.info("Register success", { email, duration_ms });
+      logger.info("Register success", { duration_ms });
       setSuccess("Tài khoản đã được tạo thành công.");
     } catch (submitError) {
       if (!(
@@ -247,7 +253,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
               ? submitError.message
               : String(submitError),
           mode,
-          email,
+
         });
       }
       setSuccess(null);
@@ -268,7 +274,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
     setSuccess(null);
 
     try {
-      logger.info("Unlock attempt", { email });
+      logger.info("Unlock attempt");
 
       const unlockResponse = await fetch("/api/auth/unlock", {
         method: "POST",
@@ -287,14 +293,14 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             ? String((unlockData as { error: string }).error)
             : "Không thể mở khóa tài khoản.";
         logger.error("Unlock failed", {
-          email,
+
           message: unlockMessage,
           status: unlockResponse.status,
         });
         throw new Error(unlockMessage);
       }
 
-      logger.info("Unlock success, retrying login", { email });
+      logger.info("Unlock success, retrying login");
 
       const retryResponse = await fetch("/api/auth/sign-in", {
         method: "POST",
@@ -313,19 +319,19 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             ? String((retryData as { error: string }).error)
             : "Không thể đăng nhập.";
         logger.error("Login after unlock failed", {
-          email,
+
           message: retryMessage,
         });
         throw new Error(retryMessage);
       }
 
-      logger.info("Login after unlock success", { email });
+      logger.info("Login after unlock success");
       setSuccess("Tài khoản đã được mở khóa và đăng nhập thành công.");
       applyLoginResponse(retryData);
     } catch (e) {
       logger.error("Unlock flow error", {
         error: e instanceof Error ? e.message : String(e),
-        email,
+
       });
       setError(
         e instanceof Error ? e.message : "Đã xảy ra lỗi không mong muốn.",
@@ -336,103 +342,117 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   }
 
   return (
-    <main className="relative min-h-dvh overflow-hidden bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.22),_transparent_35%),linear-gradient(180deg,_#ecfdf5_0%,_#f8fafc_52%,_#f1f5f9_100%)] text-slate-900">
-      <div className="absolute inset-0 bg-[linear-gradient(rgba(148,163,184,0.12)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.12)_1px,transparent_1px)] bg-[size:28px_28px] opacity-50" />
-
-      <div className="relative mx-auto flex min-h-dvh max-w-6xl items-center px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
-        <div className="mx-auto grid w-full max-w-2xl overflow-hidden rounded-[2rem] border border-white/70 bg-white/90 shadow-[0_30px_90px_rgba(15,23,42,0.16)] backdrop-blur xl:mx-0 xl:max-w-none xl:grid-cols-[1.05fr_0.95fr]">
-          <section className="hidden flex-col justify-between bg-[linear-gradient(160deg,_#0f172a_0%,_#115e59_55%,_#10b981_100%)] p-10 text-white xl:flex">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.28em] text-emerald-200">
-                GreenPlus
-              </p>
-              <h1 className="mt-4 max-w-md text-4xl font-semibold leading-tight">
-                {copy.panelHeadline}
-              </h1>
-              <p className="mt-4 max-w-lg text-sm leading-6 text-emerald-50/90">
-                {copy.panelText}
-              </p>
+    <main className={`${typography.auth} ${styles.page}`}>
+      <div className={styles.surface}>
+        <header className={styles.header}>
+          <Link href="/dashboard" className={styles.brand} aria-label="GreenPlus - Trang chủ">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/greenplus.ico" width={34} height={34} alt="" />
+            <span>GreenPlus<small>TƯƠI XANH MỖI NGÀY</small></span>
+          </Link>
+          <Link href="/dashboard" className={styles.headerLink}><ArrowLeft size={16} aria-hidden="true" /> Khám phá</Link>
+        </header>
+        <div className={styles.content}>
+          <section className={styles.welcome} aria-label="Mua sắm cùng GreenPlus">
+            <p className={styles.eyebrow}><Leaf size={15} aria-hidden="true" /> Mỗi ngày, một lựa chọn xanh</p>
+            <h1 className={styles.title}>Ăn lành.<br />Sống xanh.</h1>
+            <p className={styles.subtitle}>Tươi ngon từ cửa hàng đến bữa ăn của bạn. Bắt đầu những điều tốt lành cùng GreenPlus.</p>
+            <div className={styles.illustration} aria-hidden="true">
+              <span className={styles.orbit} />
+              <span className={styles.visualLeaf}><Leaf size={65} strokeWidth={1.3} /></span>
+              <div className={styles.bag}><ShoppingBag size={96} strokeWidth={1.1} /><span>green choices</span></div>
+              <span className={styles.visualTag}><Store size={17} /> Từ cửa hàng bạn chọn</span>
+              <span className={styles.visualNote}><Sparkles size={17} /> Cho bữa ăn mỗi ngày</span>
+            </div>
+            <div className={styles.benefits}>
+              <span><QrCode size={18} aria-hidden="true" /> Khám phá nguồn gốc</span>
+              <span><ShoppingBag size={18} aria-hidden="true" /> Theo dõi đơn dễ dàng</span>
             </div>
           </section>
-          <section className="p-5 sm:p-10 lg:p-12">
-            <div className="mx-auto max-w-xl">
-              <div className="mb-6 flex items-center gap-3 rounded-2xl bg-[linear-gradient(120deg,_#0f172a_0%,_#115e59_58%,_#10b981_100%)] px-4 py-3 text-white shadow-sm xl:hidden">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15 text-emerald-100 ring-1 ring-white/20">
-                  <Leaf size={21} aria-hidden="true" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-100">
-                    GreenPlus
-                  </span>
-                  <span className="mt-0.5 block text-sm font-semibold leading-5 text-white">
-                    {copy.panelHeadline}
-                  </span>
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-sm font-semibold uppercase tracking-[0.24em] text-emerald-700">
-                    {copy.routeLabel}
-                  </p>
-                  <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">
-                    {copy.title}
-                  </h2>
-                  <p className="mt-3 text-sm leading-6 text-slate-600">
-                    {copy.subtitle}
-                  </p>
-                </div>
-              </div>
-
-              <form className="mt-8 space-y-5" onSubmit={submit}>
+          <section className={styles.card} aria-labelledby="customer-auth-title">
+            <div className={styles.cardHeader}>
+              <p className={styles.kicker}>TÀI KHOẢN GREENPLUS</p>
+              <h2 id="customer-auth-title" className={styles.cardTitle}>{isLogin ? "Chào mừng trở lại" : "Bắt đầu hành trình xanh"}</h2>
+              <p className={styles.cardDescription}>{isLogin ? "Đăng nhập để tiếp tục mua sắm cùng GreenPlus." : "Tạo tài khoản để mua sắm và theo dõi đơn hàng."}</p>
+            </div>
+            {error && <p role="alert" className={styles.alert}>{error}</p>}
+            {success && <p role="status" className={styles.success}>{success}</p>}
+              <form className={styles.form} onSubmit={submit}>
                 {!isLogin && (
                   <div>
-                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                    <label
+                      htmlFor="auth-name"
+                      className={styles.label}
+                    >
                       Họ và tên
                     </label>
                     <input
+                      id="auth-name"
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Nhập họ và tên"
-                      className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
+                      autoComplete="name"
+                      className={styles.input}
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                  <label
+                    htmlFor="auth-email"
+                    className={styles.label}
+                  >
                     Email
                   </label>
                   <input
+                    id="auth-email"
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Nhập email"
-                    className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setOtpRequired(false);
+                      setOtp("");
+                    }}
+                    placeholder="name@example.com"
+                    autoComplete={isLogin ? "username" : "email"}
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    className={styles.input}
                   />
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                  <label
+                    htmlFor="auth-password"
+                    className={styles.label}
+                  >
                     Mật khẩu
                   </label>
-                  <div className="relative">
+                  <div className={styles.passwordField}>
                     <input
+                      id="auth-password"
                       type={showPassword ? "text" : "password"}
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setOtpRequired(false);
+                        setOtp("");
+                      }}
                       placeholder="Nhập mật khẩu"
-                      className="w-full rounded-2xl border border-slate-200 px-4 py-3 pr-12 text-sm focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
+                      autoComplete={isLogin ? "current-password" : "new-password"}
+                      className={`${styles.input} ${styles.passwordInput}`}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600"
+                      aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                      className={styles.visibilityButton}
                     >
                       {showPassword ? (
-                        <EyeOff className="h-5 w-5" />
+                        <EyeOff className="h-5 w-5" aria-hidden="true" />
                       ) : (
-                        <Eye className="h-5 w-5" />
+                        <Eye className="h-5 w-5" aria-hidden="true" />
                       )}
                     </button>
                   </div>
@@ -440,66 +460,62 @@ export function AuthScreen({ mode }: AuthScreenProps) {
 
                 {!isLogin && (
                   <div>
-                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                    <label
+                      htmlFor="auth-confirm-password"
+                      className={styles.label}
+                    >
                       Xác nhận mật khẩu
                     </label>
-                    <div className="relative">
+                    <div className={styles.passwordField}>
                       <input
+                        id="auth-confirm-password"
                         type={showConfirmPassword ? "text" : "password"}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Nhập lại mật khẩu"
-                        className="w-full rounded-2xl border border-slate-200 px-4 py-3 pr-12 text-sm focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
+                        autoComplete="new-password"
+                        className={`${styles.input} ${styles.passwordInput}`}
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword((prev) => !prev)}
-                        className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600"
+                        aria-label={
+                          showConfirmPassword
+                            ? "Ẩn mật khẩu xác nhận"
+                            : "Hiện mật khẩu xác nhận"
+                        }
+                        className={styles.visibilityButton}
                       >
                         {showConfirmPassword ? (
-                          <EyeOff className="h-5 w-5" />
+                          <EyeOff className="h-5 w-5" aria-hidden="true" />
                         ) : (
-                          <Eye className="h-5 w-5" />
+                          <Eye className="h-5 w-5" aria-hidden="true" />
                         )}
                       </button>
                     </div>
                   </div>
                 )}
 
+                {isLogin && otpRequired && <OtpField value={otp} onChange={setOtp} />}
+
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full rounded-2xl bg-emerald-600 px-5 py-3.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
+                  className={styles.submit}
                 >
-                  {loading ? "Vui lòng chờ..." : copy.submitLabel}
+                  <span>{loading ? "Vui lòng chờ..." : copy.submitLabel}</span>
+                  {!loading && <ArrowRight size={18} aria-hidden="true" />}
                 </button>
               </form>
-
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-slate-600">
-                  {isLogin ? "Chưa có tài khoản?" : "Đã có tài khoản?"}
-                </p>
-                <Link
-                  href={copy.toggleHref}
-                  className="text-sm font-semibold text-emerald-700 hover:text-emerald-600 underline"
-                >
-                  {copy.toggleLabel}
-                </Link>
-              </div>
-
-              {error && (
-                <p className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-                  {error}
-                </p>
-              )}
-
-              {success && (
-                <p className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-                  {success}
-                </p>
-              )}
+            {isLogin && <div className={styles.authExtras}><AuthOptions /></div>}
+            <div className={styles.switchMode}>
+              <span>{isLogin ? "Chưa có tài khoản?" : "Đã có tài khoản?"}</span>
+              <Link href={copy.toggleHref}>{copy.toggleLabel}<ArrowRight size={15} aria-hidden="true" /></Link>
             </div>
           </section>
+        </div>
+        <p className={styles.footer}>GreenPlus · Tươi ngon mỗi ngày, sống xanh mỗi bước.</p>
+      </div>
           <ConfirmActionDialog
             open={unlockDialogOpen}
             title="Tài khoản bị khóa"
@@ -520,8 +536,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             onCancel={() => setBannedDialogOpen(false)}
             onConfirm={() => setBannedDialogOpen(false)}
           />
-        </div>
-      </div>
+
     </main>
   );
 }

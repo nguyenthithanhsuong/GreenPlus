@@ -1,8 +1,10 @@
 import { AppError } from "./errors";
-import { createServiceRoleSupabaseClient } from "./supabase";
+import { controlPlaneDb } from "./identity-db";
 import { AuthService } from "../modules/auth/auth.service";
 
-export async function portalActor(request: Request) {
+export function portalActor(request: Request): Promise<{ id: string; role: "admin" | "manager" }>;
+export function portalActor(request: Request, options: { allowEmployee: true }): Promise<{ id: string; role: "admin" | "manager" | "employee" }>;
+export async function portalActor(request: Request, options?: { allowEmployee: true }): Promise<{ id: string; role: "admin" | "manager" | "employee" }> {
   const cookie = request.headers.get("cookie") ?? "";
   const token = cookie.match(/(?:^|;\s*)gp_admin_auth=([^;]+)/)?.[1];
   if (!token) throw new AppError("Unauthorized", 401);
@@ -12,7 +14,7 @@ export async function portalActor(request: Request) {
   } catch {
     throw new AppError("Unauthorized", 401);
   }
-  const db = createServiceRoleSupabaseClient();
+  const db = controlPlaneDb();
   const { data, error } = await db
     .from("users")
     .select("user_id,status,roles(role_name)")
@@ -25,12 +27,13 @@ export async function portalActor(request: Request) {
   const role = (
     Array.isArray(relation) ? relation[0]?.role_name : relation?.role_name
   )?.toLowerCase();
-  if (role !== "admin" && role !== "manager")
+  if (role !== identity.role.toLowerCase()) throw new AppError("Forbidden", 403);
+  if (role !== "admin" && role !== "manager" && !(options?.allowEmployee && role === "employee"))
     throw new AppError("Forbidden", 403);
-  return { id: identity.id, role };
+  return { id: identity.id, role: role as "admin" | "manager" | "employee" };
 }
 export async function managerStoreIds(actorId: string): Promise<string[]> {
-  const db = createServiceRoleSupabaseClient();
+  const db = controlPlaneDb();
   const [members, owned] = await Promise.all([
     db
       .from("store_members")
@@ -55,7 +58,7 @@ export async function assertManagerEmployeeTarget(
 ) {
   const allowed = await managerStoreIds(actorId);
   if (allowed.length === 0) throw new AppError("Forbidden", 403);
-  const db = createServiceRoleSupabaseClient();
+  const db = controlPlaneDb();
   const { data, error } = await db
     .from("users")
     .select("user_id,store_id,roles(is_employee)")
@@ -81,7 +84,7 @@ export async function assertManagerEmployeeTarget(
 }
 export async function assertEmployeeRoleId(roleId: string | null | undefined) {
   if (!roleId) throw new AppError("Employee role is required", 400);
-  const { data, error } = await createServiceRoleSupabaseClient()
+  const { data, error } = await controlPlaneDb()
     .from("roles")
     .select("is_employee,is_admin,is_manager,is_shipper")
     .eq("role_id", roleId)

@@ -8,7 +8,6 @@ import {
   UpdateOrderStatusInput,
 } from "./order-tracking.types";
 import { DefaultOrderStatusStrategy } from "./strategies/order-status.strategy";
-import { inventoryManagementFacade } from "../inventory/facades/inventory-management.facade";
 
 export class OrderTrackingService {
   private readonly statusStrategy = new DefaultOrderStatusStrategy();
@@ -64,6 +63,7 @@ export class OrderTrackingService {
     }
 
     const currentStatus: OrderStatus = existing.status;
+    if (nextStatus === "cancelled" && currentStatus === "cancelled") return this.repository.cancelReservedOrder(normalizedOrderId,input.note);
     if (!this.statusStrategy.canTransition(currentStatus, nextStatus)) {
       throw new AppError(
         `Cannot transition order from ${currentStatus} to ${nextStatus}`,
@@ -71,13 +71,20 @@ export class OrderTrackingService {
       );
     }
 
+    if (nextStatus === "cancelled") {
+      return this.repository.cancelReservedOrder(normalizedOrderId,input.note);
+    }
+    if (nextStatus === "delivering") {
+      return this.repository.startDelivery({ orderId: normalizedOrderId, employeeId: input.employeeId, note: input.note });
+    }
     const updated = await this.repository.updateOrderStatus({
       orderId: normalizedOrderId,
       status: nextStatus,
+      expectedStatus: currentStatus,
     });
 
     if (!updated) {
-      throw new AppError("order not found", 404);
+      throw new AppError("Order changed; reload before retrying", 409);
     }
 
     await this.repository.appendTracking({
@@ -85,37 +92,6 @@ export class OrderTrackingService {
       status: nextStatus,
       note: input.note,
     });
-
-    if (nextStatus === "cancelled") {
-      await this.repository.updatePaymentStatus({
-        orderId: normalizedOrderId,
-        status: "cancelled",
-      });
-
-      const refreshed = await this.repository.findOrderById(normalizedOrderId);
-      if (!refreshed) {
-        throw new AppError("order not found", 404);
-      }
-
-      return refreshed;
-    }
-
-    if (currentStatus === "preparing" && nextStatus === "delivering") {
-      await this.repository.ensureDeliveryForOrder({
-        orderId: normalizedOrderId,
-        note: input.note,
-        employeeId: input.employeeId,
-      });
-
-      await inventoryManagementFacade.updateInventoryForDelivery({
-        orderId: normalizedOrderId,
-        orderItems: updated.items.map((item) => ({
-          batchId: item.batch_id,
-          quantity: item.quantity,
-        })),
-        note: input.note,
-      });
-    }
 
     return updated;
   }

@@ -1,0 +1,225 @@
+.guest {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 16px 48px;
+  color: var(--gp-on-surface);
+}
+.guest h1 {
+  margin: 24px 0 20px;
+  font-size: var(--gp-shipper-type-page-size);
+  font-weight: 700;
+}
+.brand {
+  display: inline-flex;
+  gap: 8px;
+  align-items: baseline;
+  min-height: 44px;
+  color: var(--gp-on-surface);
+  font-weight: 800;
+  font-size: 23px;
+  letter-spacing: -0.6px;
+}
+.brand span {
+  font-size: 10px;
+  letter-spacing: 1.3px;
+  color: var(--gp-muted-text);
+}
+.forms {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.forms :is(button, a, input, summary):focus-visible {
+  outline: 2px solid var(--gp-accent-text);
+  outline-offset: 3px;
+}
+.forms button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.forms :global(.gp-alert),
+.forms :global(.gp-success) {
+  overflow-wrap: anywhere;
+}
+.grid {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  align-items: start;
+}
+.cardHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cardHeading h2 {
+  margin-bottom: 0;
+}
+.cardHeading button {
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gp-accent-text);
+}
+.form {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  min-width: 0;
+}
+.form label {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.form :is(input, textarea),
+.forms :global(#gp-otp) {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 11px 12px;
+  border: 1px solid var(--gp-outline);
+  border-radius: var(--gp-radius-control);
+  color: var(--gp-on-surface);
+  background: var(--gp-surface-muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.form :is(button, a) {
+  margin-top: 6px;
+  min-height: 44px;
+}
+.forms :is(button, a) {
+  white-space: normal;
+  text-align: center;
+}
+.sessions {
+  max-height: 460px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: 14px;
+}
+.session {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--gp-outline);
+}
+.session > div {
+  min-width: 0;
+}
+.session strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.session p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--gp-muted-text);
+  overflow-wrap: anywhere;
+}
+.session button {
+  flex-shrink: 0;
+  min-height: 44px;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  margin-top: 6px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gp-accent-text);
+  background: var(--gp-accent-soft);
+}
+.danger {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--gp-danger);
+  border-radius: var(--gp-radius-control);
+  background: var(--gp-surface);
+  color: var(--gp-danger);
+  font-size: 13px;
+  font-weight: 700;
+}
+.secret {
+  display: block;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--gp-outline);
+  background: var(--gp-surface-muted);
+  color: var(--gp-on-surface);
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.oauth {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 16px;
+  min-height: 48px;
+  border-radius: var(--gp-radius-control);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gp-accent-text);
+}
+a.oauth {
+  border: 1px solid var(--gp-outline);
+  padding: 10px 14px;
+}
+.oauth > a {
+  border-color: var(--gp-outline);
+  background: var(--gp-surface);
+  color: var(--gp-on-surface);
+}
+.forms details {
+  margin-top: 12px;
+}
+.forms summary {
+  min-height: 44px;
+  padding: 12px 2px;
+  color: var(--gp-accent-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+}
+@media (min-width: 1100px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 380px) {
+  .session {
+    flex-wrap: wrap;
+  }
+  .session button {
+    margin-top: 4px;
+  }
+}

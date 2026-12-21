@@ -8,6 +8,8 @@ import {
 } from "../../../../backend/modules/products/product.types";
 import { logger } from "@/lib/logger";
 import { resolveStoreContext } from "../../../../backend/core/store-context";
+import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { createCanonicalCatalogClient } from "../../../../../packages/supabase-shared/src/canonical-client.mjs";
 
 const VALID_SORTS: ProductSort[] = ["newest", "price_asc", "price_desc"];
 
@@ -27,6 +29,16 @@ function parseSort(value: string | null): ProductSort | undefined {
 
   return VALID_SORTS.includes(value as ProductSort)
     ? (value as ProductSort)
+    : undefined;
+}
+
+function catalogErrorStatus(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null || !("status" in error)) {
+    return undefined;
+  }
+  const status = (error as { status?: unknown }).status;
+  return typeof status === "number" && status >= 400 && status <= 599
+    ? status
     : undefined;
 }
 
@@ -82,6 +94,21 @@ export const GET = withSentry(async (request: Request) => {
         sort,
       });
 
+      if (selectBackend() === "docker-multitenant") {
+        try {
+          result = await createCanonicalCatalogClient({ storeId: store.storeId })(
+            "products",
+            { query: { page, limit, sort } },
+          );
+        } catch (error) {
+          return NextResponse.json(
+            { error: "Không thể tải danh sách sản phẩm Docker." },
+            { status: catalogErrorStatus(error) ?? 503 },
+          );
+        }
+        return NextResponse.json(result, { status: 200 });
+      }
+
       result = await productFacade.browseProducts(
         page,
         store.storeId,
@@ -110,6 +137,28 @@ export const GET = withSentry(async (request: Request) => {
     logger.info("Searching products with criteria", {
       criteria,
     });
+
+    if (selectBackend() === "docker-multitenant") {
+      if (keyword !== null && !keyword.trim() && !categoryId && !certification &&
+          minPrice === undefined && maxPrice === undefined) {
+        return NextResponse.json(
+          { error: "Keyword must contain at least one character" },
+          { status: 400 },
+        );
+      }
+      try {
+        result = await createCanonicalCatalogClient({ storeId: store.storeId })(
+          "products",
+          { query: criteria },
+        );
+      } catch (error) {
+        return NextResponse.json(
+          { error: "Không thể tìm kiếm sản phẩm Docker." },
+          { status: catalogErrorStatus(error) ?? 503 },
+        );
+      }
+      return NextResponse.json(result, { status: 200 });
+    }
 
     result = await productFacade.searchProducts(criteria, store.storeId);
 

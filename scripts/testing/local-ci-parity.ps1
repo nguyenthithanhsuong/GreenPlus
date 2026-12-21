@@ -212,10 +212,10 @@ try {
       [void](Invoke-Step 'Backend CI' "Syntax $path" 'node' @('--check',$path))
     }
     [void](Invoke-Step 'Services CI' 'Offline service probes' 'node' @('--test','tests/ci-pipeline.test.mjs'))
-    [void](Invoke-Step 'Docker DB CI' 'Canonical PG17 plan, no writes' 'npm' @('run','docker:three-tier:full-plan'))
+    [void](Invoke-Step 'Docker DB CI' 'Canonical PG17 plan, no writes' 'npm' @('run','docker:full-plan'))
     if ($IncludeDockerReadOnly) {
-      [void](Invoke-Step 'Docker DB CI' 'Check existing Docker 3-tier (read-only)' 'npm' @('run','docker:three-tier:check'))
-      [void](Invoke-Step 'Docker DB CI' 'PG17 full-check (read-only)' 'npm' @('run','docker:three-tier:full-check'))
+      [void](Invoke-Step 'Docker DB CI' 'Check existing Docker 3-tier (read-only)' 'npm' @('run','docker:check'))
+      [void](Invoke-Step 'Docker DB CI' 'PG17 full-check (read-only)' 'npm' @('run','docker:full-check'))
     } else { Add-Skip 'Docker DB CI' 'Disposable up/migrations/rollback tests' 'Not run: CI uses disposable Linux volumes; will not touch local persistent Docker data' }
     if ($IncludeSupabaseLocal) {
       [void](Invoke-Step 'Supabase DB CI' 'pgTAP on already-running LOCAL Supabase' 'npx' @('--yes','supabase@2','test','db'))

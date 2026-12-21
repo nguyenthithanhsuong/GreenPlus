@@ -8,12 +8,13 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const read = (path) => readFileSync(join(root, path), "utf8");
 
 test("every private Shipper page requires server-auth before rendering", () => {
-  for (const route of ["", "profile/", "scan/", "support/", "ai/chat/"]) {
+  for (const route of ["", "profile/", "scan/", "support/", "support/live/", "ai/chat/"]) {
     const path = `web-shipper/src/app/${route}page.tsx`;
     const source = read(path);
     assert.match(source, /await requireShipperPage\(\)/, path);
     assert.match(source, /export const dynamic = ["']force-dynamic["']/, path);
-    assert.ok(source.indexOf("await requireShipperPage()") < source.indexOf("return <"), path);
+    const render = source.search(/\breturn\s*\(?\s*</);
+    assert.ok(render > source.indexOf("await requireShipperPage()"), path);
   }
   const gate = read("web-shipper/src/server/require-page-session.ts");
   assert.match(gate, /await requireShipper\(\)/);
@@ -28,7 +29,7 @@ test("Admin login and logout share a real HttpOnly server cookie lifecycle", () 
   const nav = read("web-admin/frontend/settings/SettingsNav.tsx");
   const session = read("web-admin/src/app/api/auth/session/route.ts");
   assert.match(signIn, /maxAge: 60 \* 60 \* 8/);
-  assert.match(signOut, /cookies\.set\("gp_admin_auth", ""/);
+  assert.match(signOut, /cookies\.set\(staffCookieName, ""/);
   assert.match(signOut, /maxAge: 0/);
   assert.match(nav, /fetch\("\/api\/auth\/sign-out"/);
   assert.doesNotMatch(nav, /\/api\/auth\/sync\?portal=1/);
@@ -60,7 +61,7 @@ test("Customer account and order layouts enforce signed cookie before private pa
   const guard = read("web-client/backend/core/require-customer-page.ts");
   assert.match(guard, /requireCustomerIdentity\(request\)/);
   assert.match(guard, /data\.status !== "active"/);
-  assert.match(guard, /roleName\?\.toLowerCase\(\) !== "customer"/);
+  assert.match(guard, /!canUseClientPortal\(roleName\)/);
   assert.match(guard, /redirect\("\/login"\)/);
   for (const section of ["orders", "profile", "subscriptions", "complaints", "support", "group-purchase", "green-upload"]) {
     const layout = read(`web-client/src/app/${section}/layout.tsx`);

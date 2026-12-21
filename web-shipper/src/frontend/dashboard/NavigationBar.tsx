@@ -1,8 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { ClipboardList, ScanLine, UserRound, BrainCircuit, MessageCircle } from "lucide-react";
+import { Suspense } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  ClipboardList,
+  ScanLine,
+  UserRound,
+  BrainCircuit,
+  MessageCircle,
+} from "lucide-react";
+import styles from "./NavigationBar.module.css";
 
 const items = [
   { href: "/", label: "Đơn giao", icon: ClipboardList },
@@ -12,42 +20,81 @@ const items = [
   { href: "/profile", label: "Cá nhân", icon: UserRound },
 ];
 
-export default function NavigationBar({
-  mode,
-}: {
-  mode: "desktop" | "mobile";
-}) {
+function NavigationLinks({ source }: { source: string }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  return (
+    <div>
+      <p className={styles.heading}>KHÔNG GIAN GIAO HÀNG</p>
+      <div className={styles.list}>
+        {items.map(({ href, label, icon: Icon }) => {
+          const active =
+            href === "/"
+              ? pathname === "/"
+              : pathname === href ||
+                pathname.startsWith(`${href}/`) ||
+                (href === "/profile" && pathname === "/account-security");
+          return (
+            <Link
+              key={href}
+              href={
+                href === "/support" && !pathname.startsWith("/support")
+                  ? "/support?" + new URLSearchParams({ returnTo: source })
+                  : href
+              }
+              prefetch={href === "/support" ? false : undefined}
+              onClick={(event) => {
+                if (
+                  href !== "/support" ||
+                  pathname.startsWith("/support") ||
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return;
+                event.preventDefault();
+                router.push(
+                  "/support?" +
+                    new URLSearchParams({
+                      returnTo:
+                        window.location.pathname +
+                        window.location.search +
+                        window.location.hash,
+                    }),
+                );
+              }}
+              aria-current={active ? "page" : undefined}
+              className={`${styles.link} ${active ? styles.active : ""}`}
+            >
+              <Icon
+                size={21}
+                strokeWidth={active ? 2.2 : 1.8}
+                aria-hidden="true"
+              />
+              <span>{label}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function NavigationWithQuery() {
+  const pathname = usePathname(),
+    query = useSearchParams();
+  return (
+    <NavigationLinks
+      source={pathname + (query.toString() ? "?" + query.toString() : "")}
+    />
+  );
+}
+export default function NavigationBar() {
   const pathname = usePathname();
   return (
-    <div className={mode === "desktop" ? "gp-nav-desktop" : "gp-nav-mobile"}>
-      {mode === "desktop" && (
-        <p className="gp-nav-heading">KHÔNG GIAN LÀM VIỆC</p>
-      )}
-      {items.map(({ href, label, icon: Icon }) => {
-        const active =
-          href === "/" ? pathname === "/" : pathname.startsWith(href);
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={active ? "page" : undefined}
-            className={`gp-nav-link ${active ? "gp-nav-link-active" : ""}`}
-          >
-            <Icon
-              size={mode === "mobile" ? 21 : 20}
-              strokeWidth={active ? 2.4 : 1.8}
-            />
-            <span>{label}</span>
-          </Link>
-        );
-      })}
-      {mode === "desktop" && (
-        <div className="gp-nav-note">
-          <span className="gp-nav-note-icon">✓</span>
-          <strong>Dữ liệu bảo mật</strong>
-          <p>Chỉ hiển thị đơn hàng được phân công cho tài khoản của bạn.</p>
-        </div>
-      )}
-    </div>
+    <Suspense fallback={<NavigationLinks source={pathname} />}>
+      <NavigationWithQuery />
+    </Suspense>
   );
 }

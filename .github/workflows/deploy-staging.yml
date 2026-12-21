@@ -37,7 +37,7 @@ jobs:
           set -euo pipefail
           repo="${GITHUB_REPOSITORY,,}"
           tag="sha-${SHA}"
-          for app in admin client shipper; do
+          for app in admin manager client shipper; do
             docker manifest inspect "ghcr.io/${repo}/web-${app}:${tag}" >/dev/null
             echo "PASS web-${app}:${tag} exists"
           done

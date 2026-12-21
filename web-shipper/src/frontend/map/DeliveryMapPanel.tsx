@@ -1,84 +1,131 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
+import { orderSupportHref } from "../../lib/support-navigation.mjs";
 import {
+  AlertCircle,
+  Bike,
+  Car,
+  Check,
+  ChevronDown,
+  Copy,
   Crosshair,
-  MapPin,
-  RotateCcw,
-  Route,
+  Info,
   LoaderCircle,
   LocateFixed,
-  Info,
+  MapPin,
   MapPinned,
+  MessageCircle,
+  Navigation2,
+  Phone,
+  RotateCcw,
   Store,
+  X,
 } from "lucide-react";
 import Modal from "../shared/Modal";
+import StatusBadge from "../shared/StatusBadge";
+import type { DeliveryStatus } from "../../lib/delivery-types";
 import {
   validPoint,
   googleMapsNavigationUrl,
+  deliveryNavigationTarget,
   type GeoPoint,
+  type NavigationMode,
 } from "../../lib/map-helpers.mjs";
+import type { DeliveryFix } from "../../../../packages/location/delivery-fix.mjs";
+import styles from "./DeliveryMapPanel.module.css";
 
 const MapCanvas = dynamic(() => import("./MapCanvas"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[330px] items-center justify-center rounded-2xl bg-emerald-50 text-emerald-800">
-      Đang mở bản đồ…
+    <div className={styles.mapLoading}>
+      <LoaderCircle size={20} className="animate-spin" /> Đang mở bản đồ…
     </div>
   ),
 });
-
 type MapDetails = {
   orderId: string;
   storeId: string;
+  status: DeliveryStatus;
   pickupWarning: string | null;
   pickup: GeoPoint | null;
   dropoff: GeoPoint | null;
   storeName: string;
   storeAddress: string;
   deliveryAddress: string;
+  customerName: string;
+  customerPhone: string | null;
+  storePhone: string | null;
+  note: string | null;
+  totalAmount: number | null;
+  road: { meters: number; seconds: number; points: GeoPoint[] } | null;
 };
-type Road = {
-  points: GeoPoint[];
-  distanceMeters: number;
-  durationSeconds: number;
-};
+const preferenceKey = "gp-shipper-navigation-mode";
+const phoneHref = (phone: string | null) =>
+  phone && /^\+?[\d ().-]{7,22}$/.test(phone)
+    ? `tel:${phone.replace(/[^\d+]/g, "")}`
+    : null;
+const money = (amount: number) =>
+  new Intl.NumberFormat("vi-VN", {
+    style: "currency",
+    currency: "VND",
+    maximumFractionDigits: 0,
+  }).format(amount);
 
 export default function DeliveryMapPanel({
   orderId,
+  statusVersion,
+  sharedFix,
+  inline = false,
+  returnTo = "/",
   onClose,
 }: {
   orderId: string;
+  statusVersion?: DeliveryStatus;
+  sharedFix?: DeliveryFix | null;
+  inline?: boolean;
+  returnTo?: string;
   onClose: () => void;
 }) {
+  const titleId = useId();
   const [details, setDetails] = useState<MapDetails | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [reload, setReload] = useState(0);
   const [pickup, setPickup] = useState<GeoPoint | null>(null);
   const [dropoff, setDropoff] = useState<GeoPoint | null>(null);
   const [temporaryPickup, setTemporaryPickup] = useState(false);
   const [temporaryDropoff, setTemporaryDropoff] = useState(false);
+  const [temporaryConfirmed, setTemporaryConfirmed] = useState(false);
   const [picking, setPicking] = useState<"pickup" | "dropoff" | null>(null);
-  const [gps, setGps] = useState<GeoPoint | null>(null);
-  const [gpsActive, setGpsActive] = useState(false);
-  const [road, setRoad] = useState<Road | null>(null);
-  const [routeBusy, setRouteBusy] = useState(false);
-  const [routeOrigin, setRouteOrigin] = useState<"gps" | "store">("store");
-  const watchRef = useRef<number | null>(null);
-  const canTryRoad = process.env.NODE_ENV === "development";
+  const gps = sharedFix ? { lat: sharedFix.latitude, lng: sharedFix.longitude } : null;
+  const [focusRequest, setFocusRequest] = useState(0);
+  const [vehicle, setVehicle] = useState<NavigationMode>("two-wheeler");
+  const [message, setMessage] = useState("");
+  const mapFrame = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(preferenceKey);
+      if (saved === "driving" || saved === "two-wheeler") setVehicle(saved);
+    } catch {
+      /* Optional preference. */
+    }
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setDetails(null);
-    setError("");
-    setRoad(null);
+    setLoadError("");
     setPickup(null);
     setDropoff(null);
-    setRouteOrigin("store");
     setTemporaryPickup(false);
     setTemporaryDropoff(false);
+    setTemporaryConfirmed(false);
+    setPicking(null);
+    setMessage("");
     async function load() {
       try {
         const response = await fetch(
@@ -88,355 +135,466 @@ export default function DeliveryMapPanel({
         const body = await response.json();
         if (!response.ok)
           throw new Error(body.error || "Không tải được thông tin vị trí");
+        if (
+          body.orderId !== orderId ||
+          !["assigned", "picked_up", "delivering", "delivered"].includes(
+            body.status,
+          )
+        )
+          throw new Error("Thông tin đơn giao không hợp lệ. Hãy tải lại.");
         if (!controller.signal.aborted) {
           setDetails(body);
           setPickup(validPoint(body.pickup) ? body.pickup : null);
           setDropoff(validPoint(body.dropoff) ? body.dropoff : null);
         }
-      } catch (e) {
+      } catch (error) {
         if (!controller.signal.aborted)
-          setError(e instanceof Error ? e.message : "Không tải được bản đồ");
+          setLoadError(
+            error instanceof Error ? error.message : "Không tải được vị trí",
+          );
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
     }
     void load();
     return () => controller.abort();
-  }, [orderId]);
+  }, [orderId, statusVersion, reload]);
 
-  const stopGps = useCallback(() => {
-    if (
-      watchRef.current !== null &&
-      typeof navigator !== "undefined" &&
-      navigator.geolocation
-    ) {
-      navigator.geolocation.clearWatch(watchRef.current);
-      watchRef.current = null;
-    }
-    setGpsActive(false);
-    setGps(null); // Never reuse a stale GPS fix for another route.
-    setRoad(null);
-    setRouteOrigin("store");
-  }, []);
-  useEffect(
-    () => () => {
-      if (watchRef.current !== null && navigator.geolocation)
-        navigator.geolocation.clearWatch(watchRef.current);
-    },
-    [],
-  );
-  function toggleGps() {
-    if (watchRef.current !== null) {
-      stopGps();
-      return;
-    }
-    if (!navigator.geolocation) {
-      setError("Thiết bị/trình duyệt không hỗ trợ định vị GPS.");
-      return;
-    }
-    setError("");
-    watchRef.current = navigator.geolocation.watchPosition(
-      (p) => {
-        setGps({ lat: p.coords.latitude, lng: p.coords.longitude });
-        setGpsActive(true);
-      },
-      (err) => {
-        setError(
-          err.code === 1
-            ? "Bạn chưa cấp quyền GPS."
-            : "Không lấy được GPS. Hãy kiểm tra vị trí và kết nối.",
-        );
-        stopGps();
-      },
-      { enableHighAccuracy: true, timeout: 16000, maximumAge: 8000 },
-    );
-    setGpsActive(true);
-  }
   function pick(point: GeoPoint) {
-    if (!validPoint(point)) return;
+    if (!validPoint(point) || !picking) return;
     if (picking === "pickup") {
       setPickup(point);
       setTemporaryPickup(true);
-    }
-    if (picking === "dropoff") {
+    } else {
       setDropoff(point);
       setTemporaryDropoff(true);
     }
+    setTemporaryConfirmed(false);
     setPicking(null);
-    setRoad(null);
-    setError("");
+  }
+  function beginPick(kind: "pickup" | "dropoff") {
+    setPicking(kind);
+    mapFrame.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
   function resetPins() {
     setPickup(details && validPoint(details.pickup) ? details.pickup : null);
     setDropoff(details && validPoint(details.dropoff) ? details.dropoff : null);
     setTemporaryPickup(false);
     setTemporaryDropoff(false);
-    setRoad(null);
-    setError("");
+    setTemporaryConfirmed(false);
+    setPicking(null);
   }
-  async function tryDemoRoute() {
-    // Route from the order's store by default; GPS is a separate explicit choice.
-    const start = routeOrigin === "gps" ? gps : pickup;
-    if (!start || !dropoff || routeBusy) return;
-    setRouteBusy(true);
-    setError("");
+  function chooseVehicle(mode: NavigationMode) {
+    setVehicle(mode);
     try {
-      const response = await fetch(
-        `/api/shipper/deliveries/${encodeURIComponent(orderId)}/demo-route`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            origin: routeOrigin === "gps" ? "gps" : temporaryPickup ? "temporary" : "store",
-            start, end: dropoff,
-          }),
-        },
-      );
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(data.error || "Không tìm được tuyến đường");
-      if (
-        !Array.isArray(data.points) ||
-        !data.points.every(validPoint) ||
-        data.points.length < 2
-      )
-        throw new Error("Tuyến đường nhận về không hợp lệ");
-      setRoad(data);
-      setRouteOrigin(routeOrigin);
-    } catch (e) {
-      setRoad(null);
-      setError(e instanceof Error ? e.message : "Không định tuyến được");
-    } finally {
-      setRouteBusy(false);
+      localStorage.setItem(preferenceKey, mode);
+    } catch {
+      /* Keep the in-memory selection. */
     }
   }
+  async function copyAddress(address: string) {
+    try {
+      await navigator.clipboard.writeText(address);
+      setMessage("Đã sao chép địa chỉ.");
+    } catch {
+      setMessage(
+        "Chưa sao chép được. Bạn có thể chọn và sao chép địa chỉ đang hiển thị.",
+      );
+    }
+  }
+  const target = deliveryNavigationTarget(details?.status);
+  const destination =
+    target === "pickup" ? pickup : target === "dropoff" ? dropoff : null;
+  const targetTemporary =
+    target === "pickup"
+      ? temporaryPickup
+      : target === "dropoff"
+        ? temporaryDropoff
+        : false;
+  const route = !temporaryPickup && !temporaryDropoff && details?.road &&
+    Number.isFinite(details.road.meters) && Number.isFinite(details.road.seconds) &&
+    Array.isArray(details.road.points) && details.road.points.every(validPoint) ? details.road : null;
+  const navigationUrl =
+    destination && (!targetTemporary || temporaryConfirmed)
+      ? googleMapsNavigationUrl(destination, null, { travelMode: vehicle })
+      : null;
+  const previewUrl =
+    pickup && dropoff
+      ? googleMapsNavigationUrl(dropoff, pickup, {
+          travelMode: vehicle,
+          navigate: false,
+        })
+      : null;
+  const footer = details && (
+    <div className={styles.navigation}>
+      <fieldset className={styles.vehicle}>
+        <legend className="sr-only">Phương tiện chỉ đường</legend>
+        <span aria-hidden="true">Phương tiện</span>
+        <button
+          type="button"
+          aria-pressed={vehicle === "two-wheeler"}
+          onClick={() => chooseVehicle("two-wheeler")}
+        >
+          <Bike size={17} aria-hidden="true" /> Xe máy
+        </button>
+        <button
+          type="button"
+          aria-pressed={vehicle === "driving"}
+          onClick={() => chooseVehicle("driving")}
+        >
+          <Car size={17} aria-hidden="true" /> Ô tô
+        </button>
+      </fieldset>
+      {target ? (
+        navigationUrl ? (
+          <a
+            className={styles.navigate}
+            href={navigationUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Navigation2 size={19} aria-hidden="true" /> Chỉ đường tới{" "}
+            {target === "pickup" ? "cửa hàng" : "khách"}
+          </a>
+        ) : (
+          <button type="button" className={styles.navigate} disabled>
+            <Navigation2 size={19} aria-hidden="true" />
+            {destination
+              ? "Xác nhận ghim tạm để chỉ đường"
+              : "Chưa có tọa độ điểm đến"}
+          </button>
+        )
+      ) : (
+        <p className={styles.history}>
+          <Check size={17} aria-hidden="true" /> Đơn đã giao · Xem lại vị trí
+        </p>
+      )}
+      {target && (
+        <p className={styles.navigationHint}>
+          Mở Google Maps · Đi từ vị trí thiết bị
+        </p>
+      )}
+    </div>
+  );
+  const content = loading ? (
+    <div role="status" className={styles.loading}>
+      <LoaderCircle size={22} className="animate-spin" /> Đang tải vị trí đơn
+      hàng…
+    </div>
+  ) : !details ? (
+    <div className={styles.loadFailure}>
+      <p role="alert">{loadError || "Không có thông tin vị trí."}</p>
+      <button
+        type="button"
+        className={styles.secondary}
+        onClick={() => setReload((n) => n + 1)}
+      >
+        Thử lại
+      </button>
+    </div>
+  ) : (
+    <div className={styles.content}>
+      <div className={styles.destination}>
+        <div className={styles.destinationMeta}>
+          <span>
+            {target === "pickup"
+              ? "Đến lấy hàng"
+              : target === "dropoff"
+                ? "Giao tới khách"
+                : "Lịch sử giao hàng"}
+          </span>
+          <StatusBadge status={details.status} />
+        </div>
+        <h3>
+          {target === "pickup" ? details.storeName : details.customerName}
+        </h3>
+        <p>
+          {target === "pickup"
+            ? details.storeAddress
+            : details.deliveryAddress || "Chưa có địa chỉ giao hàng"}
+        </p>
+        {target &&
+          phoneHref(
+            target === "pickup" ? details.storePhone : details.customerPhone,
+          ) && (
+            <a
+              className={styles.quickCall}
+              href={phoneHref(
+                target === "pickup"
+                  ? details.storePhone
+                  : details.customerPhone,
+              )!}
+            >
+              <Phone size={17} aria-hidden="true" /> Gọi{" "}
+              {target === "pickup" ? "cửa hàng" : "khách"}
+            </a>
+          )}
+      </div>
+      <Link
+        href={orderSupportHref(details.orderId, details.storeId, returnTo)}
+        prefetch={false}
+        className={styles.contactLink}
+      >
+        <MessageCircle size={17} aria-hidden="true" />
+        Nhắn về đơn này
+      </Link>
+      {targetTemporary && (
+        <label className={styles.temporaryNotice}>
+          <input
+            type="checkbox"
+            checked={temporaryConfirmed}
+            onChange={(e) => setTemporaryConfirmed(e.target.checked)}
+          />
+          <span>
+            Dùng ghim tạm này để chỉ đường. Địa chỉ trong đơn vẫn giữ nguyên.
+          </span>
+        </label>
+      )}
+      {(details.pickupWarning || !details.pickup || !details.dropoff) && (
+        <div role="status" className={styles.warning}>
+          <AlertCircle size={17} aria-hidden="true" />
+          <div>
+            {details.pickupWarning && <p>{details.pickupWarning}</p>}
+            {!details.pickup && !details.pickupWarning && (
+              <p>Cửa hàng chưa lưu tọa độ. Hãy xác minh điểm lấy.</p>
+            )}
+            {!details.dropoff && (
+              <p>
+                Đơn chưa lưu tọa độ giao. Hãy xác minh với khách trước khi dùng
+                ghim tạm.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+      <div className={styles.mapFrame} ref={mapFrame}>
+        <MapCanvas
+          key={orderId}
+          pickup={pickup}
+          dropoff={dropoff}
+          gps={gps}
+          picking={picking}
+          onPick={pick}
+          road={route?.points ?? null}
+          temporaryPickup={temporaryPickup}
+          temporaryDropoff={temporaryDropoff}
+          focusRequest={focusRequest}
+        />
+        {picking && (
+          <div className={styles.pickHint} role="status">
+            Chạm bản đồ để ghim{" "}
+            {picking === "pickup" ? "điểm lấy" : "điểm giao"} tạm
+            <button type="button" onClick={() => setPicking(null)}>
+              Hủy
+            </button>
+          </div>
+        )}
+      </div>
+      <div className={styles.legend}>
+        <span>
+          <b className={styles.pickupLabel}>A</b> Lấy hàng
+          {temporaryPickup ? " · tạm" : ""}
+        </span>
+        <span>
+          <b className={styles.dropoffLabel}>B</b> Giao hàng
+          {temporaryDropoff ? " · tạm" : ""}
+        </span>
+        <span>Chấm xanh: GPS</span>
+        {route && <span>Tuyến điểm lấy đến điểm giao · {(route.meters / 1000).toFixed(1)} km · khoảng {Math.ceil(route.seconds / 60)} phút</span>}
+        {!route && pickup && dropoff && <span>Chưa có tuyến đường đã xác minh.</span>}
+      </div>
+      {!pickup && !dropoff && !gps && (
+        <p className={styles.fallback}>
+          Khung nhìn mặc định TP.HCM · Chưa có vị trí của đơn.
+        </p>
+      )}
+      <details className={styles.disclosure}>
+        <summary>
+          <Store size={17} aria-hidden="true" /> Điểm lấy & điểm giao{" "}
+          <ChevronDown size={17} aria-hidden="true" />
+        </summary>
+        <div className={styles.stopList}>
+          {(
+            [
+              {
+                kind: "pickup",
+                name: details.storeName,
+                address: details.storeAddress,
+                phone: details.storePhone,
+              },
+              {
+                kind: "dropoff",
+                name: details.customerName,
+                address: details.deliveryAddress,
+                phone: details.customerPhone,
+              },
+            ] as const
+          ).map((stop) => (
+            <section key={stop.kind} className={styles.stop}>
+              <span
+                className={
+                  stop.kind === "pickup"
+                    ? styles.pickupLabel
+                    : styles.dropoffLabel
+                }
+              >
+                {stop.kind === "pickup" ? "A" : "B"}
+              </span>
+              <div>
+                <h4>{stop.name}</h4>
+                <p>{stop.address || "Chưa có địa chỉ"}</p>
+                <div className={styles.stopActions}>
+                  {phoneHref(stop.phone) && (
+                    <a href={phoneHref(stop.phone)!}>
+                      <Phone size={15} aria-hidden="true" /> Gọi{" "}
+                      {stop.kind === "pickup" ? "cửa hàng" : "khách"}
+                    </a>
+                  )}
+                  {stop.address && (
+                    <button
+                      type="button"
+                      onClick={() => void copyAddress(stop.address)}
+                    >
+                      <Copy size={15} aria-hidden="true" /> Sao chép
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+          ))}
+          {details.note && (
+            <div className={styles.note}>
+              <strong>Ghi chú đơn hàng</strong>
+              <p>{details.note}</p>
+            </div>
+          )}
+          {details.totalAmount !== null && (
+            <p className={styles.orderValue}>
+              Giá trị đơn <strong>{money(Number(details.totalAmount))}</strong>
+            </p>
+          )}
+        </div>
+      </details>
+      <details className={styles.disclosure}>
+        <summary>
+          <Crosshair size={17} aria-hidden="true" /> Tùy chọn bản đồ{" "}
+          <ChevronDown size={17} aria-hidden="true" />
+        </summary>
+        <div className={styles.tools}>
+          {gps && (
+            <button
+              type="button"
+              className={styles.secondary}
+              onClick={() => setFocusRequest((n) => n + 1)}
+            >
+              <LocateFixed size={17} aria-hidden="true" /> Vị trí của tôi
+            </button>
+          )}
+          <button
+            type="button"
+            className={styles.secondary}
+            aria-pressed={picking === "pickup"}
+            onClick={() => beginPick("pickup")}
+          >
+            <Store size={17} aria-hidden="true" /> Ghim điểm lấy tạm
+          </button>
+          <button
+            type="button"
+            className={styles.secondary}
+            aria-pressed={picking === "dropoff"}
+            onClick={() => beginPick("dropoff")}
+          >
+            <MapPin size={17} aria-hidden="true" /> Ghim điểm giao tạm
+          </button>
+          {(temporaryPickup || temporaryDropoff || picking) && (
+            <button
+              type="button"
+              className={styles.secondary}
+              onClick={resetPins}
+            >
+              <RotateCcw size={17} aria-hidden="true" /> Khôi phục tọa độ gốc
+            </button>
+          )}
+          {previewUrl && (
+            <a
+              className={styles.secondary}
+              href={previewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <MapPinned size={17} aria-hidden="true" /> Xem tuyến cửa hàng →
+              khách{temporaryPickup || temporaryDropoff ? " (ghim tạm)" : ""}
+            </a>
+          )}
+        </div>
+        <p className={styles.explanation}>
+          Vị trí trực tiếp được chia sẻ từ danh sách đơn đang giao. Ghim tạm không lưu vào đơn hàng.
+        </p>
+        <details className={styles.coordinates}>
+          <summary>Thông tin vị trí đã lưu</summary>
+          <dl>
+            <dt>Mã đơn</dt>
+            <dd>{details.orderId}</dd>
+            <dt>Cửa hàng</dt>
+            <dd>{details.storeId}</dd>
+            <dt>Điểm lấy</dt>
+            <dd>
+              {details.pickup
+                ? `${details.pickup.lat}, ${details.pickup.lng}`
+                : "Chưa có tọa độ"}
+            </dd>
+            <dt>Điểm giao</dt>
+            <dd>
+              {details.dropoff
+                ? `${details.dropoff.lat}, ${details.dropoff.lng}`
+                : "Chưa có tọa độ"}
+            </dd>
+          </dl>
+        </details>
+      </details>
+      {message && (
+        <p role="status" className={styles.explanation}>
+          {message}
+        </p>
+      )}
+      <p className={styles.explanation}>
+        <Info size={15} aria-hidden="true" /> Bản đồ hiển thị vị trí. Google
+        Maps xử lý tuyến đường và vị trí thiết bị khi bạn mở chỉ đường.
+      </p>
+    </div>
+  );
+  if (inline)
+    return (
+      <section className={styles.inline} aria-labelledby={titleId}>
+        <header className={styles.inlineHeader}>
+          <div>
+            <h2 id={titleId}>Bản đồ giao hàng</h2>
+            <p>Đơn #{orderId.slice(0, 8)}</p>
+          </div>
+          <button
+            type="button"
+            className={styles.close}
+            aria-label="Đóng bản đồ"
+            onClick={onClose}
+          >
+            <X size={20} />
+          </button>
+        </header>
+        <div className={styles.inlineBody}>{content}</div>
+        {footer && <footer className={styles.inlineFooter}>{footer}</footer>}
+      </section>
+    );
   return (
     <Modal
       title="Bản đồ giao hàng"
-      description={`Đơn #${orderId.slice(0, 8)} · OpenStreetMap`}
+      description={`Đơn #${orderId.slice(0, 8)}`}
       icon={MapPinned}
       onClose={onClose}
+      layout="map"
       wide
+      footer={footer}
     >
-      {loading ? (
-        <div className="flex min-h-52 items-center justify-center gap-2 text-emerald-700">
-          <LoaderCircle className="animate-spin" />
-          Đang tải vị trí…
-        </div>
-      ) : !details ? (
-        <div role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-700">
-          {error || "Không có dữ liệu bản đồ"}
-        </div>
-      ) : (
-        <>
-          <div className="mb-4 space-y-2 rounded-2xl border border-emerald-100 bg-[#f7fbf8] p-4 text-sm text-slate-700">
-            <p className="flex items-start gap-2">
-              <Store size={17} className="mt-0.5 shrink-0 text-emerald-700" />
-              <span>
-                <strong>Lấy hàng:</strong> {details.storeName}
-                {details.storeAddress ? ` — ${details.storeAddress}` : ""}
-                <span className="block text-xs text-slate-500">Cửa hàng của đơn: {details.storeId}</span>
-                {details.pickup && (
-                  <span className="block text-xs text-slate-500">Ghim DB: {details.pickup.lat.toFixed(6)}, {details.pickup.lng.toFixed(6)}</span>
-                )}
-              </span>
-            </p>
-            <p className="flex items-start gap-2">
-              <MapPin size={17} className="mt-0.5 shrink-0 text-emerald-700" />
-              <span>
-                <strong>Giao tới:</strong>{" "}
-                {details.deliveryAddress || "Chưa có địa chỉ giao hàng"}
-              </span>
-            </p>
-          </div>
-          {!details.dropoff && !temporaryDropoff && (
-            <p
-              role="status"
-              className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
-            >
-              Đơn hàng chưa lưu tọa độ điểm giao. Bản đồ không tự đoán địa chỉ
-              từ văn bản. Bạn có thể ghim điểm tạm để thử tuyến, nhưng cần xác
-              minh vị trí thực tế với khách hàng.
-            </p>
-          )}
-          {details.pickupWarning && !temporaryPickup && (
-            <p role="alert" className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
-              {details.pickupWarning}
-            </p>
-          )}
-          {!pickup && !details.pickupWarning && (
-            <p
-              role="status"
-              className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
-            >
-              Cửa hàng chưa có tọa độ chính xác. Hãy kiểm tra lại thông tin cửa
-              hàng hoặc chọn điểm lấy tạm.
-            </p>
-          )}
-          {!pickup && !dropoff && !gps && (
-            <p className="mb-3 text-xs text-slate-500">
-              Bản đồ đang mở ở khung nhìn mặc định TP.HCM, không phải vị trí của
-              đơn hàng. Hãy bật GPS hoặc di chuyển bản đồ để chọn ghim.
-            </p>
-          )}
-          <div className="relative overflow-hidden rounded-2xl border border-emerald-100">
-            <MapCanvas
-              key={orderId}
-              pickup={pickup}
-              dropoff={dropoff}
-              gps={gps}
-              picking={picking}
-              onPick={pick}
-              road={road?.points ?? null}
-              temporaryPickup={temporaryPickup}
-              temporaryDropoff={temporaryDropoff}
-            />
-            {picking && (
-              <div className="pointer-events-none absolute left-3 top-3 z-[401] rounded-xl bg-white/95 px-3 py-2 text-xs font-semibold text-emerald-900 shadow">
-                Chạm vị trí {picking === "pickup" ? "lấy hàng" : "giao hàng"}{" "}
-                trên bản đồ (chỉ ghim tạm)
-              </div>
-            )}
-          </div>
-          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <button
-              type="button"
-              onClick={() => {
-                setPicking("dropoff");
-                setError("");
-              }}
-              aria-pressed={picking === "dropoff"}
-              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-bold ${picking === "dropoff" ? "border-emerald-600 bg-emerald-100 text-emerald-800" : "border-slate-200 text-slate-700"}`}
-            >
-              <MapPin size={17} />
-              Ghim điểm giao
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setPicking("pickup");
-                setError("");
-              }}
-              aria-pressed={picking === "pickup"}
-              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-xs font-bold ${picking === "pickup" ? "border-emerald-600 bg-emerald-100 text-emerald-800" : "border-slate-200 text-slate-700"}`}
-            >
-              <Crosshair size={17} />
-              Sửa điểm lấy
-            </button>
-            <button
-              type="button"
-              onClick={toggleGps}
-              className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-3 text-xs font-bold text-slate-700"
-            >
-              <LocateFixed size={17} />
-              {gpsActive ? "Tắt GPS" : "Bật GPS"}
-            </button>
-          </div>
-          {picking && (
-            <button
-              type="button"
-              className="mt-2 text-sm text-slate-600 underline"
-              onClick={() => setPicking(null)}
-            >
-              Hủy chọn vị trí
-            </button>
-          )}
-          {(temporaryPickup || temporaryDropoff) && (
-            <button
-              type="button"
-              className="mt-2 ml-3 text-sm text-slate-600 underline"
-              onClick={resetPins}
-            >
-              Khôi phục tọa độ của đơn hàng
-            </button>
-          )}
-          {error && (
-            <p
-              role="alert"
-              className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"
-            >
-              {error}
-            </p>
-          )}
-          <div className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
-            {road ? (
-              <p>
-                <strong>
-                  Tuyến đường bộ OSRM thử nghiệm (
-                  {routeOrigin === "gps" ? "từ GPS" : temporaryPickup ? "từ ghim tạm" : "từ cửa hàng"}):
-                </strong>{" "}
-                {(road.distanceMeters / 1000).toFixed(1)} km · Khoảng{" "}
-                {Math.round(road.durationSeconds / 60)} phút. Chỉ tham khảo,
-                chưa phải điều hướng thực tế.
-              </p>
-            ) : (
-              <p>
-                <strong>Chưa tính tuyến đường.</strong> Chỉ hiển thị các vị trí
-                có tọa độ; không vẽ đường chim bay giả làm đường đi.
-              </p>
-            )}
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {canTryRoad && gps && (
-              <div className="flex gap-2" role="group" aria-label="Điểm bắt đầu tuyến đường">
-                <button type="button" aria-pressed={routeOrigin === "store"}
-                  onClick={() => {setRouteOrigin("store"); setRoad(null);}}
-                  className="gp-secondary-button">Từ cửa hàng</button>
-                <button type="button" aria-pressed={routeOrigin === "gps"}
-                  onClick={() => {setRouteOrigin("gps"); setRoad(null);}}
-                  className="gp-secondary-button">Từ GPS</button>
-              </div>
-            )}
-            {canTryRoad && (
-              <button
-                type="button"
-                disabled={!(routeOrigin === "gps" ? gps : pickup) || !dropoff || routeBusy}
-                onClick={() => void tryDemoRoute()}
-                className="gp-primary-button disabled:opacity-50"
-              >
-                {routeBusy ? (
-                  <LoaderCircle size={16} className="animate-spin" />
-                ) : (
-                  <Route size={16} />
-                )}
-                Thử tuyến đường bộ OSRM {routeOrigin === "gps" ? "(từ GPS)" : temporaryPickup ? "(từ ghim tạm)" : "(từ cửa hàng)"}
-              </button>
-            )}
-            {dropoff && (
-              <a
-                href={googleMapsNavigationUrl(dropoff, pickup) ?? "#"}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="gp-secondary-button"
-                title="Mở lộ trình từ cửa hàng đến điểm giao trong Google Maps (chỉ dùng vị trí GPS nếu thiếu ghim cửa hàng)"
-              >
-                <MapPinned size={16} />
-                {pickup ? "Google Maps: cửa hàng → khách" : "Google Maps: GPS → khách"}
-              </a>
-            )}
-            {road && (
-              <button
-                type="button"
-                onClick={() => setRoad(null)}
-                className="gp-secondary-button"
-              >
-                <RotateCcw size={15} />
-                Ẩn tuyến
-              </button>
-            )}
-          </div>
-          <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-slate-500">
-            <Info size={15} className="mt-0.5 shrink-0" />
-            Nền OpenStreetMap là bản đồ đường phố, không phải ảnh vệ tinh. Ghim
-            thủ công không thay đổi đơn hàng. OSRM công cộng chỉ dùng khi phát
-            triển, gửi hai tọa độ lên dịch vụ ngoài; kết quả có thể lệch đường
-            cấm, hẻm hoặc giao thông thực tế. Nút Google Maps mở ứng dụng ngoài
-            và chia sẻ tọa độ đích với Google khi bạn nhấn; hãy kiểm tra ghim
-            trước khi đi. Không dùng OSRM demo để tính phí hay dẫn đường giao
-            hàng thật.
-          </p>
-        </>
-      )}
+      {content}
     </Modal>
   );
 }

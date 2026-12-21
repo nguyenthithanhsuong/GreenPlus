@@ -1,0 +1,54 @@
+.notice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px max(16px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--gp-outline);
+  background: var(--gp-warning-soft);
+  color: var(--gp-warning);
+  font-family: var(--gp-font-sans);
+}
+.notice > svg {
+  flex-shrink: 0;
+}
+.notice p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 680px;
+}
+.notice strong,
+.notice span {
+  display: block;
+}
+.notice span {
+  font-size: 12px;
+}
+.notice button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.confirmText {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--gp-on-surface);
+}
+@media (max-width: 359px) {
+  .notice {
+    flex-wrap: wrap;
+    justify-content: start;
+  }
+  .notice p {
+    flex: 1;
+  }
+  .notice button {
+    margin-left: 30px;
+  }
+}

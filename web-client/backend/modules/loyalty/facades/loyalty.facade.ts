@@ -16,7 +16,7 @@ export class LoyaltyFacade {
   async award(input: LoyaltyAwardInput): Promise<LoyaltyAwardResult> {
     const result = await this.service.awardPoints(input);
 
-    this.subject.notify({
+    if (result.earned_points > 0) this.subject.notify({
       userId: result.user_id,
       orderId: result.order_id,
       points: result.earned_points,

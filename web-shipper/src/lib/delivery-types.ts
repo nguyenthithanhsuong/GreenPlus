@@ -8,4 +8,7 @@ export type Delivery = {
   total_amount: number;
   status: DeliveryStatus;
   pickup_time: string | null;
+  order_date?: string | null;
+  delivery_time?: string | null;
+  store_id?: string | null;
 };

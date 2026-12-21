@@ -95,7 +95,7 @@ async function lookup(address) {
     const url = new URL('/api/', origin);
     url.searchParams.set('q',address);
     url.searchParams.set('limit','5');
-    url.searchParams.set('lang','vi');
+    url.searchParams.set('lang','default');
     url.searchParams.set('countrycode','VN');
     photonResults = parsePhoton(await throttledFetch(url, 'Photon'));
   } catch (error) {

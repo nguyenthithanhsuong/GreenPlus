@@ -6,10 +6,10 @@ import {
 } from "../../../../server/shipper-auth";
 import { listShipperDeliveries } from "../../../../server/shipper-deliveries";
 export const runtime = "nodejs";
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const user = await requireShipper();
-    const items = await listShipperDeliveries(user);
+    const items = await listShipperDeliveries(user, request);
     return NextResponse.json(
       { items, total: items.length },
       { headers: { "Cache-Control": "no-store" } },

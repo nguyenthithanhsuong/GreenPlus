@@ -55,6 +55,7 @@
       "enterprise_b_data"
     ],
     "objectStorageImplemented": false,
-    "explanation": "Docker 3-tier currently has no Supabase Storage-compatible API or object-storage backing; a postgres volume is not file storage."
+    "explanation": "Standalone private S3-compatible service is configured separately; no Supabase Storage-compatible application API or tenant upload cutover. PostgreSQL volumes are not object storage.",
+    "standaloneS3Compose": "docker/three-tier/compose.storage.yaml"
   }
 }

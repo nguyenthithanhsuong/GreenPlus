@@ -17,3 +17,15 @@ backup_data.sql
 backup_schema.sql
 backups/
 **/*.sql.bak
+
+# Local persistent dev state must not enter image context.
+.greenplus
+.cache
+artifacts
+logs
+**/*.tsbuildinfo
+
+# Never send nested portal or machine-generated dotenv secrets/backups to BuildKit.
+**/.env
+**/.env.*
+**/.env*

@@ -12,11 +12,12 @@ function staticCheck() {
  for(const volume of manifest.docker.postgresVolumes)if(!compose.includes(`  ${volume}:`))errors.push(`Docker DB volume ${volume} missing`);
  // A service-role signed upload may bypass Storage RLS: require store scoping or platform Admin only.
  const scoped=source.includes('path.startsWith(`${verifiedUser.storeId}/`)');
- const adminOnly=source.includes('verifiedUser.role !== "admin"');
+ const adminOnly=/if\s*\(\s*!verifiedUser\s*\|\|\s*verifiedUser\.role(?:\.toLowerCase\(\))?\s*!==\s*"admin"\s*\)\s*\{\s*return\s+NextResponse\.json\(/.test(source);
  console.log('Storage static inventory:',manifest.buckets.map(b=>b.name).join(', '));
  if (!scoped && !adminOnly) errors.push('Signed-upload uses service role but is neither store-scoped nor admin-only');
  console.log(scoped?'Signed-upload has store-scoped path check':adminOnly?'Signed-upload service-role token limited to platform Admin only':'FAIL: signed-upload lacks store-scoped/admin-only authorization');
- console.log('Docker DB volumes present; object-storage API '+(manifest.docker.objectStorageImplemented?'declared':'NOT IMPLEMENTED'));
+ console.log('Docker DB volumes present; Supabase Storage-compatible application API '+(manifest.docker.objectStorageImplemented?'declared':'NOT IMPLEMENTED'));
+ if(manifest.docker.standaloneS3Compose){const s3=readFileSync(resolve(root,manifest.docker.standaloneS3Compose),'utf8');if(!s3.includes('127.0.0.1:8333:8333')||!s3.includes('GP_STORAGE_DIR'))errors.push('Standalone S3 configuration missing');else console.log('Standalone Docker S3: configured (runtime not checked); no application storage cutover.');}
  if(errors.length)throw Error(errors.join('; '));
  return {scoped,adminOnly};
 }

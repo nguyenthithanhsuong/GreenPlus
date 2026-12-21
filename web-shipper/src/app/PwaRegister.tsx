@@ -1,173 +1,300 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { Download, RefreshCw, WifiOff } from "lucide-react";
+import Modal from "../frontend/shared/Modal";
+import styles from "./PwaRegister.module.css";
 
-type InstallPromptEvent = Event & {
+type InstallEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
-
-type BrowserNavigator = Navigator & { standalone?: boolean };
-
-// Browser flags are external state, not state that needs initializing inside an effect.
-// Server snapshots keep the initial HTML identical during React hydration.
-const subscribeDisplayMode = (notify: () => void) => {
-  const media = window.matchMedia("(display-mode: standalone)");
-  media.addEventListener("change", notify);
-  return () => media.removeEventListener("change", notify);
+type State = {
+  ready: boolean;
+  online: boolean;
+  installed: boolean;
+  canInstall: boolean;
+  installing: boolean;
+  message: string;
+  install: () => Promise<void>;
 };
-const getInstalled = () =>
-  window.matchMedia("(display-mode: standalone)").matches ||
-  Boolean((navigator as BrowserNavigator).standalone);
-const getServerInstalled = () => true;
-
-const subscribeOnline = (notify: () => void) => {
-  window.addEventListener("online", notify);
-  window.addEventListener("offline", notify);
+const PwaContext = createContext<State | null>(null);
+export function useShipperPwa() {
+  const state = useContext(PwaContext);
+  if (!state) throw new Error("PWA provider is missing");
+  return state;
+}
+const subscribeOnline = (fn: () => void) => {
+  window.addEventListener("online", fn);
+  window.addEventListener("offline", fn);
   return () => {
-    window.removeEventListener("online", notify);
-    window.removeEventListener("offline", notify);
+    window.removeEventListener("online", fn);
+    window.removeEventListener("offline", fn);
   };
 };
-const getOnline = () => navigator.onLine;
-const getServerOnline = () => true;
+const subscribeDisplay = (fn: () => void) => {
+  const media = matchMedia("(display-mode: standalone)");
+  media.addEventListener("change", fn);
+  return () => media.removeEventListener("change", fn);
+};
+const onlineSnapshot = () => navigator.onLine;
+const installedSnapshot = () =>
+  matchMedia("(display-mode: standalone)").matches ||
+  !!(navigator as Navigator & { standalone?: boolean }).standalone;
+const trueSnapshot = () => true,
+  falseSnapshot = () => false,
+  subscribeStatic = () => () => {};
 
-// The user agent does not change during a page session.
-const subscribeStatic = () => () => {};
-const getMobileBrowser = () => /Android|iPad|iPhone|iPod/i.test(navigator.userAgent);
-const getServerMobileBrowser = () => false;
-
-/** A small, nonblocking mobile affordance; no order, auth or private API data is cached. */
-export default function PwaRegister() {
-  const installPrompt = useRef<InstallPromptEvent | null>(null);
-  const reloadAfterUpdate = useRef(false);
-  const [canInstall, setCanInstall] = useState(false);
-  const [installedByEvent, setInstalledByEvent] = useState(false);
-  const isInstalled = useSyncExternalStore(subscribeDisplayMode, getInstalled, getServerInstalled) || installedByEvent;
-  const mobileBrowser = useSyncExternalStore(subscribeStatic, getMobileBrowser, getServerMobileBrowser);
-  const online = useSyncExternalStore(subscribeOnline, getOnline, getServerOnline);
-  const [updateReady, setUpdateReady] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+/** Install is deliberate on /install; status notices occupy layout space, never float over work. */
+export default function PwaRegister({ children }: { children: ReactNode }) {
+  const ready = useSyncExternalStore(
+    subscribeStatic,
+    trueSnapshot,
+    falseSnapshot,
+  );
+  const online = useSyncExternalStore(
+    subscribeOnline,
+    onlineSnapshot,
+    trueSnapshot,
+  );
+  const standalone = useSyncExternalStore(
+    subscribeDisplay,
+    installedSnapshot,
+    falseSnapshot,
+  );
+  const eventRef = useRef<InstallEvent | null>(null),
+    installLock = useRef(false),
+    updateLock = useRef(false),
+    reload = useRef(false);
+  const [canInstall, setCanInstall] = useState(false),
+    [installed, setInstalled] = useState(false),
+    [installing, setInstalling] = useState(false),
+    [message, setMessage] = useState("");
+  const [updateReady, setUpdateReady] = useState(false),
+    [confirmUpdate, setConfirmUpdate] = useState(false),
+    [updating, setUpdating] = useState(false);
 
   useEffect(() => {
-    const handlePrompt = (event: Event) => {
+    let cancelled = false,
+      registration: ServiceWorkerRegistration | undefined;
+    const cleanups: Array<() => void> = [];
+    const onPrompt = (event: Event) => {
       event.preventDefault();
-      installPrompt.current = event as InstallPromptEvent;
+      eventRef.current = event as InstallEvent;
       setCanInstall(true);
+      setMessage("");
     };
-    const handleInstalled = () => {
-      installPrompt.current = null;
+    const onInstalled = () => {
+      eventRef.current = null;
       setCanInstall(false);
-      setInstalledByEvent(true);
+      setInstalled(true);
+      setMessage("Đã cài GreenPlus Shipper.");
     };
-    const onControllerChange = () => {
-      if (reloadAfterUpdate.current) window.location.reload();
+    const onController = () => {
+      if (reload.current) window.location.reload();
     };
-    window.addEventListener("beforeinstallprompt", handlePrompt);
-    window.addEventListener("appinstalled", handleInstalled);
-
-    // Work with an already active worker as well as a newly installed update.
-    // Never replace a running app in the middle of checkout or a delivery action.
-    let cancelled = false;
-    let currentRegistration: ServiceWorkerRegistration | null = null;
     const onVisible = () => {
-      if (document.visibilityState === "visible" && currentRegistration) {
-        void currentRegistration.update().catch(() => undefined);
-      }
+      if (document.visibilityState === "visible")
+        void registration?.update().catch(() => undefined);
     };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
     document.addEventListener("visibilitychange", onVisible);
     const register = async () => {
       if (
         process.env.NODE_ENV !== "production" ||
         !("serviceWorker" in navigator)
-      ) return;
+      )
+        return;
       try {
-        const registration = await navigator.serviceWorker.register("/sw.js", {
+        registration = await navigator.serviceWorker.register("/sw.js", {
           scope: "/",
           updateViaCache: "none",
         });
         if (cancelled) return;
-        currentRegistration = registration;
-        const checkWaiting = () => {
-          if (registration.waiting && navigator.serviceWorker.controller) {
+        const check = () => {
+          if (
+            !cancelled &&
+            registration?.waiting &&
+            navigator.serviceWorker.controller
+          )
             setUpdateReady(true);
-          }
         };
-        checkWaiting();
-        registration.addEventListener("updatefound", () => {
-          const installing = registration.installing;
-          if (installing) {
-            installing.addEventListener("statechange", () => {
-              if (!cancelled && installing.state === "installed") checkWaiting();
-            });
-          }
-        });
-        navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
-        // An existing service worker may be stale despite a long-lived app tab.
+        const found = () => {
+          const worker = registration?.installing;
+          if (!worker) return;
+          const change = () => {
+            if (worker.state === "installed") check();
+          };
+          worker.addEventListener("statechange", change);
+          cleanups.push(() =>
+            worker.removeEventListener("statechange", change),
+          );
+        };
+        check();
+        registration.addEventListener("updatefound", found);
+        cleanups.push(() =>
+          registration?.removeEventListener("updatefound", found),
+        );
+        navigator.serviceWorker.addEventListener(
+          "controllerchange",
+          onController,
+        );
         void registration.update().catch(() => undefined);
-      } catch (error) {
-        console.warn("[GreenPlus PWA] Service worker registration failed", error);
+      } catch {
+        /* An unavailable worker must not block login or delivery work. */
       }
     };
     if (document.readyState === "complete") void register();
     else window.addEventListener("load", register, { once: true });
     return () => {
       cancelled = true;
-      window.removeEventListener("beforeinstallprompt", handlePrompt);
-      window.removeEventListener("appinstalled", handleInstalled);
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
       window.removeEventListener("load", register);
       document.removeEventListener("visibilitychange", onVisible);
-      navigator.serviceWorker?.removeEventListener("controllerchange", onControllerChange);
+      navigator.serviceWorker?.removeEventListener(
+        "controllerchange",
+        onController,
+      );
+      cleanups.forEach((fn) => fn());
     };
   }, []);
 
-  const install = async () => {
-    const event = installPrompt.current;
+  async function install() {
+    if (installLock.current || !online) return;
+    const event = eventRef.current;
     if (!event) return;
-    installPrompt.current = null;
+    installLock.current = true;
+    eventRef.current = null;
     setCanInstall(false);
+    setInstalling(true);
+    setMessage("");
     try {
       await event.prompt();
-      await event.userChoice;
-    } catch (error) {
-      console.warn("[GreenPlus PWA] Installation prompt failed", error);
+      const choice = await event.userChoice;
+      setMessage(
+        choice.outcome === "accepted"
+          ? "Đã gửi yêu cầu cài đặt. Khi hoàn tất, bạn có thể mở Shipper từ màn hình chính."
+          : "Bạn có thể cài sau bằng menu của trình duyệt.",
+      );
+    } catch {
+      setMessage("Chưa mở được cài đặt. Hãy dùng hướng dẫn bên dưới.");
+    } finally {
+      installLock.current = false;
+      setInstalling(false);
     }
-  };
-
-  const update = async () => {
-    if (!("serviceWorker" in navigator)) return;
-    let registration: ServiceWorkerRegistration | undefined;
-    try { registration = await navigator.serviceWorker.getRegistration("/"); }
-    catch { return; }
-    if (!registration?.waiting) return;
-    reloadAfterUpdate.current = true;
-    registration.waiting.postMessage({ type: "SKIP_WAITING" });
-  };
-
-  if (!online) {
-    return (
-      <div role="status" aria-live="polite" className="fixed bottom-20 right-3 z-[9999] max-w-[calc(100vw-1.5rem)] rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-lg ring-1 ring-amber-300">
-        Đang ngoại tuyến. Đăng nhập, đơn hàng và thanh toán cần mạng để cập nhật chính xác.
-      </div>
-    );
   }
-  if (updateReady) {
-    return (
-      <div role="status" aria-live="polite" className="fixed bottom-20 right-3 z-[9999] max-w-[calc(100vw-1.5rem)] rounded-xl bg-white p-3 text-sm text-slate-900 shadow-lg ring-1 ring-emerald-200">
-        <p className="mb-2 font-medium">Có phiên bản GreenPlus mới. Hãy hoàn thành thao tác đang thực hiện trước khi cập nhật.</p>
-        <button type="button" onClick={() => void update()} className="rounded-lg bg-emerald-700 px-3 py-2 font-semibold text-white">Cập nhật ứng dụng</button>
-      </div>
-    );
+  async function update() {
+    if (updateLock.current || reload.current || !online) return;
+    updateLock.current = true;
+    setUpdating(true);
+    setMessage("");
+    try {
+      const registration = await navigator.serviceWorker.getRegistration("/");
+      if (!registration?.waiting) {
+        setUpdateReady(false);
+        setConfirmUpdate(false);
+        setMessage("Chưa có bản cập nhật sẵn sàng. Hãy thử lại sau.");
+        return;
+      }
+      reload.current = true;
+      registration.waiting.postMessage({ type: "SKIP_WAITING" });
+      setConfirmUpdate(false);
+    } catch {
+      reload.current = false;
+      setMessage(
+        "Chưa cập nhật được ứng dụng. Các thao tác đang làm vẫn được giữ trên trang.",
+      );
+    } finally {
+      updateLock.current = false;
+      if (!reload.current) setUpdating(false);
+    }
   }
-  if (isInstalled || dismissed || (!canInstall && !mobileBrowser)) return null;
   return (
-    <div className="fixed bottom-20 right-3 z-[9999] flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-xl bg-white p-2 shadow-lg ring-1 ring-emerald-200">
-      {canInstall ? (
-        <button type="button" onClick={() => void install()} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white" aria-label="Cài GreenPlus thành ứng dụng">Cài GreenPlus</button>
-      ) : (
-        <a href="/install" className="rounded-lg px-2 py-2 text-sm font-semibold text-emerald-800">Hướng dẫn cài ứng dụng</a>
+    <PwaContext.Provider
+      value={{
+        ready,
+        online,
+        installed: standalone || installed,
+        canInstall,
+        installing,
+        message,
+        install,
+      }}
+    >
+      {!online ? (
+        <div role="status" className={styles.notice}>
+          <WifiOff size={18} aria-hidden="true" />
+          <p>
+            <strong>Đang mất kết nối</strong>
+            <span>
+              Cần có mạng để gửi tin nhắn và xác nhận giao hàng. Chưa có thao
+              tác nào được tự gửi lại.
+            </span>
+          </p>
+        </div>
+      ) : updateReady ? (
+        <div role="status" className={styles.notice}>
+          <Download size={18} aria-hidden="true" />
+          <p>
+            <strong>{updating ? "Đang cập nhật ứng dụng…" : "Có phiên bản Shipper mới"}</strong>
+            <span>{updating ? "Ứng dụng sẽ tải lại khi phiên bản mới sẵn sàng." : "Hãy hoàn tất thao tác đang làm trước khi cập nhật."}</span>
+          </p>
+          <button type="button" disabled={updating} onClick={() => setConfirmUpdate(true)}>
+            {updating ? "Đang cập nhật…" : "Cập nhật"}
+          </button>
+        </div>
+      ) : null}
+      {children}
+      {confirmUpdate && (
+        <Modal
+          title="Cập nhật ứng dụng?"
+          description="Trang sẽ được tải lại"
+          icon={RefreshCw}
+          onClose={() => {
+            if (!updating) setConfirmUpdate(false);
+          }}
+          footer={
+            <>
+              <button
+                type="button"
+                className="gp-secondary-button"
+                disabled={updating}
+                onClick={() => setConfirmUpdate(false)}
+              >
+                Để sau
+              </button>
+              <button
+                type="button"
+                className="gp-primary-button"
+                disabled={updating || !online}
+                onClick={() => void update()}
+              >
+                {updating ? "Đang cập nhật…" : "Cập nhật và tải lại"}
+              </button>
+            </>
+          }
+        >
+          <p className={styles.confirmText}>
+            Hãy lưu nội dung đang nhập và chờ các thao tác giao hàng hoàn tất
+            trước khi tiếp tục. Ứng dụng chỉ tải lại sau khi bạn xác nhận.
+          </p>
+          {message && (
+            <p role="status" className={styles.confirmText}>
+              {message}
+            </p>
+          )}
+        </Modal>
       )}
-      <button type="button" onClick={() => setDismissed(true)} className="rounded-lg px-2 py-2 text-sm text-slate-500" aria-label="Ẩn lời nhắc cài ứng dụng">Đóng</button>
-    </div>
+    </PwaContext.Provider>
   );
 }

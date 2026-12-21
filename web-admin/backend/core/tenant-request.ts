@@ -1,6 +1,7 @@
 import { AuthService } from "../modules/auth/auth.service";
 import { AppError } from "./errors";
-import { createServiceRoleSupabaseClient } from "./supabase";
+import { controlPlaneDb } from "./identity-db";
+import { requirePlatformMembership } from "./platform-membership";
 
 import type { TenantScope } from "./tenant-store";
 
@@ -18,18 +19,33 @@ export async function resolveTenantScope(
   request: Request,
 ): Promise<TenantScope | null> {
   const cookie = request.headers.get("cookie") ?? "";
-  const token = cookie.match(/(?:^|;\s*)gp_admin_auth=([^;]+)/)?.[1];
+  const cookieMatch = cookie.match(/(?:^|;\s*)gp_admin_auth=([^;]+)/);
+  let cookieToken = "";
+  if (cookieMatch?.[1]) {
+    try {
+      cookieToken = decodeURIComponent(cookieMatch[1]).trim();
+    } catch {
+      throw new AppError("Unauthorized", 401);
+    }
+  }
+  const authHeader = request.headers.get("authorization") ?? "";
+  const bearerToken = authHeader.toLowerCase().startsWith("bearer ")
+    ? authHeader.slice("bearer ".length).trim()
+    : "";
+  const token = cookieToken || bearerToken;
   if (!token) throw new AppError("Unauthorized", 401);
 
   let userId: string;
+  let sessionRole: string;
   try {
-    userId = (await new AuthService().verifySession(decodeURIComponent(token)))
-      .id;
+    const identity = await new AuthService().verifySession(token);
+    userId = identity.id;
+    sessionRole = identity.role.toLowerCase();
   } catch {
     throw new AppError("Unauthorized", 401);
   }
 
-  const db = createServiceRoleSupabaseClient();
+  const db = controlPlaneDb();
   const { data: user, error } = await db
     .from("users")
     .select("user_id,store_id,status,roles(is_admin,is_manager,is_employee)")
@@ -38,7 +54,12 @@ export async function resolveTenantScope(
   if (error) throw new AppError("Could not verify the current account", 503);
   if (!user || user.status !== "active") throw new AppError("Forbidden", 403);
   const role = getRole(user.roles);
-  if (role?.is_admin) return null; // Platform admins may run global aggregate queries.
+  if (role?.is_admin) {
+    // A role flag alone must not grant unrestricted service-role reads/writes.
+    if (sessionRole !== "admin") throw new AppError("Forbidden", 403);
+    await requirePlatformMembership(userId);
+    return null;
+  }
   if (!role?.is_manager && !role?.is_employee)
     throw new AppError("Forbidden", 403);
 

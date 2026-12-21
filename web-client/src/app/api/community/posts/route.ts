@@ -48,7 +48,7 @@ type DeleteCommunityPostBody = {
    CREATE POST
 ========================= */
 export async function POST(request: Request) {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
 
   try {
@@ -157,7 +157,7 @@ export async function GET(request: Request) {
       return NextResponse.json(result, { status: 200 });
     }
 
-    userId = assertCustomerId(userId, requireCustomerIdentity(request).userId);
+    userId = assertCustomerId(userId, (await requireCustomerIdentity(request)).userId);
 
     if (!userId) {
       logger.error("List community posts failed - missing userId", {
@@ -205,7 +205,7 @@ export async function GET(request: Request) {
    UPDATE POST
 ========================= */
 export async function PUT(request: Request) {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
   let postId = "";
 
@@ -290,7 +290,7 @@ export async function PUT(request: Request) {
    DELETE POST
 ========================= */
 export async function DELETE(request: Request) {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
   let postId = "";
 

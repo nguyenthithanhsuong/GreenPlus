@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 import { AppError } from "../../../../backend/core/errors";
 import { AuthService } from "../../../../backend/modules/auth/auth.service";
 import { greenCreatorContentFacade } from "../../../../backend/modules/greencreators/facade/greencreator-content.facade";
+import { activePortalContext, runPortalStore } from "../../../../backend/core/tenant-store";
+import { activeControlStores } from "../../../../backend/core/portal-tenant-db";
+import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { logger } from "@/lib/logger";
 
 type CreateGreenCreatorPostBody = {
@@ -42,7 +45,19 @@ export const GET = withSentry(async () => {
 
   const start = Date.now();
 
-  const items = await greenCreatorContentFacade.listPosts();
+  let items;
+  const portal = activePortalContext();
+  if (selectBackend() === "docker-multitenant" && portal?.isPlatformAdmin && !portal.storeId) {
+    const stores = await activeControlStores();
+    const perStore = await Promise.all(
+      stores.map((s) => runPortalStore(s.store_id, () => greenCreatorContentFacade.listPosts())),
+    );
+    items = perStore
+      .flat()
+      .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+  } else {
+    items = await greenCreatorContentFacade.listPosts();
+  }
 
   logger.info("List GreenCreator posts success", {
     count: items.length,

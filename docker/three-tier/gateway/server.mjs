@@ -1,14 +1,17 @@
 import { createServer } from "node:http";
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { storageForTenant, SLOTS, TIERS } from "../../../packages/tenant-routing/index.mjs";
+import { storageForTenant, TIERS } from "../../../packages/tenant-routing/index.mjs";
 
 const KEY = process.env.DEMO_GATEWAY_KEY ?? "";
 if (Buffer.byteLength(KEY) < 32) throw new Error("DEMO_GATEWAY_KEY must be >= 32 bytes");
 const SOURCES = Object.freeze({
+  catalog: process.env.DEMO_CATALOG_REST_URL ?? "http://catalog-rest:3000",
   shared: process.env.DEMO_SHARED_REST_URL ?? "http://shared-rest:3000",
   enterprise_a: process.env.DEMO_ENTERPRISE_A_REST_URL ?? "http://enterprise-a-rest:3000",
   enterprise_b: process.env.DEMO_ENTERPRISE_B_REST_URL ?? "http://enterprise-b-rest:3000",
 });
+const dynamicSlot = /^(pro|enterprise)_[0-9a-f]{32}$/;
+const DYNAMIC_VERSION = "006-dynamic";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function authorize(req) {
@@ -18,10 +21,14 @@ function authorize(req) {
   const received = Buffer.from(supplied);
   return actual.length === received.length && timingSafeEqual(actual, received);
 }
-async function postgrest(key, path, { method = "GET", body, schema } = {}) {
-  const base = SOURCES[key];
+async function postgrest(key, path, { method = "GET", body, schema, storeId } = {}) {
+  const base = SOURCES[key] ?? (dynamicSlot.test(key) ? `http://gp-rest-${key.replaceAll("_", "-")}:3000` : undefined);
   if (!base) throw new Error("Unknown backend");
   const headers = { Accept: "application/json" };
+  if (storeId !== undefined) {
+    if (key === "catalog" || !uuid.test(storeId)) throw new Error("Invalid tenant scope");
+    headers["x-gp-tenant"] = storeId;
+  }
   if (schema) {
     headers["Accept-Profile"] = schema;
     headers["Content-Profile"] = schema;
@@ -32,7 +39,7 @@ async function postgrest(key, path, { method = "GET", body, schema } = {}) {
   }
   const response = await fetch(new URL(path, base), {
     method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(7000),
+    signal: AbortSignal.timeout(7000), redirect: "error",
   });
   if (!response.ok) {
     console.error("[demo-postgrest]", key, response.status);
@@ -42,14 +49,15 @@ async function postgrest(key, path, { method = "GET", body, schema } = {}) {
 }
 async function readiness() {
   const checks = await Promise.allSettled(Object.keys(SOURCES).map(async (key) => {
-    const endpoint = key === "shared" ? "/demo_stores?select=store_id&limit=1" : "/products?select=product_id&limit=1";
-    await postgrest(key, endpoint);
+    const endpoint = key === "catalog" ? "/catalog_bootstrap?version=eq.1&select=version" : key === "shared" ? "/demo_stores?select=store_id&limit=1" : "/products?select=product_id&limit=1";
+    const rows = await postgrest(key, endpoint);
+    if (key === "catalog" && (!Array.isArray(rows) || rows.length !== 1)) throw new Error("Catalog not initialized");
     return key;
   }));
   return checks.every((check) => check.status === "fulfilled");
 }
 async function catalog() {
-  return postgrest("shared", "/demo_stores?select=store_id,name,tier,slot,created_at&order=created_at.asc");
+  return postgrest("catalog", "/tenant_registry?status=eq.ACTIVE&select=store_id,name,tier,slot,created_at,status,storage_model,database_key,schema_name&order=created_at.asc");
 }
 function json(res, status, data) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
@@ -63,9 +71,23 @@ async function getBody(req) {
   }
   return JSON.parse(text);
 }
+async function lookupStore(storeId) {
+  const tenant = (await postgrest("catalog", `/tenant_registry?store_id=eq.${storeId}&status=eq.ACTIVE&limit=2`));
+  if (!Array.isArray(tenant) || tenant.length > 1) throw new Error("Invalid catalog response");
+  const row = tenant[0];
+  if (row && (row.store_id !== storeId || row.status !== "ACTIVE")) throw new Error("Invalid catalog response");
+  if (row) {
+    const expected=storageForTenant(row);
+    if (row.database_key!==undefined && (row.database_key!==expected.database || row.schema_name!==expected.schema)) throw new Error("Invalid catalog mapping");
+    if(dynamicSlot.test(row.slot)){
+      const version=await postgrest("catalog",`/storage_scope_versions?database_key=eq.${expected.database}&schema_name=eq.${expected.schema}&verified_version=eq.${DYNAMIC_VERSION}&limit=1`);
+      if(!Array.isArray(version)||version.length!==1||version[0].database_key!==expected.database||version[0].schema_name!==expected.schema||version[0].verified_version!==DYNAMIC_VERSION)throw new Error("Dynamic scope version not ready");
+    }
+  }
+  return row ?? null;
+}
 async function productsForStore(storeId) {
-  const rows = await catalog();
-  const tenant = rows.find((row) => row.store_id === storeId);
+  const tenant = await lookupStore(storeId);
   if (!tenant) return null;
   const routing = storageForTenant(tenant);
   let path;
@@ -75,11 +97,12 @@ async function productsForStore(storeId) {
     base = "shared";
     path = `/demo_products?select=product_id,store_id,name,price&store_id=eq.${storeId}`;
   } else {
-    base = routing.database;
+    base = dynamicSlot.test(tenant.slot) ? tenant.slot : routing.database;
     schema = tenant.tier === "pro" ? routing.schema : undefined;
     path = `/products?select=product_id,store_id,name,price&store_id=eq.${storeId}`;
   }
-  const products = await postgrest(base, path, { schema });
+  const products = await postgrest(base, path, { schema, storeId });
+  if (!Array.isArray(products) || products.some(row=>row.store_id!==storeId)) throw new Error("Invalid tenant data response");
   return { tenant, routing, products };
 }
 
@@ -90,10 +113,10 @@ const ALLOWED = Object.freeze({
   products: new Set(["name", "description", "unit", "image_url", "status", "nutrition", "price", "category_id"]),
 });
 async function resolveStore(storeId) {
-  const tenant = (await catalog()).find((row) => row.store_id === storeId);
+  const tenant = await lookupStore(storeId);
   if (!tenant) return null;
   const routing = storageForTenant(tenant);
-  return { tenant, base: tenant.tier === "enterprise" ? routing.database : "shared",
+  return { tenant, base: dynamicSlot.test(tenant.slot) ? tenant.slot : tenant.tier === "enterprise" ? routing.database : "shared",
     schema: tenant.tier === "pro" ? routing.schema : undefined };
 }
 function cleanFields(input, kind, isCreate) {
@@ -121,18 +144,18 @@ async function manageCatalog(storeId, kind, method, itemId, input) {
   const idColumn = kind === "categories" ? "category_id" : "product_id";
   const scope = `store_id=eq.${storeId}`;
   const path = `/${table}?${scope}${itemId ? `&${idColumn}=eq.${itemId}` : ""}`;
-  if (method === "GET") return postgrest(base, `${path}&select=*&limit=100`, { schema });
+  if (method === "GET") return postgrest(base, `${path}&select=*&limit=100`, { schema, storeId });
   if (method === "POST" || method === "PATCH") {
     const fields = cleanFields(input, kind, method === "POST");
     // The composite FK also enforces this in the database, independently of the gateway.
     if (kind === "products" && fields.category_id) {
-      const matches = await postgrest(base, `/categories?${scope}&category_id=eq.${fields.category_id}&select=category_id&limit=1`, { schema });
+      const matches = await postgrest(base, `/categories?${scope}&category_id=eq.${fields.category_id}&select=category_id&limit=1`, { schema, storeId });
       if (matches.length !== 1) throw new Error("Invalid category_id for store");
     }
     const body = method === "POST" ? { ...fields, store_id: storeId, [idColumn]: randomUUID() } : fields;
-    return postgrest(base, method === "POST" ? `/${table}` : path, { schema, method, body });
+    return postgrest(base, method === "POST" ? `/${table}` : path, { schema, method, body, storeId });
   }
-  if (method === "DELETE") return postgrest(base, path, { schema, method });
+  if (method === "DELETE") return postgrest(base, path, { schema, method, storeId });
   throw new Error("Invalid operation");
 }
 
@@ -155,7 +178,7 @@ async function commerce(storeId, operation, body, orderId) {
     if (!uuid.test(orderId ?? '') || Object.keys(body).length!==0) throw new Error('Invalid cancellation');
     fn='demo_cancel_order';args={p_store:storeId,p_order:orderId};
   } else throw new Error('Invalid operation');
-  return postgrest(base, `/rpc/${fn}`, { schema, method:'POST', body:args });
+  return postgrest(base, `/rpc/${fn}`, { schema, method:'POST', body:args, storeId });
 }
 
 // Local-only simulated payment/fulfillment. No actual payment processor or Shipper identity.
@@ -179,7 +202,7 @@ async function fulfillment(storeId, orderId, action, body) {
     fn = "demo_complete_delivery";
     args = {p_store:storeId,p_order:orderId};
   } else throw new Error("Invalid fulfillment action");
-  return postgrest(base, `/rpc/${fn}`, {schema,method:"POST",body:args});
+  return postgrest(base, `/rpc/${fn}`, {schema,method:"POST",body:args,storeId});
 }
 
 // Read-only commerce inspection: always scope by tenant from the trusted catalog.
@@ -189,17 +212,17 @@ async function inspectCommerce(storeId, resource, orderId) {
   const { base, schema } = target;
   const scope = `store_id=eq.${storeId}`;
   if (resource === "inventory") {
-    return { items: await postgrest(base, `/inventory_stock?select=store_id,product_id,available,updated_at&${scope}&order=product_id.asc&limit=200`, { schema }) };
+    return { items: await postgrest(base, `/inventory_stock?select=store_id,product_id,available,updated_at&${scope}&order=product_id.asc&limit=200`, { schema, storeId }) };
   }
   if (resource === "orders" && !orderId) {
-    return { items: await postgrest(base, `/commerce_orders?select=order_id,store_id,status,payment_status,total,created_at&${scope}&order=created_at.desc&limit=100`, { schema }) };
+    return { items: await postgrest(base, `/commerce_orders?select=order_id,store_id,status,payment_status,total,created_at&${scope}&order=created_at.desc&limit=100`, { schema, storeId }) };
   }
   if (resource === "orders" && orderId) {
-    const orders = await postgrest(base, `/commerce_orders?select=order_id,store_id,status,payment_status,total,created_at&${scope}&order_id=eq.${orderId}&limit=1`, { schema });
+    const orders = await postgrest(base, `/commerce_orders?select=order_id,store_id,status,payment_status,total,created_at&${scope}&order_id=eq.${orderId}&limit=1`, { schema, storeId });
     if (orders.length === 0) return { items: [] };
-    const lines = await postgrest(base, `/commerce_order_items?select=product_id,quantity,unit_price&${scope}&order_id=eq.${orderId}&limit=100`, { schema });
-    const delivery = await postgrest(base, `/commerce_deliveries?select=assigned_to,status,assigned_at,delivered_at&${scope}&order_id=eq.${orderId}&limit=1`, { schema });
-    const events = await postgrest(base, `/commerce_events?select=action,created_at&${scope}&order_id=eq.${orderId}&order=created_at.asc&limit=50`, { schema });
+    const lines = await postgrest(base, `/commerce_order_items?select=product_id,quantity,unit_price&${scope}&order_id=eq.${orderId}&limit=100`, { schema, storeId });
+    const delivery = await postgrest(base, `/commerce_deliveries?select=assigned_to,status,assigned_at,delivered_at&${scope}&order_id=eq.${orderId}&limit=1`, { schema, storeId });
+    const events = await postgrest(base, `/commerce_events?select=action,created_at&${scope}&order_id=eq.${orderId}&order=created_at.asc&limit=50`, { schema, storeId });
     return { items: [{ ...orders[0], lines, delivery: delivery[0] ?? null, events }] };
   }
   throw new Error("Invalid commerce resource");
@@ -208,43 +231,58 @@ async function inspectCommerce(storeId, resource, orderId) {
 // Single-process demo allocation guard: not a production distributed provisioning algorithm.
 let queue = Promise.resolve();
 async function provision(input) {
-  if (!input || !TIERS.includes(input.tier) || typeof input.name !== "string") throw new Error("Invalid store input");
+  if (!input || Object.keys(input).some(key=>!["tier","name"].includes(key)) || !TIERS.includes(input.tier) || typeof input.name !== "string") throw new Error("Invalid store input");
   const name = input.name.trim();
   if (name.length < 2 || name.length > 120) throw new Error("Invalid store name");
-  const rows = await catalog();
-  let slot;
-  if (input.tier === "regular") slot = "shared";
-  else slot = SLOTS[input.tier].find((candidate) => !rows.some((row) => row.tier === input.tier && row.slot === candidate));
-  if (!slot) throw new Error("No pre-provisioned demo slot available for this tier");
   const store_id = randomUUID();
-  const product_id = randomUUID();
-  const product = { product_id, store_id, name: `Demo starter item - ${name}`, price: 12000 };
-  // Write business data first. If the catalog write fails, compensate best-effort.
-  const backend = input.tier === "enterprise" ? slot : "shared";
-  const schema = input.tier === "pro" ? slot : undefined;
-  const table = input.tier === "regular" ? "demo_products" : "products";
-  const record = { store_id, name, tier: input.tier, slot };
-  if (input.tier === "regular") {
-    // FK requires the catalog row first for shared tables.
-    await postgrest("shared", "/demo_stores", { method: "POST", body: record });
-    try {
-      await postgrest("shared", "/demo_products", { method: "POST", body: product });
-    } catch (error) {
-      await postgrest("shared", `/demo_stores?store_id=eq.${store_id}`, { method: "DELETE" }).catch(() => {});
-      throw error;
+  const record = await catalogRpc("catalog_reserve", {p_store:store_id,p_name:name,p_tier:input.tier});
+  if (record.store_id !== store_id || record.status !== "PROVISIONING" || record.tier !== input.tier) throw new Error("Invalid catalog reservation");
+  const routing = storageForTenant(record);
+  if(dynamicSlot.test(record.slot)) return {...record,storage:routing}; // host worker provisions and verifies before activation
+  const backend = routing.database;
+  const schema = record.tier === "pro" ? routing.schema : undefined;
+  const table = record.tier === "regular" ? "demo_products" : "products";
+  try {
+    // Legacy shared table is retained ONLY as a local FK parent, not routing authority.
+    if (record.tier === "regular") await postgrest("shared", "/demo_stores", {method:"POST",body:{store_id,name,tier:record.tier,slot:record.slot}});
+    const product = {product_id:randomUUID(),store_id,name:`Demo starter item - ${name}`,price:12000};
+    await postgrest(backend, `/${table}`, {method:"POST",body:product,schema,storeId:store_id});
+    const verified = await postgrest(backend, `/${table}?store_id=eq.${store_id}&product_id=eq.${product.product_id}`, {schema,storeId:store_id});
+    if (!Array.isArray(verified) || verified.length!==1 || verified[0].store_id!==store_id || verified[0].product_id!==product.product_id) throw new Error("Provision verification failed");
+    if(record.tier==="regular") {
+      // Canonical catalog CRUD and legacy compatibility endpoint both start with the same item.
+      await postgrest("shared","/products",{method:"POST",body:product,storeId:store_id});
     }
-  } else {
-    await postgrest(backend, `/${table}`, { method: "POST", body: product, schema });
-    try {
-      await postgrest("shared", "/demo_stores", { method: "POST", body: record });
-    } catch (error) {
-      await postgrest(backend, `/${table}?store_id=eq.${store_id}`, { method: "DELETE", schema }).catch(() => {});
-      throw error;
-    }
+    const active=await catalogRpc("catalog_transition",{p_store:store_id,p_expected:"PROVISIONING",p_next:"ACTIVE"});
+    if(active.store_id!==store_id||active.status!=="ACTIVE") throw new Error("Invalid catalog activation");
+    return {...active,storage:routing};
+  } catch (error) {
+    // Keep reserved slot and data for diagnosis. Never recycle or route a failed tenant.
+    await catalogRpc("catalog_transition",{p_store:store_id,p_expected:"PROVISIONING",p_next:"FAILED"}).catch(()=>{});
+    throw error;
   }
-  return { ...record, storage: storageForTenant(record) };
 }
 
+async function catalogRpc(fn, body) {
+  const result=await postgrest("catalog",`/rpc/${fn}`,{method:"POST",body});
+  const row=Array.isArray(result) && result.length===1 ? result[0] : result;
+  if (!row || Array.isArray(row) || typeof row!=="object") throw new Error("Invalid catalog RPC response");
+  return row;
+}
+
+// Per-process protection for the demo. Not a distributed quota or billing system.
+const traffic = new Map();
+function acquireTenant(storeId, res) {
+  const now=Date.now();
+  for (const [id,state] of traffic) if(state.until<=now && state.inflight===0) traffic.delete(id);
+  let state=traffic.get(storeId);
+  if(!state){if(traffic.size>=1000)return false;state={until:now+60000,count:0,inflight:0};traffic.set(storeId,state);}
+  if(state.until<=now){state.until=now+60000;state.count=0;}
+  if(state.count>=120||state.inflight>=8)return false;
+  state.count++;state.inflight++;
+  res.once("close",()=>{state.inflight--;});
+  return true;
+}
 createServer(async (req, res) => {
   try {
     const path = new URL(req.url ?? "/", "http://localhost").pathname;
@@ -254,7 +292,29 @@ createServer(async (req, res) => {
       return json(res, ready ? 200 : 503, { status: ready ? "ready" : "unavailable" });
     }
     if (!authorize(req)) return json(res, 401, { error: "Unauthorized" });
+    const trafficMatch=/^\/stores\/([0-9a-f-]{36})(?:\/|$)/i.exec(path);
+    if(trafficMatch && uuid.test(trafficMatch[1]) && !acquireTenant(trafficMatch[1],res)) return json(res,429,{error:"Tenant request limit exceeded"});
     if (req.method === "GET" && path === "/stores") return json(res, 200, { items: await catalog() });
+    // Operator-only via the existing server-held gateway credential. Never expose key to browser.
+    if (req.method === "GET" && path === "/catalog/tenants") return json(res,200,{items:await postgrest("catalog","/tenant_registry?order=created_at.asc&limit=1000")});
+    if (req.method === "GET" && path === "/catalog/versions") return json(res,200,{items:await postgrest("catalog","/storage_scope_versions?order=database_key,schema_name")});
+    if (req.method === "GET" && path === "/catalog/operations") {
+      const workers=await postgrest("catalog","/catalog_worker?singleton=eq.true&select=heartbeat,services");
+      const jobs=await postgrest("catalog","/catalog_service_commands?order=requested_at.desc&limit=20");
+      const worker=workers[0];
+      return json(res,200,{connected:!!worker?.heartbeat && Date.now()-Date.parse(worker.heartbeat)<90000,services:worker?.services??[],jobs});
+    }
+    if (req.method === "POST" && path === "/catalog/operations") {
+      const body=await getBody(req);
+      if(!body||Object.keys(body).length!==2||!["db-admin","storage"].includes(body.service)||!["start","stop"].includes(body.action))throw new Error("Invalid service action");
+      return json(res,202,await catalogRpc("catalog_request_service",{p_service:body.service,p_action:body.action}));
+    }
+    const stateMatch = /^\/catalog\/tenants\/([0-9a-f-]{36})\/state$/i.exec(path);
+    if (req.method === "POST" && stateMatch && uuid.test(stateMatch[1])) {
+      const input=await getBody(req);
+      if (!input || Object.keys(input).length!==2 || !((input.expected==="ACTIVE" && input.next==="SUSPENDED") || (input.expected==="SUSPENDED" && ["ACTIVE","OFFBOARDED"].includes(input.next)) || (input.expected==="FAILED" && input.next==="PROVISIONING"))) throw new Error("Invalid lifecycle transition");
+      return json(res,200,await catalogRpc("catalog_transition",{p_store:stateMatch[1],p_expected:input.expected,p_next:input.next}));
+    }
     const matched = /^\/stores\/([0-9a-f-]{36})\/products$/i.exec(path);
     if (req.method === "GET" && matched && uuid.test(matched[1])) {
       const result = await productsForStore(matched[1]);
@@ -291,11 +351,12 @@ createServer(async (req, res) => {
       const body = await getBody(req);
       const current = queue.then(() => provision(body));
       queue = current.catch(() => {});
-      return json(res, 201, await current);
+      const result=await current;
+      return json(res, result.status === "PROVISIONING" ? 202 : 201, result);
     }
     return json(res, 404, { error: "Not found" });
   } catch (error) {
-    console.error("[tenant-demo]", error instanceof Error ? error.message : "Unknown error");
+    console.error("[tenant-demo] request failed");
     const message = error instanceof Error ? error.message : "Unexpected failure";
     const clientError = /^(Invalid|No pre-provisioned|Request too large)/.test(message);
     json(res, clientError ? 422 : 503, { error: clientError ? message : "Demo data service unavailable" });

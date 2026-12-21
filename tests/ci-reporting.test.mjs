@@ -71,16 +71,16 @@ test('GitHub Actions report truthfully shows original failed run and sanitizes j
  assert.doesNotMatch(summary,/<bad>|\|job\n/);
  assert.match(summary,/does not imply the original run passed/);
 });
-test('lint/typecheck report includes all three apps, no error swallowing',()=>{
- assert.equal(tasks.length,6);
+test('lint/typecheck report includes all four apps, no error swallowing',()=>{
+ assert.equal(tasks.length,8);
  const report=renderQualityReport(tasks.map(t=>({...t,status:t.app==='client'?'fail':'pass'})));
  assert.match(report,/web-client/);
  assert.match(report,/❌ fail/);
 });
 test('Docker release uses consistent Node 22 standalone and non-root runners',()=>{
- for(const app of ['admin','client','shipper']){
+ for(const app of ['admin','manager','client','shipper']){
    const df=read(`web-${app}/Dockerfile`);
-   assert.match(df,/FROM node:22-alpine AS deps/);
+   assert.match(df,/FROM node:24-alpine AS deps/);
    assert.match(df,/USER greenplus/);
    assert.match(df,new RegExp(`CMD \\["node", "server.js"\\]`));
    assert.doesNotMatch(df,/COPY --from=builder \/app \.\s*$/m);

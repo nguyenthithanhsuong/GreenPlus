@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import { candidateFingerprint, matrixPath, validateCutoverEvidence } from './cutover-evidence.mjs';
 const root=resolve(import.meta.dirname,'../..');
 const topology=JSON.parse(readFileSync(resolve(import.meta.dirname,'three-tier-contract.json'),'utf8'));
 const sqlfiles=readdirSync(resolve(root,'supabase/migrations')).filter(x=>x.endsWith('.sql')).sort();
@@ -40,7 +41,19 @@ function audit(t,full){return t.flatMap(target=>target.schemas.map(schema=>{
  return scope;
 }));}
 try {
- if(expected.length!==46||sqlfiles.length!==23)throw Error('Source baseline changed; reapprove expected table/migration counts.');
+ if(process.argv.includes('--require-full-parity')) {
+  const candidate=candidateFingerprint(root);
+  const report=validateCutoverEvidence(readFileSync(resolve(root,matrixPath),'utf8'),candidate);
+  if(process.argv.includes('--json')) console.log(JSON.stringify(report,null,2));
+  else {
+   console.log(`Cutover candidate ${candidate}: ${JSON.stringify(report.summary)}`);
+   for(const error of report.errors.slice(0,20)) console.error(error);
+   if(report.errors.length>20) console.error(`${report.errors.length-20} more findings; use --json for the complete report.`);
+   console.log(report.applicationParity?'FULL CUTOVER VERIFIED':'NO GO: required cutover evidence is missing or invalid.');
+  }
+  process.exitCode=Number(!report.applicationParity);
+ } else {
+ if(expected.length!==54||sqlfiles.length!==28)throw Error('Source baseline changed; reapprove expected table/migration counts.');
  console.log(`Supabase canonical: ${sqlfiles.length} migrations, ${expected.length} public tables, configured PostgreSQL ${supabaseMajor}`);
  console.log('Tier mapping:',JSON.stringify(topology.tiers.map(t=>({tier:t.tier,service:t.service||t.databases.map(d=>d.service),slots:t.schemas||t.slot||t.databases.map(d=>d.slot)}))));
  if(process.argv.includes('--static')) {
@@ -53,11 +66,11 @@ try {
   const schemaComplete=full.every(x=>x.missing.length===0);
   const report={schemaComplete,supabaseMajor,canonicalDockerMajor:17,legacyDockerMajor:16,canonical:full,legacy:old,serviceParity:false};
   if(process.argv.includes('--json'))console.log(JSON.stringify(report,null,2));
-  if(!schemaComplete)throw Error('Canonical PostgreSQL17 scopes are missing Supabase tables. Run npm run docker:three-tier:full-migrate after backup.');
+  if(!schemaComplete)throw Error('Canonical PostgreSQL17 scopes are missing Supabase tables. Run npm run docker:full-migrate after backup.');
   const verified=spawnSync(process.execPath,[resolve(root,'scripts/three-tier-full-schema.mjs'),'--check'],{encoding:'utf8',timeout:240000});
-  if(verified.error||verified.status!==0)throw Error(`Canonical 0001–0023 checksums/RLS/RPC not verified: ${(verified.stderr||'').slice(-850)}`);
+  if(verified.error||verified.status!==0)throw Error(`Canonical 0001–0028 checksums/RLS/RPC not verified: ${(verified.stderr||'').slice(-850)}`);
   console.log('PASS: canonical PostgreSQL17 migration history and selected RLS/RPC checks (five scopes).');
  }
- if(process.argv.includes('--require-full-parity'))throw Error('DATABASE-SCHEMA parity is not API/service parity. Supabase Auth, Realtime, Storage, request-JWT RLS and application routing have not been certified; production cutover BLOCKED.');
- console.log('NOT FULL SERVICE PARITY: PG16 legacy demo and PG17 canonical schema coexist. Do not switch production backend.');
+ console.log('Schema inventory complete. Run --require-full-parity for the candidate cutover evidence gate.');
+ }
 } catch(e){console.error(`BLOCKED: ${e.message}`);process.exitCode=1;}

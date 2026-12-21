@@ -1,22 +1,52 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import NavigationBar from "../../dashboard/components/NavigationBar";
+import {
+  Camera,
+  ChevronRight,
+  CircleHelp,
+  Headphones,
+  History,
+  KeyRound,
+  Lock,
+  LogOut,
+  MapPin,
+  MessageSquareWarning,
+  Moon,
+  ScanLine,
+  ShieldCheck,
+  Sun,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  chooseTheme,
+  colorSchemeSnapshot,
+  preferenceSnapshot,
+  resolveTheme,
+  serverColorScheme,
+  serverPreference,
+  subscribeColorScheme,
+  subscribePreference,
+} from "../../../../packages/support-ui/theme-preference";
+import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
+import { customerSupportHref } from "../../shared/support-navigation";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { signOutCustomerSession } from "@/lib/sign-out-customer";
-import {
-  SCREEN_BACKGROUND_GRADIENT,
-  SCREEN_CONTENT_PADDING_X,
-  SCREEN_HEADER_PADDING_X,
-  SCREEN_MAX_WIDTH_PX,
-  SCREEN_SIDE_PADDING_PX,
-} from "../../shared/screen.styles";
+import styles from "./ProfileMenuPage.module.css";
 
 type MenuItem = {
   title: string;
   href: string;
+  icon: LucideIcon;
   destructive?: boolean;
+};
+
+type MenuGroup = {
+  heading: string;
+  items: MenuItem[];
 };
 
 type ProfileResult = {
@@ -29,104 +59,76 @@ type ProfileResult = {
   status: string;
 };
 
-const menuItems: MenuItem[] = [
-  { title: "Quét QR Batch", href: "/profile/scan-batch" },
-  { title: "Profile của tôi", href: "/profile/my-profile" },
-  { title: "Đổi mật khẩu", href: "/profile/change-password" },
-  { title: "Lịch sử giao dịch", href: "/profile/transaction-history" },
-  // { title: "Phương thức thanh toán", href: "/profile/payment-method" },
-  // { title: "Cài đặt thông báo", href: "/profile/notification-setting" },
-  { title: "Phản hồi & Khiếu nại", href: "/profile/complaints" },
-  // { title: "Trợ giúp & Hỗ trợ", href: "/profile/help" },
-  { title: "Khóa tài khoản", href: "/profile/lock-account" },
-  { title: "Đăng xuất", href: "/login", destructive: true },
+const menuGroups: MenuGroup[] = [
+  {
+    heading: "Tài khoản & Mua sắm",
+    items: [
+      { title: "Hồ sơ của tôi", href: "/profile/my-profile", icon: UserRound },
+      { title: "Sổ địa chỉ giao hàng", href: "/profile/addresses", icon: MapPin },
+      { title: "Lịch sử giao dịch", href: "/profile/transaction-history", icon: History },
+      { title: "Truy xuất nguồn gốc", href: "/profile/scan-batch", icon: ScanLine },
+    ],
+  },
+  {
+    heading: "Hỗ trợ",
+    items: [
+      { title: "Trung tâm trợ giúp", href: "/help", icon: CircleHelp },
+      { title: "Liên hệ cửa hàng", href: "/support/live", icon: Headphones },
+      { title: "Phản hồi & Khiếu nại", href: "/profile/complaints", icon: MessageSquareWarning },
+    ],
+  },
+  {
+    heading: "Bảo mật & Phiên đăng nhập",
+    items: [
+      { title: "Đổi mật khẩu", href: "/profile/change-password", icon: KeyRound },
+      { title: "Bảo mật & Phiên đăng nhập", href: "/account-security", icon: ShieldCheck },
+      { title: "Khóa tài khoản", href: "/profile/lock-account", icon: Lock },
+      { title: "Đăng xuất", href: "/login", icon: LogOut, destructive: true },
+    ],
+  },
 ];
 
-const styles: Record<string, React.CSSProperties> = {
-  page: {
-    minHeight: "100vh",
-    background: SCREEN_BACKGROUND_GRADIENT,
-    padding: `0 ${SCREEN_SIDE_PADDING_PX}`,
-  },
-  container: {
-    width: "100%",
-    maxWidth: SCREEN_MAX_WIDTH_PX,
-    minHeight: "100vh",
-    background: "#FFFFFF",
-    margin: "0 auto",
-    boxSizing: "border-box",
-    display: "flex",
-    flexDirection: "column",
-    boxShadow: "0px 4px 12px rgba(0,0,0,0.1)",
-    fontFamily: "'Inter', sans-serif",
-  },
-  topNav: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: `12px ${SCREEN_HEADER_PADDING_X}`,
-    height: "48px",
-    flexShrink: 0,
-  },
-  title: {
-    margin: 0,
-    fontSize: "20px",
-    fontWeight: 700,
-    color: "#1E1E1E",
-  },
-  mainContent: {
-    flex: 1,
-    padding: `16px ${SCREEN_CONTENT_PADDING_X} 120px`,
-    display: "flex",
-    flexDirection: "column",
-    gap: "12px",
-  },
-  hero: {
-    borderRadius: "20px",
-    background: "#F6FAFC",
-    padding: "18px 16px",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    gap: "12px",
-  },
-  heroAvatar: {
-    width: "100px",
-    height: "100px",
-    borderRadius: "50%",
-    background: "#D7EAF1",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
-  heroAvatarImage: {
-    width: "100%",
-    height: "100%",
-    objectFit: "cover",
-  },
-  heroText: {
-    margin: 0,
-    fontSize: "14px",
-    color: "#2E2E2E",
-    fontWeight: 600,
-  },
-  menuCard: {
-    height: "56px",
-    borderRadius: "16px",
-    background: "#FFFFFF",
-    border: "1px solid #ECEFF2",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: "0 16px",
-    textDecoration: "none",
-    color: "#2E2E2E",
-  },
-  destructiveText: {
-    color: "#B91C1C",
-  },
-};
+function CompactThemeSwitch() {
+  const preference = useSyncExternalStore(
+    subscribePreference,
+    preferenceSnapshot,
+    serverPreference,
+  );
+  const systemDark = useSyncExternalStore(
+    subscribeColorScheme,
+    colorSchemeSnapshot,
+    serverColorScheme,
+  );
+  const isDark =
+    preference !== null && resolveTheme(preference, systemDark) === "dark";
+
+  return (
+    <div className={styles.themeRow} data-gp-theme-control>
+      <div className={styles.themeLabelGroup}>
+        {isDark ? (
+          <Moon size={19} className={styles.themeIcon} aria-hidden="true" />
+        ) : (
+          <Sun size={19} className={styles.themeIcon} aria-hidden="true" />
+        )}
+        <span className={styles.themeLabel}>Chế độ tối</span>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={isDark}
+        aria-label={isDark ? "Tắt chế độ tối" : "Bật chế độ tối"}
+        disabled={preference === null}
+        className={`${styles.switchTrack}${isDark ? ` ${styles.switchTrackActive}` : ""}`}
+        onClick={() => chooseTheme(isDark ? "light" : "dark")}
+      >
+        <span
+          aria-hidden="true"
+          className={`${styles.switchThumb}${isDark ? ` ${styles.switchThumbActive}` : ""}`}
+        />
+      </button>
+    </div>
+  );
+}
 
 export default function ProfileMenuPage() {
   const router = useRouter();
@@ -154,8 +156,7 @@ export default function ProfileMenuPage() {
             signal: controller.signal,
           },
         );
-        const data = (await response.json()) as
-          ProfileResult | { error?: string };
+        const data = (await response.json()) as ProfileResult | { error?: string };
 
         if (!response.ok) {
           return;
@@ -185,12 +186,16 @@ export default function ProfileMenuPage() {
     };
   }, [initialized, isAuthenticated, updateUser, user?.user_id]);
 
-  const displayName = profile?.name ?? user?.name ?? "Người dùng";
+  const displayName = profile?.name ?? user?.name ?? "Tài khoản khách hàng";
+  const displayEmail = profile?.email ?? user?.email ?? "";
+  const displayPhone = profile?.phone ?? user?.phone ?? "";
   const displayAvatar = profile?.image_url ?? user?.image_url ?? "";
 
   const handleMenuClick = async (item: MenuItem) => {
     if (!item.destructive) {
-      router.push(item.href);
+      router.push(item.href === "/support/live"
+        ? customerSupportHref(item.href, `${location.pathname}${location.search}${location.hash}`)
+        : item.href);
       return;
     }
     if (signingOut) return;
@@ -202,73 +207,94 @@ export default function ProfileMenuPage() {
       router.replace("/login");
       router.refresh();
     } catch (error) {
-      setLogoutError(error instanceof Error ? error.message : "Đăng xuất thất bại.");
+      setLogoutError(
+        error instanceof Error ? error.message : "Đăng xuất thất bại.",
+      );
     } finally {
       setSigningOut(false);
     }
   };
 
   return (
-    <div style={styles.page}>
-      <div style={styles.container}>
-        <header style={styles.topNav}>
-          <div style={{ width: "24px" }} />
-          <h1 style={styles.title}>Tài khoản</h1>
-          <div style={{ width: "24px" }} />
-        </header>
+    <div className={styles.page}>
+      <div className={styles.container}>
+        <StorefrontPageHeader
+          title="Hồ sơ"
+          description="Thông tin cá nhân và các tùy chọn dành cho bạn."
+        />
 
-        <main style={styles.mainContent}>
-          <section style={styles.hero}>
-            <div style={styles.heroAvatar}>
-              {displayAvatar ? (
-                <img
-                  src={displayAvatar}
-                  alt={displayName}
-                  style={styles.heroAvatarImage}
-                />
-              ) : (
-                <svg
-                  width="60"
-                  height="60"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#6B7280"
-                  strokeWidth="1.4"
+        <main className={styles.main}>
+          <div className={styles.layout}>
+            <aside className={styles.sidebar}>
+              <section className={styles.hero}>
+                <Link
+                  href="/profile/my-profile"
+                  className={styles.avatarLink}
+                  aria-label="Đổi ảnh đại diện"
+                  title="Đổi ảnh đại diện"
                 >
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                  <circle cx="12" cy="7" r="4"></circle>
-                </svg>
-              )}
+                  <span className={styles.avatar}>
+                    {displayAvatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={displayAvatar}
+                        alt={displayName}
+                        className={styles.avatarImage}
+                      />
+                    ) : (
+                      <UserRound size={42} strokeWidth={1.5} aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className={styles.avatarEditBadge} aria-hidden="true">
+                    <Camera size={14} />
+                  </span>
+                </Link>
+                <div className={styles.identity}>
+                  <p className={styles.name}>{displayName}</p>
+                  {displayEmail && <p className={styles.meta}>{displayEmail}</p>}
+                  {displayPhone && <p className={styles.meta}>{displayPhone}</p>}
+                </div>
+              </section>
+
+              <CompactThemeSwitch />
+            </aside>
+
+            <div className={styles.groups}>
+              {logoutError ? (
+                <p role="alert" className={styles.errorAlert}>
+                  {logoutError}
+                </p>
+              ) : null}
+
+              {menuGroups.map((group) => (
+                <section key={group.heading} className={styles.group}>
+                  <h2 className={styles.groupTitle}>{group.heading}</h2>
+                  <div className={styles.groupList}>
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.title}
+                          type="button"
+                          className={`${styles.menuCard}${item.destructive ? ` ${styles.destructive}` : ""}`}
+                          onClick={() => void handleMenuClick(item)}
+                        >
+                          <span className={styles.menuCardMain}>
+                            <span className={styles.menuIcon} aria-hidden="true">
+                              <Icon size={18} strokeWidth={1.9} />
+                            </span>
+                            <span className={styles.menuLabel}>{item.title}</span>
+                          </span>
+                          <ChevronRight size={18} className={styles.menuChevron} aria-hidden="true" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
             </div>
-            <p style={styles.heroText}>{displayName}</p>
-          </section>
-
-          {logoutError ? <p role="alert" className="px-4 text-sm text-red-700">{logoutError}</p> : null}
-          {menuItems.map((item) => (
-            <button
-              key={item.title}
-              type="button"
-              style={{
-                ...styles.menuCard,
-                ...(item.destructive ? styles.destructiveText : {}),
-              }}
-              onClick={() => void handleMenuClick(item)}
-            >
-              <span>{item.title}</span>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M9 18L15 12L9 6"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-          ))}
+          </div>
         </main>
-
-        <NavigationBar />
       </div>
     </div>
   );

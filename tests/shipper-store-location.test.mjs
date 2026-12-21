@@ -84,10 +84,13 @@ test('Shipper map binds to the verified delivery store and does not silently rou
   assert.match(svc,/row\.orders\.store_id === row\.store_id/);
   assert.match(svc,/\.eq\("store_id", row\.store_id!\)/);
   assert.match(svc,/String\(store\.store_id\) !== row\.store_id/);
-  assert.match(svc,/checkedStorePickup\(store, coordinateConflicts\)/);
-  assert.match(panel,/routeOrigin === "gps" \? gps : pickup/);
-  assert.match(panel,/useState<"gps" \| "store">\("store"\)/);
+  assert.match(svc,/checkedStorePickup\(\s*store,\s*coordinateConflicts,?\s*\)/);
+  assert.match(panel,/details\?\.road/);
+  const realMap = source("web-shipper/src/app/api/shipper/deliveries/[orderId]/map/route.ts");
+  assert.match(realMap,/roadRoute\(\[pickup, dropoff\]/);
+  assert.match(realMap,/getShipperMapDetails\(user, orderId, request\)/);
+  assert.match(panel,/googleMapsNavigationUrl\(dropoff, pickup,/);
   assert.match(panel,/pickupWarning/);
   assert.match(route,/origin === "store" \? map\.pickup : payload\?\.start/);
-  assert.match(route,/getShipperMapDetails\(user, orderId\)/);
+  assert.match(route,/getShipperMapDetails\(user, orderId, request\)/);
 });

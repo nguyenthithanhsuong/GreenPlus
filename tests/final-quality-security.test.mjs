@@ -44,9 +44,9 @@ test('remote gateway downtime is advisory but a confirmed data leak blocks',asyn
 test('offline security gate catches stale Next lock even when a provider is unavailable',()=>{
  const v='16.4.6';
  const workspace={dependencies:{next:v},devDependencies:{'eslint-config-next':v}};
- const setup={root:{overrides:{next:v}},workspaces:{admin:workspace,client:workspace,shipper:workspace},lock:{packages:{
+ const setup={root:{overrides:{next:v}},workspaces:{admin:workspace,manager:workspace,client:workspace,shipper:workspace},lock:{packages:{
   'node_modules/next':{version:v},'node_modules/eslint-config-next':{version:v},
-  'web-admin':workspace,'web-client':workspace,'web-shipper':workspace,
+  'web-admin':workspace,'web-manager':workspace,'web-client':workspace,'web-shipper':workspace,
  }}};
  assert.equal(validateDependencyVersions(setup).ok,true);
  setup.lock.packages['node_modules/next'].version='16.3.8';

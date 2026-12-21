@@ -1,3 +1,6 @@
+import { selectBackend } from "../../../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { canonicalAction } from "../../../../../../../packages/supabase-shared/src/canonical-request.mjs";
+import { businessBody, businessResponse } from "../../../../../../../packages/supabase-shared/src/business-api.mjs";
 import { NextResponse } from "next/server";
 import {
   AppError,
@@ -25,15 +28,17 @@ type CancelBody = {
 };
 
 export async function PUT(request: Request, context: Context) {
-  const identity = requireCustomerIdentity(request);
   let userId = "";
   let orderId = "";
 
   try {
+    const identity = await requireCustomerIdentity(request);
     const { orderId: id } = await context.params;
     orderId = id;
 
-    const body = (await request.json()) as CancelBody;
+    const body = (await businessBody(request)) as CancelBody;
+    if (!body || typeof body !== "object" || Array.isArray(body) || (body.note !== undefined && (typeof body.note !== "string" || body.note.length > 500)))
+      throw new AppError("Dữ liệu hủy đơn không hợp lệ",400);
     const store = await resolveStoreContext(body.storeId, identity);
     userId = assertCustomerId(body.userId ?? body.user_id, identity.userId);
 
@@ -55,6 +60,12 @@ export async function PUT(request: Request, context: Context) {
       );
     }
 
+    if (selectBackend() === "docker-multitenant") {
+      try {
+        const result = await canonicalAction(request, "client", store.storeId)("client-order-cancel", { orderId, note: body.note ?? "" });
+        return NextResponse.json(result, { status: 200 });
+      } catch (error) { return businessResponse(request,error); }
+    }
     const start = Date.now();
 
     const result = await orderFacade.cancelOrder({
@@ -86,6 +97,7 @@ export async function PUT(request: Request, context: Context) {
       );
     }
 
+    if ([400,403,413,415].includes(Number((error as {status?:number})?.status))) return businessResponse(request,error);
     logger.error("Cancel order unexpected error", {
       userId,
       orderId,

@@ -1,5 +1,5 @@
 import { requireCustomerAi } from "../../../../../backend/modules/ai-assist/actor";
-import { getSupabaseServer } from "../../../../../backend/core/supabase";
+import { clientTenantDb } from "../../../../../backend/core/portal-db";
 import { callAiService } from "../../../../../../packages/ai-core/ai-client.mjs";
 import { apiFailure, requireJsonOrigin, readBoundedJson } from "../../../../../../packages/ai-core/response.mjs";
 import { safeText } from "../../../../../../packages/ai-core/policy.mjs";
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
       restrictions?: string[];
     };
     const actor = await requireCustomerAi(request, "recipes", input.storeId);
-    const db = getSupabaseServer();
+    const db = clientTenantDb(request, actor.storeId);
     const quota = await db.rpc("ai_consume_quota", {
       p_store: actor.storeId,
       p_actor: actor.userId,

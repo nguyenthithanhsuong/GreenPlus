@@ -7,7 +7,7 @@ import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const workspaces = ['web-admin', 'web-client', 'web-shipper'];
+const workspaces = ['web-admin', 'web-manager', 'web-client', 'web-shipper'];
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has('--dry-run');
 const forZip = args.has('--for-zip');

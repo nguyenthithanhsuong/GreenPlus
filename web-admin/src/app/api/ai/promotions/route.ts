@@ -1,3 +1,4 @@
+import { storageFor } from "../../../../../../packages/supabase-shared/src/storage-provider.mjs";
 import { requireAiActor } from "../../../../../backend/modules/ai-assist/actor";
 import { aiErrorResponse, checkOrigin, AiError } from "../../../../../backend/modules/ai-assist/errors";
 import { aiDb, resultOrFail } from "../../../../../backend/modules/ai-assist/db";
@@ -26,7 +27,7 @@ export async function POST(request:Request){
   const start=new Date(body.startAt),end=new Date(body.endAt);
   if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start)throw new AiError("Khoảng thời gian không hợp lệ",400);
   if (body.imageUrl) {
-    const expected = aiDb().storage.from("Product-Image").getPublicUrl(`promotions/${actor.storeId}/`).data.publicUrl;
+    const expected = storageFor(aiDb()).from("Product-Image").getPublicUrl(`promotions/${actor.storeId}/`).data.publicUrl;
     if (typeof body.imageUrl !== "string" || body.imageUrl.length > 2048 || !body.imageUrl.startsWith(expected))
       throw new AiError("Ảnh phải được tải lên từ cửa hàng hiện tại",400);
   }
@@ -35,7 +36,7 @@ export async function POST(request:Request){
    p_discount:body.discount,p_start:start.toISOString(),p_end:end.toISOString()});
   const created = resultOrFail(data,error) as { id?: string; status?: string };
   if (body.imageUrl && created.id) {
-    const expected = aiDb().storage.from("Product-Image").getPublicUrl(`promotions/${actor.storeId}/`).data.publicUrl;
+    const expected = storageFor(aiDb()).from("Product-Image").getPublicUrl(`promotions/${actor.storeId}/`).data.publicUrl;
     if (!body.imageUrl.startsWith(expected) || body.imageUrl.length > 2048)
       throw new AiError("Ảnh không thuộc thư mục chương trình của cửa hàng",400);
     const update = await aiDb().from("promotions").update({ image_url: body.imageUrl })

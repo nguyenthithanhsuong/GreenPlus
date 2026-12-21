@@ -32,6 +32,7 @@ test('Shared Shipper verifier rejects tampered, expired, forged-role and malform
   assert.equal(verifySharedShipperToken(token, secret, now - 120_000), null);
   const payload = JSON.parse(Buffer.from(chunks[1], 'base64url').toString('utf8'));
   payload.role = 'admin';
+  delete payload.portal;
   const altered = Buffer.from(JSON.stringify(payload)).toString('base64url');
   assert.equal(verifySharedShipperToken(`gpv1.${altered}.${chunks[2]}`, secret, now), null);
   const adminSignature = createHmac('sha256', secret).update(altered).digest('base64url');
@@ -53,4 +54,16 @@ test('shipper login verifies GreenPlus-compatible PBKDF2 SHA512 hashes', async (
 test('legacy plaintext passwords are checked and can be upgraded on login', async () => {
   assert.equal(await verifyPassword('old-password', 'old-password'), true);
   assert.equal(await verifyPassword('wrong-password', 'old-password'), false);
+});
+
+test('Admin has a portal-bound token without impersonating Shipper; other roles denied', () => {
+  const now = Date.UTC(2026, 9, 27, 5, 0, 0);
+  const token = createSharedShipperToken({ user_id: userId, email: 'admin@example.test', role_name: 'admin' }, secret, now);
+  const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+  assert.equal(claims.role, 'admin');
+  assert.equal(claims.portal, 'shipper');
+  assert.equal(verifySharedShipperToken(token, secret, now, 'shipper'), null);
+  assert.equal(verifySharedShipperToken(token, secret, now, 'admin'), userId);
+  assert.equal(verifySharedShipperToken(token, secret, now), userId);
+  assert.throws(() => createSharedShipperToken({ user_id: userId, email: 'manager@example.test', role_name: 'manager' }, secret, now));
 });

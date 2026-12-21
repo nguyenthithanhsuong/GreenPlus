@@ -1,0 +1,1 @@
+export function selectIdentityDb<T>(config:{online:()=>T;createClient:(url:string,key:string,options:{global:{fetch:typeof fetch};auth:{autoRefreshToken:boolean;persistSession:boolean;detectSessionInUrl:boolean}})=>T;env?:Record<string,string|undefined>;fetcher?:typeof fetch}):T;

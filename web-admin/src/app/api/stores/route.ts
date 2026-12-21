@@ -1,21 +1,28 @@
-import {
-  resolveSelectedStoreAddress,
-  LocationError,
-} from "../../../../../packages/location/index.mjs";
-import {
-  portalActor,
-  managerStoreIds,
-} from "../../../../backend/core/manager-scope";
 import { NextResponse } from "next/server";
-import { AppError, toErrorMessage } from "../../../../backend/core/errors";
-import { storesManagementFacade } from "../../../../backend/modules/stores/facades/stores-management.facade";
+import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { logger } from "@/lib/logger";
+import { AppError, toErrorMessage } from "../../../../backend/core/errors";
+import { controlPlaneDb } from "../../../../backend/core/identity-db";
+import {
+  managerStoreIds,
+  portalActor,
+} from "../../../../backend/core/manager-scope";
+import { storesManagementFacade } from "../../../../backend/modules/stores/facades/stores-management.facade";
+import {
+  enrichStoresWithTenancy,
+  normalizeRequestedDockerTier,
+  provisionDockerStore,
+} from "../../../../backend/modules/stores/store-tenancy.service";
+import {
+  LocationError,
+  resolveSelectedStoreAddress,
+} from "../../../../../packages/location/index.mjs";
 
 export async function GET(request: Request) {
-  const actor = await portalActor(request);
   logger.info("List stores attempt");
 
   try {
+    const actor = await portalActor(request);
     const start = Date.now();
     let items = await storesManagementFacade.listStores();
     if (actor.role === "manager") {
@@ -23,12 +30,15 @@ export async function GET(request: Request) {
       items = items.filter((item) => stores.includes(item.store_id));
     }
 
+    const enriched = await enrichStoresWithTenancy(request, actor, items);
+
     logger.info("List stores success", {
-      count: items.length,
+      count: enriched.items.length,
+      backendMode: enriched.backendMode,
       duration_ms: Date.now() - start,
     });
 
-    return NextResponse.json({ items, total: items.length }, { status: 200 });
+    return NextResponse.json(enriched, { status: 200 });
   } catch (error) {
     if (error instanceof AppError) {
       logger.error("List stores failed", { message: error.message });
@@ -41,7 +51,10 @@ export async function GET(request: Request) {
     logger.error("List stores unexpected error", {
       error: toErrorMessage(error),
     });
-    return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Lỗi hệ thống, vui lòng thử lại sau" },
+      { status: 500 },
+    );
   }
 }
 
@@ -65,7 +78,48 @@ export async function POST(request: Request) {
       longitude?: number | string | null;
       openingTime?: string | null;
       closingTime?: string | null;
+      tier?: string | null;
+      slot?: unknown;
+      tenant_slot?: unknown;
+      schema?: unknown;
+      schema_label?: unknown;
+      database?: unknown;
+      database_label?: unknown;
+      databaseKey?: unknown;
     };
+
+    const dockerMode = selectBackend() === "docker-multitenant";
+    if (
+      body.slot !== undefined ||
+      body.tenant_slot !== undefined ||
+      body.schema !== undefined ||
+      body.schema_label !== undefined ||
+      body.database !== undefined ||
+      body.database_label !== undefined ||
+      body.databaseKey !== undefined
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Không được phép tự chỉ định tên slot, schema hoặc database từ trình duyệt",
+        },
+        { status: 400 },
+      );
+    }
+
+    let requestedTier: "basic" | "pro" | "enterprise" | null = null;
+    if (dockerMode) {
+      requestedTier = normalizeRequestedDockerTier(body.tier);
+      if (!requestedTier) {
+        return NextResponse.json(
+          {
+            error:
+              "Vui lòng chọn gói lưu trữ hợp lệ (Basic, Pro hoặc Enterprise)",
+          },
+          { status: 400 },
+        );
+      }
+    }
 
     let location;
     try {
@@ -86,32 +140,129 @@ export async function POST(request: Request) {
         { status: error instanceof LocationError ? error.status : 422 },
       );
     }
-    logger.info("Create store attempt", { name: body.name });
-
-    const start = Date.now();
-    const created = await storesManagementFacade.createStore({
-      name: body.name ?? "",
-      description: body.description,
-      address: body.address ?? "",
-      ward: body.ward,
-      district: body.district,
-      city: body.city,
-      phone: body.phone,
-      email: body.email,
-      managerId: body.managerId ?? "",
-      status: body.status,
-      latitude: location.latitude,
-      longitude: location.longitude,
-      openingTime: body.openingTime,
-      closingTime: body.closingTime,
+    logger.info("Create store attempt", {
+      name: body.name,
+      tier: requestedTier,
     });
 
-    logger.info("Create store success", {
+    const start = Date.now();
+    let created;
+    if (dockerMode) {
+      const existingList = await storesManagementFacade.listStores();
+      const normName = (body.name ?? "").trim().toLocaleLowerCase("vi");
+      const normAddr = (body.address ?? "").trim().toLocaleLowerCase("vi");
+      const duplicate = existingList.find(
+        (s) =>
+          s.name.trim().toLocaleLowerCase("vi") === normName &&
+          s.address.trim().toLocaleLowerCase("vi") === normAddr,
+      );
+      if (duplicate) {
+        const enrichedExisting = await enrichStoresWithTenancy(request, actor, [
+          duplicate,
+        ]);
+        const item = enrichedExisting.items[0];
+        if (
+          item?.provisioning_status === "active" &&
+          item?.routing_status === "healthy"
+        ) {
+          return NextResponse.json(
+            {
+              error:
+                "Cửa hàng cùng tên và địa chỉ đã tồn tại và đang hoạt động",
+            },
+            { status: 409 },
+          );
+        }
+        if (item?.tier && item.tier !== requestedTier) {
+          return NextResponse.json(
+            {
+              error: `Cửa hàng đã được đăng ký ở gói ${item.tier.toUpperCase()}; không thể đổi gói khi tạo lại`,
+            },
+            { status: 409 },
+          );
+        }
+        created = duplicate;
+      }
+    }
+
+    if (!created) {
+      created = await storesManagementFacade.createStore({
+        name: body.name ?? "",
+        description: body.description,
+        address: body.address ?? "",
+        ward: body.ward,
+        district: body.district,
+        city: body.city,
+        phone: body.phone,
+        email: body.email,
+        managerId: body.managerId ?? "",
+        status: body.status,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        openingTime: body.openingTime,
+        closingTime: body.closingTime,
+      });
+    }
+
+    let provisioningError: string | null = null;
+    if (dockerMode && requestedTier) {
+      if (created.manager_id) {
+        const { data: mgr } = await controlPlaneDb()
+          .from("users")
+          .select("role_id")
+          .eq("user_id", created.manager_id)
+          .maybeSingle();
+        if (mgr?.role_id) {
+          const { error: memberError } = await controlPlaneDb()
+            .from("store_members")
+            .upsert(
+              {
+                store_id: created.store_id,
+                user_id: created.manager_id,
+                role_id: mgr.role_id,
+                status: "active",
+              },
+              { onConflict: "store_id,user_id" },
+            );
+          if (memberError) {
+            throw new AppError(
+              "Store created but manager membership failed",
+              503,
+            );
+          }
+        }
+      }
+      try {
+        await provisionDockerStore(request, created, requestedTier);
+      } catch (provErr) {
+        provisioningError =
+          provErr instanceof Error
+            ? provErr.message
+            : "Cấp phát tenant chưa hoàn tất";
+      }
+    }
+
+    const enriched = await enrichStoresWithTenancy(request, actor, [created]);
+    const finalRow = enriched.items[0] ?? created;
+
+    logger.info("Create store completed", {
       storeId: created.store_id,
+      tier: requestedTier,
+      provisioningError,
       duration_ms: Date.now() - start,
     });
 
-    return NextResponse.json(created, { status: 201 });
+    if (provisioningError) {
+      return NextResponse.json(
+        {
+          ...finalRow,
+          provisioningError,
+        },
+        { status: 202 },
+      );
+    }
+
+    return NextResponse.json(finalRow, { status: 201 });
   } catch (error) {
     if (error instanceof AppError) {
       logger.error("Create store failed", { message: error.message });
@@ -124,6 +275,9 @@ export async function POST(request: Request) {
     logger.error("Create store unexpected error", {
       error: toErrorMessage(error),
     });
-    return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Lỗi hệ thống, vui lòng thử lại sau" },
+      { status: 500 },
+    );
   }
 }

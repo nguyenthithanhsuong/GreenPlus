@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import { AppError, toErrorMessage } from "../../../../../backend/core/errors";
 import { orderTrackingFacade } from "../../../../../backend/modules/orders/facades/order-tracking.facade";
 import { logger } from "@/lib/logger";
+import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { canonicalAction } from "../../../../../../packages/supabase-shared/src/canonical-request.mjs";
+import { businessResponse } from "../../../../../../packages/supabase-shared/src/business-api.mjs";
+import { resolveSelectedStoreId } from "../../../../../backend/modules/delivery-tracking/canonical-delivery-api";
 
 type Context = {
   params: Promise<{
@@ -10,8 +14,21 @@ type Context = {
   }>;
 };
 
-async function handleGET(_: Request, context: Context) {
+async function handleGET(request: Request, context: Context) {
   const { orderId } = await context.params;
+  if (selectBackend() === "docker-multitenant") {
+    try {
+      const detail = await canonicalAction(
+        request,
+        "admin",
+        await resolveSelectedStoreId(request),
+      )("admin-order-detail", { orderId });
+      if (!detail) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+      return NextResponse.json(detail, { status: 200 });
+    } catch (error) {
+      return businessResponse(request, error);
+    }
+  }
   logger.info("Get order detail attempt", { orderId });
 
   try {
@@ -54,6 +71,20 @@ async function handlePATCH(request: Request, context: Context) {
       employeeId?: string;
     };
 
+    if (selectBackend() === "docker-multitenant") {
+      const updated = await canonicalAction(
+        request,
+        "admin",
+        await resolveSelectedStoreId(request),
+      )("admin-order-status", {
+        orderId,
+        status: body.status,
+        note: body.note,
+        employeeId: body.employeeId,
+      });
+      return NextResponse.json(updated, { status: 200 });
+    }
+
     logger.info("Update order status attempt", {
       orderId,
       status: body.status,
@@ -87,6 +118,10 @@ async function handlePATCH(request: Request, context: Context) {
       );
     }
 
+    if (selectBackend() === "docker-multitenant") {
+      return businessResponse(request, error);
+    }
+
     logger.error("Update order status unexpected error", {
       orderId,
       error: toErrorMessage(error),
@@ -95,5 +130,15 @@ async function handlePATCH(request: Request, context: Context) {
   }
 }
 
-export const GET = withSentry(handleGET);
-export const PATCH = withSentry(handlePATCH);
+const onlineGET = withSentry(handleGET);
+const onlinePATCH = withSentry(handlePATCH);
+
+export const GET = (request: Request, context: Context) =>
+  selectBackend() === "docker-multitenant"
+    ? handleGET(request, context)
+    : onlineGET(request, context);
+
+export const PATCH = (request: Request, context: Context) =>
+  selectBackend() === "docker-multitenant"
+    ? handlePATCH(request, context)
+    : onlinePATCH(request, context);

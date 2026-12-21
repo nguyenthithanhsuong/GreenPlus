@@ -1,4 +1,4 @@
-import { createServiceRoleSupabaseClient } from "../../core/supabase";
+import { controlPlaneDb } from "../../core/identity-db";
 import { AppError } from "../../core/errors";
 import { StoresManagementRepository } from "./stores-management.repository";
 import {
@@ -175,7 +175,7 @@ export class StoresManagementService {
   }
 
   private async verifyManager(managerId: string): Promise<void> {
-    const { data, error } = await createServiceRoleSupabaseClient()
+    const { data, error } = await controlPlaneDb()
       .from("users")
       .select("user_id,status,roles!inner(is_manager,is_admin,is_shipper)")
       .eq("user_id", managerId)

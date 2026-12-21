@@ -1,0 +1,38 @@
+{
+  "version": "shipper-report-20261210-v1",
+  "provenance": "Persistent, constructed coursework dataset. Names, contacts, business records and the GreenPlus outlet are fictional project entities; public places and map objects are referenced for reproducible map review. These are not actual sales or affiliations with the referenced institutions.",
+  "store": {
+    "name": "GreenPlus Tân Định",
+    "address": "Chợ Tân Định, 48 Mã Lộ",
+    "ward": "Phường Tân Định",
+    "city": "Thành phố Hồ Chí Minh",
+    "latitude": 10.7898998,
+    "longitude": 106.6900513,
+    "mapSource": "https://www.openstreetmap.org/way/39598471",
+    "addressSource": "https://svhtt.hochiminhcity.gov.vn/documents/10184/428712/Ban%2Bchot_ban%2Bphu%2Bluc%2Bso%2Blieu.pdf/c0efdbf8-7e2f-488e-b62a-5aa34c2240f0",
+    "coordinateAccuracy": "Public marketplace feature centre from Photon/OSM, not a surveyed shop entrance."
+  },
+  "accounts": [
+    {"role":"manager","name":"Nguyễn Hữu Phúc","email":"manager.tandinh@greenplus.local","phone":"0900000101"},
+    {"role":"shipper","name":"Trần Minh Khang","email":"shipper.tandinh@greenplus.local","phone":"0900000102"},
+    {"role":"customer","name":"Mai Thanh Hà","email":"maithanhha@greenplus.local","phone":"0900000103"},
+    {"role":"customer","name":"Nguyễn Hoàng Nam","email":"nguyenhoangnam@greenplus.local","phone":"0900000104"},
+    {"role":"customer","name":"Lê Minh Anh","email":"leminhanh@greenplus.local","phone":"0900000105"}
+  ],
+  "places": [
+    {"label":"Điểm nhận Nguyễn Đình Chiểu","address":"UEH cơ sở A, 59C Nguyễn Đình Chiểu, phường Xuân Hòa, Thành phố Hồ Chí Minh","latitude":10.7830141,"longitude":106.6948927,"mapSource":"https://www.openstreetmap.org/way/263170654"},
+    {"label":"Điểm nhận Nguyễn Tri Phương","address":"UEH cơ sở B, 279 Nguyễn Tri Phương, phường Diên Hồng, Thành phố Hồ Chí Minh","latitude":10.7609491,"longitude":106.6679786,"mapSource":"https://www.openstreetmap.org/way/418922109"},
+    {"label":"Điểm nhận Trần Quang Khải","address":"UEH cơ sở D, 196 Trần Quang Khải, phường Tân Định, Thành phố Hồ Chí Minh","latitude":10.7918618,"longitude":106.6884155,"mapSource":"https://www.openstreetmap.org/way/1169321000"}
+  ],
+  "placeAddressSource":"https://ibr.ueh.edu.vn/tin-tuc/thong-bao-ve-viec-cap-nhat-dia-chi-cac-co-so-dai-hoc-kinh-te-tp-ho-chi-minh-ueh-tu-ngay-01-7-2025/",
+  "coordinateAccuracy":"Photon/OSM feature centres, manually matched by name/type/city, not verified entrances or vehicle routes. Do not use these generated records to dispatch real deliveries.",
+  "products":["Cải bó xôi","Cải ngọt","Cà rốt","Cà chua","Cam sành","Táo đỏ"],
+  "orders":[
+    {"customer":2,"place":0,"status":"assigned","minutesAgo":25,"fee":15000,"note":"Rau dùng trong ngày, đóng riêng trái cây và rau lá. Nhận tại khu vực cổng chính.","items":[["Cải bó xôi",2],["Cà chua",1]]},
+    {"customer":3,"place":1,"status":"assigned","minutesAgo":40,"fee":25000,"note":"Gói riêng từng loại. Khách nhận tại cổng cơ sở Nguyễn Tri Phương.","items":[["Cà rốt",2],["Cam sành",1]]},
+    {"customer":4,"place":2,"status":"picked_up","minutesAgo":65,"fee":15000,"note":"Giữ túi thẳng đứng, không đè lên rau. Khách nhận ở cổng Trần Quang Khải.","items":[["Cải ngọt",2],["Táo đỏ",1]]},
+    {"customer":2,"place":0,"status":"delivering","minutesAgo":90,"fee":15000,"note":"Kiểm tra đủ hai túi trước khi giao. Nhận tại cổng chính Nguyễn Đình Chiểu.","items":[["Cà rốt",1],["Cải ngọt",1],["Cam sành",2]]},
+    {"customer":3,"place":1,"status":"delivering","minutesAgo":110,"fee":25000,"note":"Trái cây đóng túi riêng, giao tại khu vực cổng cơ sở B.","items":[["Cà chua",1],["Táo đỏ",2]]},
+    {"customer":4,"place":2,"status":"delivered","minutesAgo":1500,"fee":15000,"note":"Khách nhận tại cổng Trần Quang Khải, đã kiểm tra đủ sản phẩm.","items":[["Cải bó xôi",1],["Cà rốt",1],["Cam sành",1]]}
+  ]
+}

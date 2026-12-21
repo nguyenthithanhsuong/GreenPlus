@@ -23,7 +23,7 @@ type SubscriptionBody = {
 };
 
 export const GET = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const start = Date.now();
   let userId = "";
 
@@ -55,7 +55,7 @@ export const GET = withSentry(async (request: Request) => {
       duration_ms: Date.now() - start,
     });
 
-    return NextResponse.json({ subscriptions: result }, { status: 200 });
+    return NextResponse.json({ subscriptions: result }, { status: 200, headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (error instanceof AppError) {
       logger.error("List subscriptions failed (AppError)", {
@@ -76,7 +76,7 @@ export const GET = withSentry(async (request: Request) => {
 });
 
 export const POST = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const start = Date.now();
 
   try {
@@ -136,7 +136,7 @@ export const POST = withSentry(async (request: Request) => {
 });
 
 export const DELETE = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const start = Date.now();
 
   try {
@@ -194,7 +194,7 @@ export const DELETE = withSentry(async (request: Request) => {
 });
 
 export const PATCH = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   const start = Date.now();
 
   try {

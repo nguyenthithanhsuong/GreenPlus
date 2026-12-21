@@ -29,7 +29,7 @@ test("assistant and knowledge share a tabbed navigation while keeping route perm
   const tabs = await source("web-admin/frontend/ai/AiAssistantTabs.tsx");
   const chat = await source("web-admin/frontend/ai/AiChat.tsx");
   const knowledge = await source("web-admin/frontend/ai/AiKnowledge.tsx");
-  const access = await source("web-admin/src/lib/portal-access.ts");
+  const access = await source("packages/staff-core/portal-access.mjs");
   assert.match(tabs, /href: "\/ai\/chat", label: "Hỏi đáp"/);
   assert.match(tabs, /href: "\/ai\/knowledge", label: "Kho tri thức"/);
   assert.match(tabs, /canAccessPage\(role, item\.href\)/);
@@ -49,10 +49,12 @@ test("existing business pages remain connected to their original components and 
   const complaints = await source("web-admin/src/app/complaints/page.tsx");
 
   assert.match(inventory, /<InventoryManagement\s*\/>/);
-  assert.match(inventory, /<DockerCommerceWorkspace kind="inventory"\s*\/>/);
+  assert.doesNotMatch(inventory, /DockerCommerceWorkspace|greenplus_admin_storage_view/);
   assert.match(prices, /export default PriceManagement/);
   assert.match(orders, /<OrderManagement\s*\/>/);
-  assert.match(orders, /<DockerCommerceWorkspace kind="orders"\s*\/>/);
+  assert.doesNotMatch(orders, /DockerCommerceWorkspace|greenplus_admin_storage_view/);
+  const lab = await source("web-admin/src/app/settings/tenant-demo/page.tsx");
+  assert.match(lab, /section === "orders" \|\| section === "inventory"\) return <DockerCommerceWorkspace kind=\{section\}/);
   assert.match(complaints, /export default ComplaintManagement/);
   for (const path of [
     "web-admin/src/app/ai/page.tsx",

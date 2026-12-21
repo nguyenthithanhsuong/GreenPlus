@@ -8,6 +8,7 @@ export type RegisterInput = {
 };
 
 export type SignInInput = {
+  otp?: string;
   email: string;
   password: string;
 };

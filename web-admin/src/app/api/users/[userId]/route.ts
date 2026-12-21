@@ -8,6 +8,7 @@ import {
 } from "../../../../../backend/core/manager-scope";
 import { AppError } from "../../../../../backend/core/errors";
 import { verifiedUserAddress } from "../../../../../backend/core/user-address.mjs";
+import { syncCanonicalControl } from "../../../../../backend/core/canonical-control-sync";
 import {
   resolveDeliveryAddress,
   LocationError,
@@ -81,6 +82,11 @@ export const PUT = withSentry(async (request: Request, context: Context) => {
     imageUrl: body.imageUrl,
     status: body.status,
   });
+  await syncCanonicalControl(request, {
+    userId: updated.user_id,
+    storeId: updated.store_id,
+    roleId: updated.role_id,
+  });
 
   logger.info("Update user success", {
     userId,
@@ -109,6 +115,11 @@ export const PATCH = withSentry(async (request: Request, context: Context) => {
     const start = Date.now();
 
     const disabled = await userManagementFacade.disableUser(userId);
+    await syncCanonicalControl(request, {
+      userId: disabled.user_id,
+      storeId: disabled.store_id,
+      roleId: disabled.role_id,
+    });
 
     logger.info("Disable user success", {
       userId,
@@ -131,6 +142,11 @@ export const PATCH = withSentry(async (request: Request, context: Context) => {
     const updated = await userManagementFacade.updateUser({
       userId,
       status: body.status,
+    });
+    await syncCanonicalControl(request, {
+      userId: updated.user_id,
+      storeId: updated.store_id,
+      roleId: updated.role_id,
     });
 
     logger.info("Change user status success", {
@@ -167,6 +183,7 @@ export const DELETE = withSentry(async (request: Request, context: Context) => {
   const start = Date.now();
 
   await userManagementFacade.deleteUser(userId);
+  await syncCanonicalControl(request, { deletedUserId: userId });
 
   logger.info("Delete user success", {
     userId,

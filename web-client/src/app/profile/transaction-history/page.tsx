@@ -7,7 +7,8 @@ import {
 } from "@/lib/stores/use-selected-store";
 import CommerceStorePicker from "../../../../frontend/stores/CommerceStorePicker";
 
-import Link from "next/link";
+import typography from "../../../../frontend/profile/components/CustomerProfileUtilities.module.css";
+import StorefrontPageHeader from "../../../../frontend/shared/components/StorefrontPageHeader";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import NavigationBar from "../../../../frontend/dashboard/components/NavigationBar";
@@ -15,7 +16,6 @@ import { useAuthStore } from "@/lib/stores/authStore";
 import {
   SCREEN_BACKGROUND_GRADIENT,
   SCREEN_CONTENT_PADDING_X,
-  SCREEN_HEADER_PADDING_X,
   SCREEN_MAX_WIDTH_PX,
   SCREEN_SIDE_PADDING_PX,
 } from "../../../../frontend/shared/screen.styles";
@@ -48,120 +48,95 @@ type PaymentHistoryResponse = {
 
 const styles: Record<string, React.CSSProperties> = {
   page: {
-    minHeight: "100vh",
+    minHeight: "100dvh",
     background: SCREEN_BACKGROUND_GRADIENT,
     padding: `0 ${SCREEN_SIDE_PADDING_PX}`,
   },
   container: {
     width: "100%",
     maxWidth: SCREEN_MAX_WIDTH_PX,
-    minHeight: "100vh",
-    background: "#FFFFFF",
+    minHeight: "100dvh",
+    background: "var(--gp-canvas)",
+    color: "var(--gp-on-surface)",
     margin: "0 auto",
     boxSizing: "border-box",
     display: "flex",
     flexDirection: "column",
-    boxShadow: "0px 4px 12px rgba(0,0,0,0.1)",
-    fontFamily: "'Inter', sans-serif",
-  },
-  topHeader: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: `16px ${SCREEN_HEADER_PADDING_X}`,
-    minHeight: "72px",
-    borderBottom: "1px solid #E5E7EB",
-    background: "#FFFFFF",
-  },
-  backLink: {
-    width: "24px",
-    height: "24px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#1F2937",
-    textDecoration: "none",
-  },
-  headerTitle: {
-    margin: 0,
-    fontSize: "18px",
-    lineHeight: "22px",
-    fontWeight: 700,
-    color: "#111827",
-  },
-  headerSub: {
-    margin: 0,
-    fontSize: "12px",
-    lineHeight: "16px",
-    color: "#6B7280",
+    fontFamily: "var(--gp-font-sans)",
   },
   mainContent: {
     flex: 1,
-    padding: `16px ${SCREEN_CONTENT_PADDING_X} 120px`,
+    padding: `20px ${SCREEN_CONTENT_PADDING_X} 120px`,
     display: "flex",
     flexDirection: "column",
-    gap: "14px",
-    overflowY: "auto",
-    background: "linear-gradient(180deg, #F8FAFC 0%, #EFF6FF 100%)",
+    gap: "20px",
   },
   summaryGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-    gap: "12px",
+    gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+    gap: "14px",
   },
   summaryCard: {
-    borderRadius: "16px",
-    background: "#FFFFFF",
-    border: "1px solid #E5E7EB",
-    padding: "14px",
-    boxShadow: "0px 1px 2px rgba(0,0,0,0.04)",
+    borderRadius: "var(--gp-radius-card)",
+    background: "var(--gp-surface)",
+    border: "1px solid var(--gp-outline)",
+    padding: "16px 18px",
     display: "flex",
     flexDirection: "column",
-    gap: "4px",
+    gap: "6px",
   },
   summaryLabel: {
     margin: 0,
-    fontSize: "12px",
-    lineHeight: "16px",
-    color: "#6B7280",
+    fontSize: "var(--gp-customer-type-size-12-5)",
+    lineHeight: "18px",
+    fontWeight: "var(--gp-customer-type-weight-600)",
+    color: "var(--gp-muted-text)",
   },
   summaryValue: {
     margin: 0,
-    fontSize: "18px",
-    lineHeight: "24px",
-    fontWeight: 700,
-    color: "#111827",
+    fontSize: "var(--gp-customer-type-transactions-count-size)",
+    lineHeight: "30px",
+    fontWeight: "var(--gp-customer-type-transactions-count-weight)",
+    color: "var(--gp-on-surface)",
+    fontVariantNumeric: "tabular-nums",
   },
   card: {
-    borderRadius: "16px",
-    background: "#FFFFFF",
-    border: "1px solid #E5E7EB",
-    padding: "14px",
+    borderRadius: "var(--gp-radius-card)",
+    background: "var(--gp-surface)",
+    border: "1px solid var(--gp-outline)",
+    padding: "20px",
     display: "flex",
     flexDirection: "column",
-    gap: "10px",
+    gap: "16px",
+  },
+  sectionHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "12px",
+    flexWrap: "wrap",
   },
   sectionTitle: {
     margin: 0,
-    fontSize: "14px",
-    lineHeight: "20px",
-    fontWeight: 700,
-    color: "#111827",
+    fontSize: "var(--gp-customer-type-account-section-size)",
+    lineHeight: "22px",
+    fontWeight: "var(--gp-customer-type-heading-weight)",
+    color: "var(--gp-on-surface)",
   },
   helperText: {
     margin: 0,
-    fontSize: "12px",
-    lineHeight: "16px",
-    color: "#6B7280",
+    fontSize: "var(--gp-customer-type-size-13)",
+    lineHeight: "18px",
+    color: "var(--gp-muted-text)",
   },
   emptyState: {
     borderRadius: "14px",
-    border: "1px dashed #D1D5DB",
-    background: "#F9FAFB",
-    padding: "18px",
+    border: "1px dashed var(--gp-outline)",
+    background: "var(--gp-surface-muted)",
+    padding: "28px 18px",
     textAlign: "center",
-    color: "#6B7280",
-    fontSize: "13px",
+    color: "var(--gp-muted-text)",
+    fontSize: "var(--gp-customer-type-size-13-5)",
     lineHeight: "20px",
   },
   tabRow: {
@@ -170,37 +145,39 @@ const styles: Record<string, React.CSSProperties> = {
     flexWrap: "wrap",
   },
   tabButton: {
-    flex: "1 1 0",
-    minWidth: "96px",
+    minWidth: "120px",
     height: "40px",
+    padding: "0 16px",
     borderRadius: "999px",
-    border: "1px solid #E5E7EB",
-    background: "#F9FAFB",
-    color: "#4B5563",
-    fontSize: "13px",
-    fontWeight: 700,
+    borderWidth: "1px",
+    borderStyle: "solid",
+    borderColor: "var(--gp-outline)",
+    background: "var(--gp-surface-muted)",
+    color: "var(--gp-muted-text)",
+    fontSize: "var(--gp-customer-type-size-13)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
     cursor: "pointer",
   },
   tabButtonActive: {
-    border: "1px solid #4EA96A",
-    background: "#4EA96A",
-    color: "#FFFFFF",
-    boxShadow: "0px 10px 15px -3px rgba(16, 185, 129, 0.18)",
+    borderColor: "var(--gp-accent-ring, var(--gp-primary))",
+    background: "var(--gp-accent-soft)",
+    color: "var(--gp-accent-text)",
+    fontWeight: "var(--gp-customer-type-weight-700)",
   },
   list: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "10px",
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
+    gap: "14px",
   },
   item: {
     borderRadius: "14px",
-    border: "1px solid #E5E7EB",
-    background: "#FFFFFF",
-    padding: "12px",
+    border: "1px solid var(--gp-outline)",
+    background: "var(--gp-surface-muted)",
+    padding: "16px",
     display: "flex",
     flexDirection: "column",
-    gap: "10px",
-    boxShadow: "0px 1px 2px rgba(0,0,0,0.03)",
+    gap: "12px",
+    cursor: "pointer",
   },
   itemTop: {
     display: "flex",
@@ -210,31 +187,31 @@ const styles: Record<string, React.CSSProperties> = {
   },
   orderText: {
     margin: 0,
-    fontSize: "14px",
+    fontSize: "var(--gp-customer-type-transactions-order-size)",
     lineHeight: "20px",
-    fontWeight: 700,
-    color: "#111827",
+    fontWeight: "var(--gp-customer-type-weight-700)",
+    color: "var(--gp-on-surface)",
   },
   itemMeta: {
-    margin: 0,
-    fontSize: "12px",
+    margin: "2px 0 0",
+    fontSize: "var(--gp-customer-type-size-12)",
     lineHeight: "16px",
-    color: "#6B7280",
+    color: "var(--gp-muted-text)",
   },
   amount: {
-    margin: 0,
-    fontSize: "15px",
+    margin: "0 0 4px",
+    fontSize: "var(--gp-customer-type-transactions-amount-size)",
     lineHeight: "20px",
-    fontWeight: 700,
-    color: "#059669",
+    fontWeight: "var(--gp-customer-type-price-weight)",
+    color: "var(--gp-accent-text, var(--gp-primary))",
     textAlign: "right",
   },
   badge: {
     borderRadius: "999px",
     padding: "4px 10px",
-    fontSize: "11px",
+    fontSize: "var(--gp-customer-type-size-11)",
     lineHeight: "16px",
-    fontWeight: 700,
+    fontWeight: "var(--gp-customer-type-label-weight)",
     display: "inline-flex",
     alignItems: "center",
     gap: "4px",
@@ -249,43 +226,48 @@ const styles: Record<string, React.CSSProperties> = {
     display: "grid",
     gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
     gap: "8px 12px",
+    paddingTop: "10px",
+    borderTop: "1px solid var(--gp-outline)",
   },
   detailLabel: {
     margin: 0,
-    fontSize: "11px",
+    fontSize: "var(--gp-customer-type-size-11)",
     lineHeight: "16px",
-    color: "#6B7280",
+    color: "var(--gp-muted-text)",
   },
   detailValue: {
     margin: 0,
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     lineHeight: "18px",
-    color: "#111827",
-    fontWeight: 600,
+    color: "var(--gp-on-surface)",
+    fontWeight: "var(--gp-customer-type-weight-600)",
+    wordBreak: "break-word",
   },
   linkBtn: {
+    marginTop: "auto",
     height: "40px",
     borderRadius: "10px",
-    border: "1px solid #4EA96A",
-    background: "#4EA96A",
-    color: "#FFFFFF",
-    fontSize: "13px",
-    fontWeight: 700,
+    border: "none",
+    background: "var(--gp-primary)",
+    color: "var(--gp-on-primary)",
+    fontSize: "var(--gp-customer-type-size-13)",
+    fontWeight: "var(--gp-customer-type-button-weight)",
     cursor: "pointer",
   },
   errorText: {
     margin: 0,
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     lineHeight: "18px",
-    color: "#B91C1C",
+    color: "var(--gp-danger, #dc2626)",
     textAlign: "center",
   },
   loadingText: {
     margin: 0,
-    fontSize: "13px",
+    fontSize: "var(--gp-customer-type-size-13)",
     lineHeight: "18px",
-    color: "#6B7280",
+    color: "var(--gp-muted-text)",
     textAlign: "center",
+    padding: "20px 0",
   },
 };
 
@@ -329,12 +311,15 @@ function getStatusLabel(status: PaymentStatus): string {
 }
 
 function getStatusStyle(status: PaymentStatus): React.CSSProperties {
-  if (status === "paid") return { color: "#059669", background: "#D1FAE5" };
-  if (status === "pending") return { color: "#CA8A04", background: "#FEF9C3" };
-  if (status === "failed") return { color: "#B91C1C", background: "#FEE2E2" };
+  if (status === "paid")
+    return { color: "#059669", background: "rgba(16, 185, 129, 0.16)" };
+  if (status === "pending")
+    return { color: "#d97706", background: "rgba(245, 158, 11, 0.16)" };
+  if (status === "failed")
+    return { color: "#dc2626", background: "rgba(239, 68, 68, 0.14)" };
   if (status === "cancelled")
-    return { color: "#4B5563", background: "#F3F4F6" };
-  return { color: "#6B7280", background: "#E5E7EB" };
+    return { color: "var(--gp-muted-text)", background: "var(--gp-surface)" };
+  return { color: "var(--gp-muted-text)", background: "var(--gp-surface)" };
 }
 
 function getOrderStatusLabel(status: OrderStatus): string {
@@ -451,36 +436,18 @@ export default function TransactionHistoryPage() {
   const firstPaymentDate = items[0]?.payment_date ?? null;
 
   return (
-    <div style={styles.page}>
+    <div className={typography.page} style={styles.page}>
       <div style={styles.container}>
-        <header style={styles.topHeader}>
-          <Link
-            href="/profile"
-            style={styles.backLink}
-            aria-label="Quay lại profile"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M15 18L9 12L15 6"
-                stroke="#1F2937"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </Link>
-
-          <div style={{ textAlign: "center" }}>
-            <h1 style={styles.headerTitle}>Lịch sử thanh toán</h1>
-            <p style={styles.headerSub}>
-              {user?.name
-                ? `Xin chào ${user.name}`
-                : "Chỉ hiển thị dữ liệu của tài khoản hiện tại"}
-            </p>
-          </div>
-
-          <div style={{ width: "24px" }} />
-        </header>
+        <StorefrontPageHeader
+          title="Lịch sử giao dịch"
+          description={
+            user?.name
+              ? `Các giao dịch của ${user.name}.`
+              : "Theo dõi các giao dịch thanh toán của tài khoản."
+          }
+          backHref="/profile"
+          backLabel="Quay lại Hồ sơ"
+        />
 
         <CommerceStorePicker />
 
@@ -505,20 +472,14 @@ export default function TransactionHistoryPage() {
           </section>
 
           <section style={styles.card}>
-            <h2 style={styles.sectionTitle}>Ghi chú</h2>
-            <p style={styles.helperText}>
-              {firstPaymentDate
-                ? `Giao dịch gần nhất được ghi nhận lúc ${formatDateTime(firstPaymentDate)}.`
-                : "Các giao dịch COD có thể không có transaction_id."}
-            </p>
-          </section>
-
-          <section style={styles.card}>
-            <h2 style={styles.sectionTitle}>Danh sách thanh toán</h2>
-            <p style={styles.helperText}>
-              Trang này chỉ lấy dữ liệu theo userId của tài khoản đang đăng
-              nhập.
-            </p>
+            <div style={styles.sectionHeader}>
+              <h2 style={styles.sectionTitle}>Danh sách thanh toán</h2>
+              {firstPaymentDate ? (
+                <p style={styles.helperText}>
+                  Gần nhất: {formatDateTime(firstPaymentDate)}
+                </p>
+              ) : null}
+            </div>
 
             <div style={styles.tabRow}>
               {(
@@ -603,8 +564,8 @@ export default function TransactionHistoryPage() {
                           <span
                             style={{
                               ...styles.badge,
-                              background: "#EFF6FF",
-                              color: "#2563EB",
+                              background: "var(--gp-accent-soft)",
+                              color: "var(--gp-accent-text)",
                             }}
                           >
                             {getPaymentLabel(item.payment_method)}
@@ -612,8 +573,9 @@ export default function TransactionHistoryPage() {
                           <span
                             style={{
                               ...styles.badge,
-                              background: "#F3F4F6",
-                              color: "#4B5563",
+                              background: "var(--gp-surface)",
+                              color: "var(--gp-muted-text)",
+                              border: "1px solid var(--gp-outline)",
                             }}
                           >
                             Đơn: {getOrderStatusLabel(item.order_status)}

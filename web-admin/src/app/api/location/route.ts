@@ -9,7 +9,7 @@ import {
 export const runtime = "nodejs";
 export async function GET(request: Request) {
   try {
-    const actor = await portalActor(request);
+    const actor = await portalActor(request,{allowEmployee:true});
     if (!actor)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const q = new URL(request.url).searchParams.get("q") ?? "";

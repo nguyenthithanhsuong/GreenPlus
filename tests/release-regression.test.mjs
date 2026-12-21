@@ -38,7 +38,7 @@ test('Shipper E2E checks accessible login, browser validation and real guest API
   // production E2E suite. The real login component must still own error UI.
   assert.doesNotMatch(spec, /getByRole\("alert"\)/);
   assert.doesNotMatch(spec, /page\.route\(|page\.addInitScript\(/);
-  assert.match(login, /setError\(e instanceof Error \? e\.message/);
+  assert.match(login, /e instanceof Error\s*\? e\.message/);
   assert.match(login, /role="alert"/);
   assert.match(config, /process\.env\.CI\s*\?\s*"npm run start"/);
   assert.match(config, /trace:\s*"retain-on-failure"/);
@@ -59,12 +59,15 @@ test('Shipper CI builds before Playwright and uploads diagnostics on failure', (
 test('Local dev ports and full Docker host ports match the user-selected mapping', () => {
   assert.match(getScript('web-admin', 'dev'), /-p 3000$/);
   assert.match(getScript('web-admin', 'dev:turbo'), /-p 3000$/);
-  assert.match(getScript('web-client', 'dev'), /-p 3001$/);
-  assert.match(getScript('web-client', 'dev:turbo'), /-p 3001$/);
+  assert.match(getScript('web-client', 'dev'), /-p 3003$/);
+  assert.match(getScript('web-client', 'dev:turbo'), /-p 3003$/);
   assert.match(getScript('web-shipper', 'dev'), /-p 3002$/);
   const compose = read('docker-compose.yml');
-  assert.match(compose, /WEB_ADMIN_PORT:-3000\}:3000/);
-  assert.match(compose, /WEB_CLIENT_PORT:-3001\}:3001/);
+  assert.match(compose, /3100:3000/);
+  assert.match(compose, /3102:3002/);
+  assert.match(compose, /3101:3001/);
+  assert.match(compose, /3103:3003/);
+  assert.match(getScript('web-manager', 'dev'), /-p 3001$/);
 });
 
 test('No database exports or server role build args reach Docker image context', () => {

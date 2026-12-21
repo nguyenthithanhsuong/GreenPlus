@@ -1,0 +1,17 @@
+.credits {
+  margin-top: 8px;
+  color: var(--gp-muted-text);
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.credits a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.credits a:focus-visible {
+  outline: 2px solid var(--gp-focus-ring);
+  outline-offset: 3px;
+}

@@ -1,9 +1,8 @@
-import {
-  resolveDeliveryAddress,
-  LocationError,
-} from "../../../../../../packages/location/index.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
+import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { canonicalAction } from "../../../../../../packages/supabase-shared/src/canonical-request.mjs";
+import { businessResponse } from "../../../../../../packages/supabase-shared/src/business-api.mjs";
 import { AppError } from "../../../../../backend/core/errors";
 import { orderFacade } from "../../../../../backend/modules/orders/facades/order.facade";
 import {
@@ -31,7 +30,7 @@ type UpdateOrderBody = {
 };
 
 export const GET = withSentry(async (request: Request, context: Context) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
   let orderId = "";
 
@@ -62,6 +61,14 @@ export const GET = withSentry(async (request: Request, context: Context) => {
         { error: "userId is required" },
         { status: 400 },
       );
+    }
+    if (selectBackend() === "docker-multitenant") {
+      try {
+        const detail = await canonicalAction(request, "client", store.storeId)("client-order-detail", { orderId });
+        return NextResponse.json(detail, { status: 200 });
+      } catch (error) {
+        return businessResponse(request, error);
+      }
     }
 
     const start = Date.now();
@@ -99,7 +106,7 @@ export const GET = withSentry(async (request: Request, context: Context) => {
 });
 
 export const PUT = withSentry(async (request: Request, context: Context) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
   let orderId = "";
 
@@ -108,25 +115,7 @@ export const PUT = withSentry(async (request: Request, context: Context) => {
     const store = await resolveStoreContext(body.storeId, identity);
 
     userId = assertCustomerId(body.userId ?? body.user_id, identity.userId);
-    const deliveryAddress =
-      body.deliveryAddress?.trim() ?? body.delivery_address?.trim();
-
-    let location;
-    if (deliveryAddress !== undefined) {
-      try {
-        location = await resolveDeliveryAddress(deliveryAddress);
-      } catch (error) {
-        return NextResponse.json(
-          {
-            error:
-              error instanceof Error
-                ? error.message
-                : "Địa chỉ giao không hợp lệ",
-          },
-          { status: error instanceof LocationError ? error.status : 422 },
-        );
-      }
-    }
+    const deliveryAddress = body.deliveryAddress ?? body.delivery_address;
     const deliveryFeeRaw = body.deliveryFee ?? body.delivery_fee;
 
     const note = body.note;
@@ -151,17 +140,25 @@ export const PUT = withSentry(async (request: Request, context: Context) => {
 
     const start = Date.now();
 
+    if (selectBackend() === "docker-multitenant") {
+      try {
+        // Shipping address/fee remain frozen; only note is mutable.
+        if (deliveryAddress !== undefined || deliveryFeeRaw !== undefined) {
+          const detail = await canonicalAction(request,"client",store.storeId)("client-order-detail",{orderId}) as {delivery_address?:string;delivery_fee?:number};
+          if ((deliveryAddress !== undefined && (typeof deliveryAddress !== "string" || deliveryAddress.trim() !== detail.delivery_address)) ||
+              (deliveryFeeRaw !== undefined && (typeof deliveryFeeRaw !== "number" || deliveryFeeRaw !== Number(detail.delivery_fee))))
+            return NextResponse.json({error:"Delivery address and fee cannot be changed after checkout"},{status:409});
+        }
+        const result = await canonicalAction(request,"client",store.storeId)("client-order-note",{orderId,note});
+        return NextResponse.json(result,{status:200});
+      } catch(error) { return businessResponse(request,error); }
+    }
     const result = await orderFacade.updateOrder({
       userId,
       storeId: store.storeId,
       orderId,
       deliveryAddress,
-      deliveryLatitude: location?.latitude,
-      deliveryLongitude: location?.longitude,
-      deliveryFee:
-        typeof deliveryFeeRaw === "undefined"
-          ? undefined
-          : Number(deliveryFeeRaw),
+      deliveryFee: deliveryFeeRaw,
       note,
     });
 

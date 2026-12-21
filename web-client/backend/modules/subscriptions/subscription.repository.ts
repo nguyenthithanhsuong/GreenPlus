@@ -1,4 +1,5 @@
 import { supabaseServer } from "../../core/supabase";
+import type { SubscriptionProductRow } from "./subscription-product";
 
 type ProductActiveRow = {
   product_id: string;
@@ -19,13 +20,14 @@ type SubscriptionInsertRow = {
   start_date: string;
 };
 
-type SubscriptionRow = {
+export type SubscriptionRow = {
   subscription_id: string;
   user_id: string;
   product_id: string;
   schedule: string;
   status: string;
   start_date: string;
+  products?: SubscriptionProductRow | SubscriptionProductRow[] | null;
 };
 
 export class SubscriptionRepository {
@@ -96,7 +98,7 @@ export class SubscriptionRepository {
   ): Promise<SubscriptionRow[]> {
     const { data, error } = await supabaseServer
       .from("subscriptions")
-      .select("subscription_id,user_id,product_id,schedule,status,start_date")
+      .select("subscription_id,user_id,product_id,schedule,status,start_date,products(store_id,name,unit,image_url,status,stores(name,status))")
       .eq("user_id", userId)
       .order("start_date", { ascending: false })
       .limit(limit);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {validPoint,haversineKm,convertOsrmResponse} from '../src/lib/map-helpers.mjs';
+import {validPoint,haversineKm,convertOsrmResponse,checkedStorePickupConflict} from '../src/lib/map-helpers.mjs';
 
 const point={lat:10.82,lng:106.63};
 test('coordinate validator rejects malformed and out of range positions',()=>{
@@ -31,7 +31,7 @@ test('map routes authorize the assigned shipper, not the supplied store_id',()=>
   for(const source of [map,demo]){
     assert.match(source,/requireShipper/);
     assert.match(source,/getShipperMapDetails/);
-    assert.doesNotMatch(source,/localhost:3001|GREENPLUS_SHIPPER_API_BASE_URL/);
+    assert.doesNotMatch(source,/localhost:300[012]|GREENPLUS_SHIPPER_API_BASE_URL/);
   }
   assert.match(service,/\.eq\((['"])employee_id\1,\s*user\.user_id\)/);
   assert.match(service,/stores\.has\(row\.store_id!\)/);
@@ -56,18 +56,30 @@ test('database coordinates: preserve 0012 numeric values, never invent a missing
   assert.equal(databasePoint('91', '106.75'), null);
 });
 
+test('Docker map detail hides a pickup point when the canonical scope reports conflicting store coordinates',()=>{
+  const store={store_id:'store-1',latitude:'10.82',longitude:'106.63'};
+  assert.deepEqual(checkedStorePickupConflict(store,false),{pickup:point,warning:null});
+  const conflict=checkedStorePickupConflict(store,true);
+  assert.equal(conflict.pickup,null);
+  assert.match(conflict.warning,/trùng với cửa hàng khác/);
+});
+
 test('map fetch reads actual order coordinates and never draws a fake straight-line route', () => {
   const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
   const service = read('../src/server/shipper-deliveries.ts');
   const map = read('../src/frontend/map/MapCanvas.tsx');
   const panel = read('../src/frontend/map/DeliveryMapPanel.tsx');
-  assert.match(service, /orders\(delivery_address,delivery_latitude,delivery_longitude,total_amount,store_id,users\(name\)\)/);
+  // Additional contact/time fields must not invalidate the coordinate contract.
+  for (const field of ['delivery_address', 'delivery_latitude', 'delivery_longitude', 'total_amount', 'store_id']) {
+    assert.ok(service.includes(field), `Delivery read model retains ${field}`);
+  }
   assert.match(service, /const\s+dropoff\s*=\s*databasePoint\(\s*row\.orders\?\.delivery_latitude\s*,\s*row\.orders\?\.delivery_longitude\s*,?\s*\)/);
   assert.match(service, /\.eq\((['"])employee_id\1,\s*user\.user_id\)/);
   assert.match(map, /\{\s*road\s*&&\s*road\.length\s*>\s*1\s*&&\s*(?:\(\s*)?<Polyline\b/);
   assert.doesNotMatch(map, /:pickup&&dropoff\?<Polyline/);
-  assert.match(panel, /setDropoff\(validPoint\(body\.dropoff\)/);
-  assert.match(panel, /Chưa tính tuyến đường/);
+  assert.match(panel, /validPoint\(body\.dropoff\)/);
+  assert.match(panel, /road=\{route\?\.points \?\? null\}/);
+  assert.doesNotMatch(panel, /demo-route|tryDemoRoute|OSRM thử nghiệm/);
 });
 
 
@@ -81,4 +93,28 @@ test('external navigation URL uses valid destination coordinates only', async ()
   assert.equal(url.searchParams.get('api'), '1');
   assert.equal(url.searchParams.get('destination'), '10.82,106.63');
   assert.equal(url.searchParams.get('travelmode'), 'driving');
+});
+
+test('delivery navigation follows the work stage and never restarts a completed job', async () => {
+  const {deliveryNavigationTarget} = await import('../src/lib/map-helpers.mjs');
+  assert.equal(deliveryNavigationTarget('assigned'), 'pickup');
+  assert.equal(deliveryNavigationTarget('picked_up'), 'dropoff');
+  assert.equal(deliveryNavigationTarget('delivering'), 'dropoff');
+  for (const status of ['delivered','cancelled','',null,undefined]) assert.equal(deliveryNavigationTarget(status), null);
+});
+
+test('current-device navigation and store-to-customer preview remain distinct for either vehicle', async () => {
+  const {googleMapsNavigationUrl} = await import('../src/lib/map-helpers.mjs');
+  const destination={lat:10.78,lng:106.70};
+  for (const travelMode of ['two-wheeler','driving']) {
+    const navigation=new URL(googleMapsNavigationUrl(destination,null,{travelMode}));
+    assert.equal(navigation.searchParams.has('origin'),false);
+    assert.equal(navigation.searchParams.get('dir_action'),'navigate');
+    assert.equal(navigation.searchParams.get('travelmode'),travelMode);
+    const preview=new URL(googleMapsNavigationUrl(destination,point,{travelMode,navigate:false}));
+    assert.equal(preview.searchParams.get('origin'),'10.82,106.63');
+    assert.equal(preview.searchParams.has('dir_action'),false);
+    assert.equal(preview.searchParams.get('destination'),'10.78,106.7');
+  }
+  assert.equal(googleMapsNavigationUrl(destination,null,{travelMode:'invalid'}),null);
 });

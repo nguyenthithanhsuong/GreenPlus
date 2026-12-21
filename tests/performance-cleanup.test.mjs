@@ -22,7 +22,7 @@ test('retired admin debug UI cannot render credentials and health response is sa
   assert.match(panel, /return null;/);
   assert.doesNotMatch(panel, /JSON\.stringify|access_token|refresh_token|useAuthStore/);
   const health = read('web-admin/src/app/api/health/route.ts');
-  assert.match(health, /message: "Health check failed"/);
-  assert.doesNotMatch(health, /message: error instanceof Error/);
-  assert.doesNotMatch(health, /Health check attempt/);
+  assert.match(health, /Response\.json\(\{ status: "ok", service: "web-admin" \}/);
+  assert.match(health, /"Cache-Control": "no-store"/);
+  assert.doesNotMatch(health, /import |process\.env|uptime|credentials|\.message/);
 });

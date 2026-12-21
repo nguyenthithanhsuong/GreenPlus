@@ -1,0 +1,15 @@
+.page h1 {
+  font-size: var(--gp-customer-type-not-found-page-size);
+  font-weight: var(--gp-customer-type-heading-weight);
+}
+
+.page p,
+.page a {
+  font-size: var(--gp-customer-type-size-14);
+}
+
+@media (max-width: 640px) {
+  .page h1 {
+    font-size: var(--gp-customer-type-not-found-page-compact-size);
+  }
+}

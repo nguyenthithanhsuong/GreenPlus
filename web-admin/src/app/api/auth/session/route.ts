@@ -1,7 +1,8 @@
+import { currentStaffSurface, isStaffRole, staffCookieName } from "@/lib/staff-surface";
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { cookieToken } from "../../../../../../packages/supabase-shared/src/account-security.mjs";
 import { AuthService } from "../../../../../backend/modules/auth/auth.service";
-import { createServiceRoleSupabaseClient } from "../../../../../backend/core/supabase";
+import { getIdentityDb as createServiceRoleSupabaseClient } from "../../../../../backend/core/identity-db";
 import { asPortalRole } from "../../../../lib/portal-access";
 
 export const runtime = "nodejs";
@@ -10,15 +11,26 @@ const noStore = { "Cache-Control": "private, no-store" };
 
 type RoleRow = { role_name?: string | null };
 
-export async function GET() {
-  const token = (await cookies()).get("gp_admin_auth")?.value;
+export async function GET(request: Request) {
+  // Avoid the legacy Admin cookie alias and read the current portal's HttpOnly cookie.
+  const token = cookieToken(request, staffCookieName);
   if (!token) {
+    if (process.env.NODE_ENV === "development" && process.env.GREENPLUS_STAFF_SESSION_DEBUG === "true") console.info("[Staff Session Debug]", {
+      surface: currentStaffSurface,
+      cookieName: staffCookieName,
+      result: "missing-cookie",
+    });
     return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: noStore });
   }
   let identity: { id: string; role: string };
   try {
     identity = await new AuthService().verifySession(token);
   } catch {
+    if (process.env.NODE_ENV === "development" && process.env.GREENPLUS_STAFF_SESSION_DEBUG === "true") console.info("[Staff Session Debug]", {
+      surface: currentStaffSurface,
+      cookieName: staffCookieName,
+      result: "session-verification-failed",
+    });
     return NextResponse.json({ error: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn" }, { status: 401, headers: noStore });
   }
   const { data, error } = await createServiceRoleSupabaseClient()
@@ -31,7 +43,20 @@ export async function GET() {
   }
   const rawRoles = data?.roles as RoleRow | RoleRow[] | null | undefined;
   const currentRole = asPortalRole(Array.isArray(rawRoles) ? rawRoles[0]?.role_name : rawRoles?.role_name);
-  if (!data || data.status !== "active" || !currentRole || currentRole !== asPortalRole(identity.role)) {
+  if (process.env.NODE_ENV === "development" && process.env.GREENPLUS_STAFF_SESSION_DEBUG === "true") {
+    console.info("[Staff Session Debug]", {
+      surface: currentStaffSurface,
+      envSurface: process.env.NEXT_PUBLIC_STAFF_SURFACE,
+      cookieName: staffCookieName,
+      accountFound: Boolean(data),
+      accountStatus: data?.status,
+      currentRole,
+      sessionRole: asPortalRole(identity.role),
+      staffRoleAllowed: isStaffRole(currentRole),
+      roleMatches: currentRole === asPortalRole(identity.role),
+    });
+  }
+  if (!data || data.status !== "active" || !currentRole || !isStaffRole(currentRole) || currentRole !== asPortalRole(identity.role)) {
     return NextResponse.json({ error: "Tài khoản hoặc quyền truy cập đã thay đổi" }, { status: 403, headers: noStore });
   }
   return NextResponse.json({ userId: data.user_id, role: currentRole }, { headers: noStore });

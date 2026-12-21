@@ -1,3 +1,4 @@
+import { storageFor, dockerSignedUploadUrl } from "../../../../../../packages/supabase-shared/src/storage-provider.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { createServiceRoleSupabaseClient } from "../../../../../backend/core/supabase";
@@ -35,7 +36,7 @@ export const POST = withSentry(async (request: Request) => {
     ? await new AuthService().verifySession(accessToken)
     : null;
 
-  if (!verifiedUser || verifiedUser.role !== "admin") {
+  if (!verifiedUser || verifiedUser.role.toLowerCase() !== "admin") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -80,7 +81,7 @@ export const POST = withSentry(async (request: Request) => {
 
   const serviceClient = createServiceRoleSupabaseClient();
 
-  const { data, error } = await serviceClient.storage
+  const { data, error } = await storageFor(serviceClient)
     .from(bucket)
     .createSignedUploadUrl(path);
 
@@ -108,6 +109,7 @@ export const POST = withSentry(async (request: Request) => {
       bucket,
       path,
       token: data.token,
+      uploadUrl: dockerSignedUploadUrl(data),
     },
     { status: 200 },
   );

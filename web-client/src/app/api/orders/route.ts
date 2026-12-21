@@ -1,24 +1,27 @@
-import {
-  resolveDeliveryAddress,
-  LocationError,
-} from "../../../../../packages/location/index.mjs";
+import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { canonicalAction } from "../../../../../packages/supabase-shared/src/canonical-request.mjs";
+import { businessResponse } from "../../../../../packages/supabase-shared/src/business-api.mjs";
+import { readOwnedAddress } from "../../../../backend/modules/addresses/saved-address.mjs";
+import { getSupabaseServer } from "../../../../backend/core/supabase";
+import { LocationError } from "../../../../../packages/location/index.mjs";
+import { resolveCustomerAddressFallback } from "../../../../backend/modules/addresses/vn-address-resolver";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AppError } from "../../../../backend/core/errors";
 import { orderFacade } from "../../../../backend/modules/orders/facades/order.facade";
-import { PaymentMethod } from "../../../../backend/modules/orders/order.types";
 import {
   assertCustomerId,
   requireCustomerIdentity,
 } from "../../../../backend/core/request-auth";
 import { logger } from "@/lib/logger";
 import { resolveStoreContext } from "../../../../backend/core/store-context";
-import { shippingQuote } from "../../../../backend/modules/shipping/shipping.service";
+import { routedCheckout } from "../../../../backend/modules/shipping/shipping.service";
 
 type CreateOrderBody = {
   userId?: string;
   user_id?: string;
   deliveryAddress?: string;
+  deliveryAddressId?: string;
   delivery_address?: string;
   deliveryFee?: number;
   delivery_fee?: number;
@@ -27,10 +30,11 @@ type CreateOrderBody = {
   payment_method?: string;
   storeId?: string;
   idempotencyKey?: string;
+  expectedTotal?: number;
 };
 
 export const GET = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
 
   try {
@@ -44,6 +48,14 @@ export const GET = withSentry(async (request: Request) => {
       searchParams.get("userId") ?? searchParams.get("user_id") ?? undefined,
       identity.userId,
     );
+    if (selectBackend() === "docker-multitenant") {
+      try {
+        const items = await canonicalAction(request, "client", store.storeId)("client-orders", {});
+        return NextResponse.json({ items }, { status: 200 });
+      } catch (error) {
+        return businessResponse(request, error);
+      }
+    }
 
     logger.info("Track orders attempt", { userId });
 
@@ -88,12 +100,11 @@ export const GET = withSentry(async (request: Request) => {
 });
 
 export const POST = withSentry(async (request: Request) => {
-  const identity = requireCustomerIdentity(request);
+  const identity = await requireCustomerIdentity(request);
   let userId = "";
 
   try {
     const body = (await request.json()) as CreateOrderBody;
-    const store = await resolveStoreContext(body.storeId, identity);
     const headerKey = request.headers.get("Idempotency-Key")?.trim();
     const bodyKey = body.idempotencyKey?.trim();
     if (headerKey && bodyKey && headerKey !== bodyKey) {
@@ -119,12 +130,27 @@ export const POST = withSentry(async (request: Request) => {
 
     userId = assertCustomerId(body.userId ?? body.user_id, identity.userId);
 
-    const deliveryAddress =
+    // Docker checkout uses the same transactional RPC, but resolves identity and
+    // store/fee at the canonical gateway. No online fallback and no browser fee.
+    if (selectBackend() === "docker-multitenant") {
+      const payment = (body.paymentMethod ?? body.payment_method ?? "cod").trim().toLowerCase();
+      if (payment !== "cod") return NextResponse.json({error:"Hiện chỉ hỗ trợ COD",code:"PAYMENT_METHOD_UNAVAILABLE"},{status:422});
+      if (!body.storeId || !body.deliveryAddressId) return NextResponse.json({error:"Chọn cửa hàng và địa chỉ đã lưu"},{status:400});
+      try {
+        const result = await canonicalAction(request,"client",body.storeId)("checkout",{addressId:body.deliveryAddressId,idempotencyKey,note:body.note ?? "",expectedTotal:body.expectedTotal});
+        return NextResponse.json(result,{status:201});
+      } catch (error) { return businessResponse(request,error); }
+    }
+    const store = await resolveStoreContext(body.storeId, identity);
+
+
+    let deliveryAddress =
       body.deliveryAddress?.trim() ?? body.delivery_address?.trim() ?? "";
 
     let location;
     try {
-      location = await resolveDeliveryAddress(deliveryAddress);
+      location = body.deliveryAddressId === undefined ? await resolveCustomerAddressFallback(deliveryAddress) : await readOwnedAddress(getSupabaseServer(),identity.userId,body.deliveryAddressId);
+      if(body.deliveryAddressId !== undefined) deliveryAddress=location.address;
     } catch (error) {
       return NextResponse.json(
         {
@@ -133,65 +159,13 @@ export const POST = withSentry(async (request: Request) => {
               ? error.message
               : "Địa chỉ giao không hợp lệ",
         },
-        { status: error instanceof LocationError ? error.status : 422 },
+        { status: error instanceof LocationError ? error.status : (error as {status?:number})?.status ?? 422 },
       );
     }
-    // NEVER trust deliveryFee from the browser: it could be forged to zero.
-    const shipping = await shippingQuote(store.storeId, { latitude: location.latitude, longitude: location.longitude });
-    const deliveryFee = shipping.fee;
-
-    const note = body.note ?? "";
-
-    const rawPaymentMethod = (
-      body.paymentMethod?.trim() ??
-      body.payment_method?.trim() ??
-      "cod"
-    ).toLowerCase();
-
-    const paymentMethod: PaymentMethod =
-      rawPaymentMethod === "momo" ||
-      rawPaymentMethod === "vnpay" ||
-      rawPaymentMethod === "bank_transfer"
-        ? rawPaymentMethod
-        : "cod";
-
-    logger.info("Create order attempt", {
-      userId,
-      paymentMethod,
-    });
-
-    if (!userId || !deliveryAddress) {
-      logger.error("Create order failed - missing required fields", {
-        userId,
-        deliveryAddress,
-      });
-
-      return NextResponse.json(
-        { error: "userId and deliveryAddress are required" },
-        { status: 400 },
-      );
-    }
-
-    const start = Date.now();
-
-    const result = await orderFacade.createOrderFromCart({
-      userId,
-      storeId: store.storeId,
-      idempotencyKey,
-      deliveryAddress,
-      deliveryLatitude: location.latitude,
-      deliveryLongitude: location.longitude,
-      deliveryFee,
-      note,
-      paymentMethod,
-    });
-
-    logger.info("Create order success", {
-      userId,
-      paymentMethod,
-      duration_ms: Date.now() - start,
-    });
-
+    const paymentMethod=(body.paymentMethod??body.payment_method??'cod').trim().toLowerCase();
+    if(paymentMethod!=='cod')return NextResponse.json({error:'Hiện chỉ hỗ trợ COD',code:'PAYMENT_METHOD_UNAVAILABLE'},{status:422});
+    const result=await routedCheckout(userId,store.storeId,{address:deliveryAddress,latitude:location.latitude,longitude:location.longitude},
+      {idempotencyKey,note:body.note,expectedTotal:body.expectedTotal});
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
     if (error instanceof AppError) {

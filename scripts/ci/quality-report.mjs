@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const tasks=['admin','client','shipper'].flatMap(app=>['lint','typecheck'].map(command=>({app,command})));
+export const tasks=['admin','manager','client','shipper'].flatMap(app=>['lint','typecheck'].map(command=>({app,command})));
 export async function runTask(task,{runner}={}){
   if(runner)return runner(task);
   return new Promise(resolve=>{
@@ -35,12 +35,12 @@ const clean=v=>String(v??'').replace(/[|\n\r<>]/g,' ').slice(0,120);
 export function renderQualityReport(rows){
   const lines=['# GreenPlus · Lint / Typecheck','', '| App | Check | Result |','|---|---|---|'];
   for(const r of rows)lines.push(`| web-${clean(r.app)} | ${clean(r.command)} | ${r.status==='pass'?'✅ PASS':'❌ '+clean(r.reason||r.status)} |`);
-  lines.push('','All six checks are required. Any failed check returns a nonzero exit code; no errors are suppressed.','');
+  lines.push('','All eight checks are required. Any failed check returns a nonzero exit code; no errors are suppressed.','');
   return lines.join('\n');
 }
 export async function runQualityReport({runner=runTask,output='artifacts/ci/quality-report.json',summaryPath}={}){
   const rows=[];
-  // Sequential deliberately: three Next.js workspaces concurrently can exhaust dev RAM.
+  // Sequential deliberately: four Next.js workspaces concurrently can exhaust dev RAM.
   for(const task of tasks)rows.push(await runner(task));
   await mkdir('artifacts/ci',{recursive:true});
   // Do not upload raw ESLint output: it may include literals from application code.

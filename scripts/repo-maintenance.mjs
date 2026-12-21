@@ -94,7 +94,7 @@ async function loadAllowlist(root) {
   if (!Array.isArray(data.candidates)) throw Error('Maintenance allowlist is invalid');
   return data.candidates.map(entry => {
     const path = safeRel(entry.path);
-    if (!(/^(?:web-admin|web-client|web-shipper)\//.test(path) || path === 'scripts/remove-legacy-sentry-configs.mjs') ||
+    if (!(/^(?:web-admin|web-manager|web-client|web-shipper)\//.test(path) || path === 'scripts/remove-legacy-sentry-configs.mjs') ||
         /(?:^|\/)(?:src\/app|public|middleware\.ts|instrumentation[^/]*|next\.config\.ts|\.env[^/]*)/.test(path) ||
         !/^[a-f0-9]{64}$/.test(entry.sha256)) {
       throw Error(`Maintenance allowlist contains protected/invalid path: ${path}`);
@@ -429,7 +429,7 @@ async function verify(root, { build = false, docker = false } = {}) {
   if (build) run(root, 'npm', ['run', 'build']);
   if (docker) {
     // check is non-mutating; migrations, up and down are intentionally not launched.
-    run(root, 'npm', ['run', 'docker:three-tier:check']);
+    run(root, 'npm', ['run', 'docker:check']);
     for (const script of ['test-three-tier-commerce.mjs', 'test-three-tier-transactions.mjs', 'test-three-tier-lifecycle.mjs']) run(root, 'node', [`scripts/${script}`]);
   }
   console.log('\nPASS: requested verification gates completed.');

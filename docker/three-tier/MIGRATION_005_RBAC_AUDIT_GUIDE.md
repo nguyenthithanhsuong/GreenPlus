@@ -18,7 +18,7 @@
 
 ### 1) Xác định đúng môi trường và sao lưu
 
-Sao lưu PostgreSQL trước lần áp dụng đầu tiên. Đảm bảo đang ở **Docker lab** (`docker/three-tier`) chứ không phải database Supabase hoặc VPS production. Nếu stack đang dừng, có thể chỉ khởi động ba database để tạo backup (không cần `npm run docker:three-tier:up` trước khi backup dữ liệu cũ):
+Sao lưu PostgreSQL trước lần áp dụng đầu tiên. Đảm bảo đang ở **Docker lab** (`docker/three-tier`) chứ không phải database Supabase hoặc VPS production. Nếu stack đang dừng, có thể chỉ khởi động ba database để tạo backup (không cần `npm run update` trước khi backup dữ liệu cũ):
 
 ```powershell
 # Từ root GreenPlus; cần docker/three-tier/.env đã được cấu hình.
@@ -54,7 +54,7 @@ node scripts/repair-three-tier-parity.mjs
 if ($LASTEXITCODE -ne 0) { throw "Migration Docker 005 thất bại — xem log, không xóa volume" }
 ```
 
-Script tự chạy SQL `005` lần lượt trên **3 database** và xác minh **5 scopes**. Không chạy `npx supabase db push` ở bước này. Nếu báo `relation ... does not exist` cần hoàn thành SQL `002`–`004` của Docker trước và chạy lại migration. Cách đơn giản sau khi có backup là `npm run docker:three-tier:up`: wrapper tự áp dụng `002`, `003`, `004`, rồi `005`; không xóa volume.
+Script tự chạy SQL `005` lần lượt trên **3 database** và xác minh **5 scopes**. Không chạy `npx supabase db push` ở bước này. Nếu báo `relation ... does not exist` cần hoàn thành SQL `002`–`004` của Docker trước và chạy lại migration. Cách đơn giản sau khi có backup là `npm run update`: wrapper tự áp dụng `002`, `003`, `004`, rồi `005`; không xóa volume.
 
 ### 3) Kiểm tra schema và transaction rollback
 
@@ -67,15 +67,15 @@ node scripts/test-three-tier-parity.mjs
 if ($LASTEXITCODE -ne 0) { throw "Thử trigger / FK SQL 005 thất bại" }
 
 # Kiểm tra luôn gateway và commerce RPC khi toàn bộ stack đang chạy
-npm run docker:three-tier:check
+npm run docker:check
 if ($LASTEXITCODE -ne 0) { throw "Docker runtime chưa đạt check tổng hợp" }
 ```
 
 Nếu muốn khởi động lại toàn bộ Docker stack sau khi backup:
 
 ```powershell
-npm run docker:three-tier:up
-npm run docker:three-tier:check
+npm run update
+npm run docker:check
 ```
 
 ### Supabase: giữ độc lập

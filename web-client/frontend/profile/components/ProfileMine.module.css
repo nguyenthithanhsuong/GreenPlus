@@ -1,0 +1,10 @@
+.page > div > header h1 {
+  font-size: var(--gp-customer-type-profile-page-size);
+  font-weight: var(--gp-customer-type-heading-weight);
+}
+
+@media (max-width: 640px) {
+  .page > div > header h1 {
+    font-size: var(--gp-customer-type-profile-page-compact-size);
+  }
+}

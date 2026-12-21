@@ -2,11 +2,11 @@
 set -euo pipefail
 # Each Docker image is tested with fake credentials; never hit a real account.
 cleanup() {
-  for app in admin client shipper; do docker rm -f "greenplus-${app}-ci" >/dev/null 2>&1 || true; done
+  for app in admin manager shipper client; do docker rm -f "greenplus-${app}-ci" >/dev/null 2>&1 || true; done
 }
 trap cleanup EXIT
-for app in admin client shipper; do
-  case "$app" in admin) inner=3000; outer=13000;; client) inner=3001; outer=13001;; shipper) inner=3002; outer=13002;; esac
+for app in admin manager shipper client; do
+  case "$app" in admin) inner=3000; outer=13000;; manager) inner=3001; outer=13001;; shipper) inner=3002; outer=13002;; client) inner=3003; outer=13003;; esac
   if docker image inspect --format '{{json .Config.Env}}' "greenplus/web-${app}:ci" \
       | grep -Eq 'SUPABASE_SERVICE_ROLE_KEY=|SENTRY_AUTH_TOKEN=|BETTER_STACK_SOURCE_TOKEN='; then
     echo "ERROR: ${app} image embeds a server-only credential variable; refusing to publish" >&2
@@ -38,6 +38,7 @@ done
 
 node scripts/testing/system-smoke.mjs \
   --admin http://127.0.0.1:13000 \
-  --client http://127.0.0.1:13001 \
+  --manager http://127.0.0.1:13001 \
+  --client http://127.0.0.1:13003 \
   --shipper http://127.0.0.1:13002 \
   --report artifacts/ci/docker-system-smoke.json

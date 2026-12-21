@@ -1,34 +1,71 @@
 "use client";
 
-import { storeFetch } from "@/lib/stores/store-fetch";
-import { STORE_CHANGE_EVENT } from "@/lib/stores/store-selection";
-import StoreSelector from "../../stores/StoreSelector";
+import { useCurrentStore } from "../../stores/useCurrentStore";
+import { commerceHref } from "@/lib/stores/commerce-selection";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useEffect, useMemo, useState } from "react";
-import NavigationBar from "../../dashboard/components/NavigationBar";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Award,
+  CalendarCheck2,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Leaf,
+  MapPin,
+  Maximize2,
+  PackageCheck,
+  QrCode,
+  Share2,
+  ShoppingBag,
+  Sparkles,
+  Sprout,
+  Star,
+  X,
+  Zap,
+} from "lucide-react";
+import { useCartUiStore } from "@/lib/stores/cartUiStore";
+import { useQuickCheckoutStore } from "@/lib/stores/quickCheckoutStore";
+import { acquireBodyScrollLock } from "../../shared/body-scroll-lock";
+import StorefrontPageHeader from "../../shared/components/StorefrontPageHeader";
+import {
+  computeDiscountedPrice,
+  formatPromotionBadge,
+  pickBestCheckoutPromotion,
+  StorefrontArt,
+  type ProductPromotionSummary,
+} from "../../shared/components/StorefrontProductCard";
+import { splitPhotoCredits } from "../../shared/photo-credits";
+import styles from "./ProductDetail.module.css";
 import PurchaseModeSelector from "./PurchaseModeSelector";
 import SubscriptionModal from "./SubscriptionModal";
 import GroupPurchaseModal from "./GroupPurchaseModal";
+import { getSafeInternalHref } from "../../shared/safe-internal-href";
 import { useAuthStore } from "@/lib/stores/authStore";
-import {
-  SCREEN_BACKGROUND_GRADIENT,
-  SCREEN_CONTENT_PADDING_X,
-  SCREEN_HEADER_PADDING_X,
-  SCREEN_MAX_WIDTH_PX,
-  SCREEN_SIDE_PADDING_PX,
-} from "../../shared/screen.styles";
-
-type DetailSection = "detail" | "nutrition" | "origin";
 
 type ProductBrowseItem = {
   productId: string;
   name: string;
+  unit?: string | null;
+  description?: string | null;
   imageUrl: string | null;
   categoryId: string | null;
   categoryName: string | null;
   price: number | null;
   isAvailable: boolean;
+};
+
+type ActivePromotion = ProductPromotionSummary & {
+  product_id: string;
+};
+
+type BatchOriginSummary = {
+  supplier_name: string | null;
+  production_location: string | null;
+  harvest_date: string;
+  expire_date: string;
+  certification: string | null;
 };
 
 type ProductsResponse = {
@@ -41,6 +78,7 @@ type ProductsResponse = {
 type ProductDetailData = {
   productId: string;
   name: string;
+  unit?: string | null;
   description: string | null;
   nutrition: string | null;
   images: string[];
@@ -87,459 +125,31 @@ type ReviewsResponse = {
   items: ReviewItem[];
 };
 
-
-
-const styles: Record<string, React.CSSProperties> = {
-  page: {
-    minHeight: "100vh",
-    background: SCREEN_BACKGROUND_GRADIENT,
-    padding: `0 ${SCREEN_SIDE_PADDING_PX}`,
-  },
-  container: {
-    width: "100%",
-    maxWidth: SCREEN_MAX_WIDTH_PX,
-    minHeight: "100vh",
-    margin: "0 auto",
-    background: "#FFFFFF",
-    boxSizing: "border-box",
-    display: "flex",
-    flexDirection: "column",
-    fontFamily: "'Inter', sans-serif",
-    boxShadow: "0px 4px 12px rgba(0,0,0,0.1)",
-  },
-  topNav: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: `12px ${SCREEN_HEADER_PADDING_X}`,
-    height: "48px",
-    flexShrink: 0,
-  },
-  topTitle: {
-    margin: 0,
-    fontSize: "20px",
-    lineHeight: "24px",
-    fontWeight: 700,
-    color: "#1E1E1E",
-    textTransform: "capitalize",
-  },
-  iconButton: {
-    width: "24px",
-    height: "24px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    background: "transparent",
-    border: "none",
-    padding: 0,
-    cursor: "pointer",
-    color: "#1E1E1E",
-    textDecoration: "none",
-  },
-  heroImage: {
-    width: "100%",
-    aspectRatio: "401 / 301",
-    background:
-      "linear-gradient(140deg, #d1fae5 0%, #a7f3d0 55%, #6ee7b7 100%)",
-  },
-  slider: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "2px",
-    marginTop: "10px",
-  },
-  sliderActive: {
-    width: "24px",
-    height: "4px",
-    borderRadius: "8px",
-    background: "#51B788",
-  },
-  sliderDot: {
-    width: "4px",
-    height: "4px",
-    borderRadius: "50%",
-    background: "#C7C7C7",
-  },
-  mainContent: {
-    flex: 1,
-    padding: `12px ${SCREEN_CONTENT_PADDING_X} 126px`,
-    display: "flex",
-    flexDirection: "column",
-    gap: "clamp(16px, 3.8vw, 24px)",
-  },
-  detailCard: {
-    background: "#F9FAFB",
-    borderRadius: "16px",
-    padding: "14px 10px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "14px",
-  },
-  detailHeader: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "8px",
-  },
-  detailName: {
-    margin: 0,
-    fontSize: "clamp(16px, 4.2vw, 18px)",
-    fontWeight: 700,
-    lineHeight: "24px",
-    color: "#1E1E1E",
-    flex: 1,
-  },
-  rating: {
-    display: "flex",
-    alignItems: "center",
-    gap: "4px",
-    fontSize: "14px",
-    fontWeight: 600,
-    color: "#1E1E1E",
-  },
-  detailText: {
-    margin: 0,
-    fontSize: "16px",
-    lineHeight: "24px",
-    color: "#717171",
-  },
-  warningBox: {
-    borderRadius: "12px",
-    border: "1px solid #FCA5A5",
-    background: "#FEF2F2",
-    padding: "10px 12px",
-  },
-  warningText: {
-    margin: 0,
-    fontSize: "13px",
-    lineHeight: "18px",
-    color: "#B91C1C",
-    fontWeight: 600,
-  },
-  quantityRow: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
-    gap: "12px",
-  },
-  quantityControl: {
-    display: "flex",
-    alignItems: "center",
-    gap: "6px",
-  },
-  quantityButton: {
-    width: "44px",
-    height: "44px",
-    borderRadius: "14px",
-    border: "none",
-    background: "transparent",
-    color: "#51B788",
-    fontSize: "24px",
-    cursor: "pointer",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  quantityValue: {
-    width: "44px",
-    height: "44px",
-    borderRadius: "14px",
-    background: "#FFFFFF",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: "20px",
-    fontWeight: 500,
-    color: "#062612",
-  },
-  priceText: {
-    margin: 0,
-    fontSize: "clamp(20px, 5.4vw, 24px)",
-    lineHeight: "28px",
-    fontWeight: 700,
-    color: "#2E6A50",
-  },
-  ctaRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: "10px",
-  },
-  addButton: {
-    flex: 1,
-    height: "48px",
-    border: "none",
-    borderRadius: "16px",
-    background: "#51B788",
-    color: "#FFFFFF",
-    fontSize: "16px",
-    fontWeight: 500,
-    cursor: "pointer",
-  },
-  favoriteButton: {
-    width: "48px",
-    height: "48px",
-    borderRadius: "16px",
-    border: "1px solid #51B788",
-    background: "#FFFFFF",
-    color: "#51B788",
-    cursor: "pointer",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  accordionList: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "8px",
-  },
-  accordionHeader: {
-    width: "100%",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: "8px 16px",
-    height: "40px",
-    borderRadius: "16px",
-    border: "none",
-    background: "#F9FAFB",
-    fontSize: "14px",
-    color: "#1E1E1E",
-    cursor: "pointer",
-  },
-  accordionBody: {
-    margin: 0,
-    padding: "0 16px 8px",
-    fontSize: "13px",
-    lineHeight: "18px",
-    color: "#5B5B5B",
-  },
-  batchSummaryWrap: {
-    padding: "0 16px 8px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "8px",
-  },
-  batchSummaryLine: {
-    margin: 0,
-    fontSize: "13px",
-    lineHeight: "18px",
-    color: "#5B5B5B",
-  },
-  batchList: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "6px",
-  },
-  batchItem: {
-    borderRadius: "10px",
-    background: "#F3F4F6",
-    padding: "8px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "2px",
-  },
-  batchItemTitle: {
-    margin: 0,
-    fontSize: "12px",
-    fontWeight: 700,
-    color: "#1E1E1E",
-  },
-  batchItemMeta: {
-    margin: 0,
-    fontSize: "12px",
-    lineHeight: "16px",
-    color: "#4B5563",
-  },
-  sectionTitle: {
-    margin: 0,
-    fontSize: "18px",
-    lineHeight: "24px",
-    fontWeight: 700,
-    color: "#1E1E1E",
-  },
-  similarList: {
-    display: "grid",
-    gridTemplateColumns: "repeat(3, minmax(150px, 1fr))",
-    gap: "8px",
-    overflowX: "auto",
-    paddingBottom: "2px",
-  },
-  similarCard: {
-    background: "#F9FAFB",
-    borderRadius: "16px",
-    padding: "8px",
-    minHeight: "210px",
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "space-between",
-  },
-  similarImage: {
-    width: "100%",
-    height: "92px",
-    borderRadius: "12px",
-    background:
-      "linear-gradient(140deg, #ecfdf5 0%, #d1fae5 70%, #a7f3d0 100%)",
-  },
-  similarName: {
-    margin: "8px 0 2px",
-    fontSize: "12px",
-    fontWeight: 700,
-    lineHeight: "18px",
-    color: "#1E1E1E",
-  },
-  similarMeta: {
-    margin: 0,
-    fontSize: "12px",
-    color: "#1E1E1E",
-  },
-  similarLink: {
-    color: "inherit",
-    textDecoration: "none",
-  },
-  similarFooter: {
-    marginTop: "8px",
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: "8px",
-  },
-  smallAddBtn: {
-    width: "40px",
-    height: "40px",
-    borderRadius: "999px",
-    border: "none",
-    background: "#51B788",
-    color: "#FFFFFF",
-    fontSize: "20px",
-    cursor: "pointer",
-  },
-  reviewList: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "8px",
-  },
-  reviewCard: {
-    background: "#FFFFFF",
-    borderRadius: "16px",
-    border: "1px solid #EFEFEF",
-    padding: "8px",
-  },
-  reviewTop: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: "12px",
-  },
-  reviewerBlock: {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-  },
-  avatar: {
-    width: "40px",
-    height: "40px",
-    borderRadius: "32px",
-    background: "#D1D5DB",
-    objectFit: "cover",
-    flexShrink: 0,
-  },
-  reviewerName: {
-    margin: 0,
-    fontSize: "14px",
-    lineHeight: "20px",
-    color: "#444444",
-  },
-  reviewDate: {
-    margin: 0,
-    fontSize: "12px",
-    lineHeight: "16px",
-    color: "#C7C7C7",
-  },
-  reviewComment: {
-    margin: "8px 0 0",
-    fontSize: "12px",
-    lineHeight: "16px",
-    color: "#5B5B5B",
-  },
-  moreReviewBtn: {
-    border: "none",
-    background: "transparent",
-    color: "#51B788",
-    padding: "8px 0",
-    fontSize: "16px",
-    fontWeight: 500,
-    cursor: "pointer",
-    textAlign: "left",
-  },
-  reviewAvatarFallback: {
-    width: "40px",
-    height: "40px",
-    borderRadius: "32px",
-    background: "#D1D5DB",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    color: "#1A4331",
-    fontWeight: 700,
-    flexShrink: 0,
-  },
-  debugPanel: {
-    borderRadius: "16px",
-    border: "1px solid #E5E7EB",
-    background: "#F8FAFC",
-    padding: "12px",
-    display: "flex",
-    flexDirection: "column",
-    gap: "8px",
-  },
-  debugTitle: {
-    margin: 0,
-    fontSize: "13px",
-    fontWeight: 700,
-    color: "#0F172A",
-  },
-  debugItem: {
-    margin: 0,
-    fontSize: "12px",
-    lineHeight: "16px",
-    color: "#334155",
-    wordBreak: "break-word",
-  },
-  debugStatus: {
-    fontWeight: 700,
-  },
-};
-
 function buildStars(rating: number): string {
   return `${"★".repeat(rating)}${"☆".repeat(Math.max(0, 5 - rating))}`;
 }
 
-function formatBatchStatus(
-  status: "available" | "expired" | "sold_out",
-): string {
-  if (status === "available") {
-    return "Sẵn bán";
-  }
-
-  if (status === "expired") {
-    return "Hết hạn";
-  }
-
-  return "Đã bán hết";
-}
 type ProductDetailProps = {
   productId?: string;
   backHref?: string;
 };
 
 function formatPrice(value: number | null): string {
-  if (value === null) {
+  if (value === null || !Number.isFinite(value)) {
     return "Liên hệ";
   }
 
-  return `${new Intl.NumberFormat("vi-VN").format(value)} VND`;
+  return `${new Intl.NumberFormat("vi-VN").format(Math.round(value))}đ`;
+}
+
+function formatExpiryShort(value: string): string {
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(date);
 }
 
 function toMidnightTimestamp(value: string): number {
@@ -552,6 +162,32 @@ function todayMidnightTimestamp(): number {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   return today.getTime();
+}
+
+function formatDaysRemaining(isoDate: string): string | null {
+  const target = toMidnightTimestamp(isoDate);
+  if (Number.isNaN(target)) return null;
+  const diffDays = Math.round(
+    (target - todayMidnightTimestamp()) / (1000 * 60 * 60 * 24),
+  );
+  if (diffDays < 0) return null;
+  if (diffDays === 0) return "HSD hôm nay";
+  if (diffDays <= 60) return `Còn ${diffDays} ngày`;
+  return null;
+}
+
+/** Split nutrition into visual pills ONLY when it's genuinely a concise list; keep prose intact. */
+function parseNutritionChips(raw: string | null): string[] | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const parts = trimmed
+    .split(/[,;•|\n]+/)
+    .map((part) => part.trim().replace(/^[-–—]\s*/, ""))
+    .filter(Boolean);
+  if (parts.length < 2 || parts.length > 8) return null;
+  if (parts.some((part) => part.length > 42)) return null;
+  return parts;
 }
 
 export default function ProductDetail({
@@ -569,88 +205,95 @@ export default function ProductDetail({
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [loading, setLoading] = useState(Boolean(productId));
   const [error, setError] = useState<string | null>(null);
-  const [storeRevision, setStoreRevision] = useState(0);
-  useEffect(() => {
-    const refresh = () => setStoreRevision((current) => current + 1);
-    window.addEventListener(STORE_CHANGE_EVENT, refresh);
-    return () => window.removeEventListener(STORE_CHANGE_EVENT, refresh);
-  }, []);
+  const { storeId, storeFetch, scope, loading: selectionLoading } = useCurrentStore();
   const [cartActionLoading, setCartActionLoading] = useState(false);
-  const [cartActionMessage, setCartActionMessage] = useState<string | null>(
-    null,
+  const [buyNowLoading, setBuyNowLoading] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
+  const applyCartSnapshot = useCartUiStore((state) => state.applyCartSnapshot);
+  const showToast = useCartUiStore((state) => state.showToast);
+  const openQuickCheckout = useQuickCheckoutStore(
+    (state) => state.openQuickCheckout,
   );
   const [purchaseMode, setPurchaseMode] = useState<
     "cart" | "subscription" | "group"
   >("cart");
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
   const [showGroupPurchaseModal, setShowGroupPurchaseModal] = useState(false);
-  const [expanded, setExpanded] = useState<Record<DetailSection, boolean>>({
-    detail: false,
-    nutrition: false,
-    origin: false,
-  });
+  const [mobileOptionsSheetOpen, setMobileOptionsSheetOpen] = useState(false);
 
   useEffect(() => {
-    const style = document.createElement("style");
-    style.innerHTML = `
-      @keyframes slideUp {
-        from {
-          opacity: 0;
-          transform: translateY(20px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      }
-      @keyframes fadeIn {
-        from {
-          opacity: 0;
-        }
-        to {
-          opacity: 1;
-        }
-      }
-    `;
-    document.head.appendChild(style);
-
-    return () => {
-      document.head.removeChild(style);
+    if (!mobileOptionsSheetOpen) return;
+    const release = acquireBodyScrollLock();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOptionsSheetOpen(false);
     };
-  }, []);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      release();
+    };
+  }, [mobileOptionsSheetOpen]);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [selectedStarFilter, setSelectedStarFilter] = useState<number | null>(
+    null,
+  );
+  const [showDesktopSticky, setShowDesktopSticky] = useState(false);
+  const [productPromotions, setProductPromotions] = useState<ActivePromotion[]>(
+    [],
+  );
+  const [batchOrigin, setBatchOrigin] = useState<BatchOriginSummary | null>(
+    null,
+  );
+
+  const buyBoxSentinelRef = useRef<HTMLDivElement | null>(null);
+
 
   useEffect(() => {
-    if (!productId) {
+    const sentinel = buyBoxSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setShowDesktopSticky(
+          !entry.isIntersecting && entry.boundingClientRect.top < 0,
+        );
+      },
+      { threshold: 0 },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [product?.productId]);
+
+  useEffect(() => {
+    if (!productId || !storeId) {
       setLoading(false);
       return;
     }
 
     const controller = new AbortController();
 
-    const readResponseText = async (response: Response) => {
-      const text = await response.text();
-      return text;
-    };
-
-    const parseJsonResponse = <T,>(text: string): T => JSON.parse(text) as T;
-
     const loadProduct = async () => {
       setProduct(null);
       setRelatedProducts([]);
       setReviews([]);
       setQuantity(1);
+      setActiveImageIndex(0);
+      setSelectedStarFilter(null);
+      setBatchOrigin(null);
       setLoading(true);
       setError(null);
-                  
+
       try {
         const detailResponse = await storeFetch(
           `/api/products/${encodeURIComponent(productId)}`,
           { signal: controller.signal },
         );
-        const detailBodyText = await readResponseText(detailResponse);
-        const detailData = parseJsonResponse<
-          ProductDetailData | { error?: string }
-        >(detailBodyText);
+        const detailData = (await detailResponse.json()) as
+          | ProductDetailData
+          | { error?: string };
 
         if (!detailResponse.ok) {
           const message =
@@ -659,68 +302,41 @@ export default function ProductDetail({
             "error" in detailData
               ? String(detailData.error ?? "")
               : "";
-                    throw new Error(message || "Không thể tải chi tiết sản phẩm.");
+          throw new Error(message || "Không thể tải chi tiết sản phẩm.");
         }
 
         const resolvedDetail = detailData as ProductDetailData;
         setProduct(resolvedDetail);
-        
+
         if (resolvedDetail.category.id) {
-                    const relatedResponse = await storeFetch(
+          const relatedResponse = await storeFetch(
             `/api/products?categoryId=${encodeURIComponent(resolvedDetail.category.id)}&sort=newest&limit=6`,
             { signal: controller.signal },
           );
-          const relatedBodyText = await readResponseText(relatedResponse);
-          const relatedData = parseJsonResponse<
-            ProductsResponse | { error?: string }
-          >(relatedBodyText);
-
-          if (!relatedResponse.ok) {
-            const message =
-              typeof relatedData === "object" &&
-              relatedData &&
-              "error" in relatedData
-                ? String(relatedData.error ?? "")
-                : "";
-                        throw new Error(message || "Không thể tải sản phẩm tương tự.");
+          if (relatedResponse.ok) {
+            const relatedData = (await relatedResponse.json()) as ProductsResponse;
+            setRelatedProducts(
+              (relatedData.items ?? []).filter(
+                (item) => item.productId !== resolvedDetail.productId,
+              ),
+            );
           }
-
-          setRelatedProducts(
-            (relatedData as ProductsResponse).items.filter(
-              (item) => item.productId !== resolvedDetail.productId,
-            ),
-          );
-                  } else {
+        } else {
           setRelatedProducts([]);
-                  }
-
-                const reviewsResponse = await fetch(
-          `/api/reviews?productId=${encodeURIComponent(resolvedDetail.productId)}&limit=10`,
-          {
-            signal: controller.signal,
-          },
-        );
-        const reviewsBodyText = await readResponseText(reviewsResponse);
-        const reviewsData = parseJsonResponse<
-          ReviewsResponse | { error?: string }
-        >(reviewsBodyText);
-
-        if (!reviewsResponse.ok) {
-          const message =
-            typeof reviewsData === "object" &&
-            reviewsData &&
-            "error" in reviewsData
-              ? String(reviewsData.error ?? "")
-              : "";
-                    throw new Error(message || "Không thể tải đánh giá sản phẩm.");
         }
 
-        setReviews((reviewsData as ReviewsResponse).items ?? []);
-              } catch (requestError) {
+        const reviewsResponse = await fetch(
+          `/api/reviews?productId=${encodeURIComponent(resolvedDetail.productId)}&limit=10`,
+          { signal: controller.signal },
+        );
+        if (reviewsResponse.ok) {
+          const reviewsData = (await reviewsResponse.json()) as ReviewsResponse;
+          setReviews(reviewsData.items ?? []);
+        }
+      } catch (requestError) {
         if ((requestError as Error).name === "AbortError") {
           return;
         }
-
         setError(
           requestError instanceof Error
             ? requestError.message
@@ -732,21 +348,113 @@ export default function ProductDetail({
     };
 
     void loadProduct();
+    return () => controller.abort();
+  }, [productId, storeId, storeFetch]);
 
-    return () => {
-      controller.abort();
-    };
-  }, [productId, storeRevision]);
-
-  const heroImage = useMemo(() => {
-    return product?.images?.[0] ?? null;
+  const productImages = useMemo(() => {
+    return (product?.images ?? []).filter(
+      (img): img is string => typeof img === "string" && img.trim().length > 0,
+    );
   }, [product]);
 
-  const averageRating = useMemo(() => {
-    if (reviews.length === 0) {
-      return null;
-    }
+  const safeImageIndex =
+    activeImageIndex < productImages.length ? activeImageIndex : 0;
+  const heroImage = productImages[safeImageIndex] ?? null;
 
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setLightboxOpen(false);
+      } else if (event.key === "ArrowRight" && productImages.length > 1) {
+        setActiveImageIndex((idx) => (idx + 1) % productImages.length);
+      } else if (event.key === "ArrowLeft" && productImages.length > 1) {
+        setActiveImageIndex(
+          (idx) => (idx - 1 + productImages.length) % productImages.length,
+        );
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [lightboxOpen, productImages.length]);
+
+  const sellableBatches = useMemo(() => {
+    if (!product) return [];
+    const today = todayMidnightTimestamp();
+    return product.batches
+      .filter(
+        (batch) =>
+          batch.status === "available" &&
+          batch.available > 0 &&
+          toMidnightTimestamp(batch.expireDate) >= today,
+      )
+      .sort(
+        (a, b) =>
+          toMidnightTimestamp(a.expireDate) - toMidnightTimestamp(b.expireDate),
+      );
+  }, [product]);
+
+  const nearestExpiry = sellableBatches[0]?.expireDate ?? null;
+  const nearestDaysLeft = nearestExpiry
+    ? formatDaysRemaining(nearestExpiry)
+    : null;
+  const primaryBatchId = sellableBatches[0]?.batchId ?? null;
+  const cleanUnit = product?.unit?.trim() || null;
+
+  useEffect(() => {
+    const store = storeId;
+    if (!store || !productId) return;
+    const controller = new AbortController();
+    void fetch(`/api/promotions?storeId=${encodeURIComponent(store)}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return { items: [] };
+        return (await res.json()) as { items?: ActivePromotion[] };
+      })
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        const matches = (result.items ?? []).filter(
+          (p) => p.product_id === productId,
+        );
+        setProductPromotions(matches);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setProductPromotions([]);
+      });
+    return () => controller.abort();
+  }, [productId, storeId]);
+
+  const activePromotion = useMemo(
+    () => pickBestCheckoutPromotion(productPromotions, primaryBatchId),
+    [productPromotions, primaryBatchId],
+  );
+
+  useEffect(() => {
+    if (!primaryBatchId) return;
+    const controller = new AbortController();
+    void fetch(
+      `/api/traceability/batch/${encodeURIComponent(primaryBatchId)}`,
+      { cache: "no-store", signal: controller.signal },
+    )
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as BatchOriginSummary;
+      })
+      .then((result) => {
+        if (!controller.signal.aborted) {
+          setBatchOrigin(result);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setBatchOrigin(null);
+      });
+    return () => controller.abort();
+  }, [primaryBatchId]);
+
+  const averageRating = useMemo(() => {
+    if (reviews.length === 0) return null;
     const sum = reviews.reduce(
       (total, review) => total + Number(review.rating ?? 0),
       0,
@@ -754,10 +462,34 @@ export default function ProductDetail({
     return sum / reviews.length;
   }, [reviews]);
 
+  const starCounts = useMemo(() => {
+    const counts: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    reviews.forEach((review) => {
+      const rounded = Math.max(1, Math.min(5, Math.round(review.rating)));
+      counts[rounded] = (counts[rounded] ?? 0) + 1;
+    });
+    return counts;
+  }, [reviews]);
+
+  const filteredReviews = useMemo(() => {
+    if (selectedStarFilter === null) return reviews;
+    return reviews.filter(
+      (review) =>
+        Math.max(1, Math.min(5, Math.round(review.rating))) ===
+        selectedStarFilter,
+    );
+  }, [reviews, selectedStarFilter]);
+
   const resolvedName = product?.name ?? null;
   const resolvedDescription = product?.description ?? null;
-  const resolvedNutrition = product?.nutrition ?? null;
+  const { body: productDescription } = splitPhotoCredits(resolvedDescription);
+  const resolvedNutrition = product?.nutrition?.trim() || null;
+  const nutritionChips = useMemo(
+    () => parseNutritionChips(resolvedNutrition),
+    [resolvedNutrition],
+  );
   const resolvedPrice = product ? formatPrice(product.availablePrice) : null;
+
   const effectiveAvailability = useMemo(() => {
     if (!product) {
       return {
@@ -796,65 +528,168 @@ export default function ProductDetail({
     if (isExpired) {
       warning = "Sản phẩm này đã hết hạn, hiện không thể mua.";
     } else if (!hasSellableUnexpiredBatch) {
-      warning = "Sản phẩm hiện không còn lô hàng khả dụng để mua.";
+      warning = "Sản phẩm hiện đã hết hàng. Bạn vui lòng quay lại sau nhé.";
     } else if (!hasValidPrice) {
-      warning = "Sản phẩm vẫn còn hàng nhưng chưa có giá bán hợp lệ.";
+      warning = "Giá bán đang được cập nhật. Bạn vui lòng quay lại sau nhé.";
     }
 
     return { isExpired, canPurchase, warning };
   }, [product]);
 
-    const resolvedCategoryName = product?.category.name ?? null;
+  const resolvedCategoryName = product?.category.name ?? null;
   const ratingText = averageRating === null ? "0.0" : averageRating.toFixed(1);
-  
+
+  const handleShare = async () => {
+    if (typeof window === "undefined") return;
+    const shareUrl = window.location.href;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        setShareCopied(true);
+        window.setTimeout(() => setShareCopied(false), 2000);
+      }
+    } catch {
+      // Clipboard unavailable in insecure context; silently ignore.
+    }
+  };
+
+  useEffect(() => {
+    if (!justAdded) return;
+    const timer = window.setTimeout(() => setJustAdded(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [justAdded]);
+
   const postCartItem = async (itemQuantity: number) => {
-    if (!productId) {
+    if (!productId || !storeId) {
       throw new Error("Không xác định được sản phẩm để thêm vào giỏ hàng.");
     }
-
     if (!isAuthenticated || !routerUser?.user_id) {
-      throw new Error("Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.");
+      throw new Error("AUTH_REQUIRED");
     }
-
     const response = await storeFetch("/api/cart", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         userId: routerUser.user_id,
         productId,
         quantity: itemQuantity,
       }),
     });
-
-    const data = (await response.json()) as { error?: string };
+    const data = (await response.json()) as {
+      error?: string;
+      items?: Array<{ quantity?: number }>;
+    };
     if (!response.ok) {
       throw new Error(data.error || "Không thể thêm sản phẩm vào giỏ hàng.");
     }
+    applyCartSnapshot(data, true);
+  };
+
+  const showAuthRequiredToast = (description: string) => {
+    showToast({
+      tone: "error",
+      title: "Cần đăng nhập",
+      description,
+      actionLabel: "Đăng nhập",
+      actionHref: "/login",
+    });
   };
 
   const handleAddToCart = async () => {
-    setCartActionMessage(null);
-    setCartActionLoading(true);
+    if (!effectiveAvailability.canPurchase) {
+      showToast({
+        tone: "error",
+        title: "Không thể thêm vào giỏ",
+        description:
+          effectiveAvailability.warning ?? "Sản phẩm hiện không thể mua.",
+      });
+      return;
+    }
 
+    setJustAdded(false);
+    setCartActionLoading(true);
     try {
       await postCartItem(quantity);
-      setCartActionMessage("Đã thêm sản phẩm vào giỏ hàng.");
+      setJustAdded(true);
+      showToast({
+        tone: "success",
+        title: "Đã thêm vào giỏ hàng",
+        description: `${quantity}${cleanUnit ? ` ${cleanUnit}` : ""} ${resolvedName ?? "sản phẩm"}`,
+        imageUrl: heroImage,
+        actionLabel: "Xem giỏ hàng",
+        actionHref: "/cart",
+      });
     } catch (requestError) {
-      setCartActionMessage(
+      const msg =
         requestError instanceof Error
           ? requestError.message
-          : "Không thể thêm sản phẩm vào giỏ hàng.",
-      );
+          : "Không thể thêm sản phẩm vào giỏ hàng.";
+      if (msg === "AUTH_REQUIRED") {
+        showAuthRequiredToast(
+          "Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.",
+        );
+      } else {
+        showToast({
+          tone: "error",
+          title: "Không thể thêm vào giỏ",
+          description: msg,
+        });
+      }
     } finally {
       setCartActionLoading(false);
     }
   };
 
+  const handleBuyNow = () => {
+    if (!effectiveAvailability.canPurchase || !product) {
+      showToast({
+        tone: "error",
+        title: "Không thể mua ngay",
+        description:
+          effectiveAvailability.warning ?? "Sản phẩm hiện không thể mua.",
+      });
+      return;
+    }
+
+    if (!isAuthenticated || !routerUser?.user_id) {
+      showAuthRequiredToast("Vui lòng đăng nhập để mua sản phẩm này.");
+      return;
+    }
+
+    const basePrice = product.availablePrice;
+    if (basePrice === null || !Number.isFinite(basePrice) || basePrice <= 0) {
+      showToast({
+        tone: "error",
+        title: "Không thể mua ngay",
+        description: "Giá bán đang được cập nhật. Bạn vui lòng quay lại sau nhé.",
+      });
+      return;
+    }
+
+    const discounted = computeDiscountedPrice(basePrice, activePromotion);
+    const availableMax = Math.max(1, product.inventory.totalAvailable || 1);
+
+    setBuyNowLoading(false);
+    openQuickCheckout({
+      storeId,
+      productId: product.productId,
+      name: product.name,
+      unit: cleanUnit,
+      imageUrl: heroImage,
+      unitPrice: discounted ?? basePrice,
+      originalPrice: discounted !== null ? basePrice : null,
+      discountPercent:
+        discounted !== null && activePromotion?.discount_type === "percentage"
+          ? activePromotion.discount_value
+          : null,
+      maxQuantity: availableMax,
+      initialQuantity: Math.min(quantity, availableMax),
+    });
+  };
+
   const handleSubscription = async (frequency: string) => {
     if (!productId || !isAuthenticated || !routerUser?.user_id) {
-      setCartActionMessage("Vui lòng đăng nhập để đặt lịch mua định kì.");
+      showAuthRequiredToast("Vui lòng đăng nhập để đặt lịch mua định kỳ.");
       return;
     }
 
@@ -862,9 +697,7 @@ export default function ProductDetail({
     try {
       const response = await storeFetch("/api/subscriptions", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userId: routerUser.user_id,
           productId,
@@ -874,32 +707,42 @@ export default function ProductDetail({
 
       const data = (await response.json()) as { error?: string };
       if (!response.ok) {
-        throw new Error(data.error || "Không thể đặt lịch mua định kì.");
+        throw new Error(data.error || "Không thể đặt lịch mua định kỳ.");
       }
 
       try {
         await postCartItem(quantity);
-        setCartActionMessage(
-          "✓ Đã đặt lịch mua định kì thành công và tự thêm sản phẩm vào giỏ hàng!",
-        );
+        showToast({
+          tone: "success",
+          title: "Đã đặt lịch mua định kỳ",
+          description: `Đã thêm ${resolvedName ?? "sản phẩm"} vào giỏ hàng.`,
+          imageUrl: heroImage,
+          actionLabel: "Xem giỏ hàng",
+          actionHref: "/cart",
+        });
       } catch (cartError) {
-        setCartActionMessage(
-          cartError instanceof Error
-            ? `✓ Đã đặt lịch mua định kì thành công, nhưng không thể tự thêm vào giỏ hàng: ${cartError.message}`
-            : "✓ Đã đặt lịch mua định kì thành công, nhưng không thể tự thêm vào giỏ hàng.",
-        );
+        showToast({
+          tone: "success",
+          title: "Đã đặt lịch mua định kỳ",
+          description:
+            cartError instanceof Error
+              ? `Chưa thể tự thêm vào giỏ: ${cartError.message}`
+              : "Lịch giao định kỳ đã được lưu.",
+          actionLabel: "Quản lý lịch",
+          actionHref: "/subscriptions",
+        });
       }
 
-      setTimeout(() => {
-        setCartActionMessage(null);
-        setPurchaseMode("cart");
-      }, 3000);
+      setPurchaseMode("cart");
     } catch (requestError) {
-      setCartActionMessage(
-        requestError instanceof Error
-          ? requestError.message
-          : "Không thể đặt lịch mua định kì.",
-      );
+      showToast({
+        tone: "error",
+        title: "Không thể đặt lịch",
+        description:
+          requestError instanceof Error
+            ? requestError.message
+            : "Không thể đặt lịch mua định kỳ.",
+      });
     } finally {
       setCartActionLoading(false);
     }
@@ -907,40 +750,39 @@ export default function ProductDetail({
 
   const handleGroupPurchase = async (groupId: string, joinQuantity: number) => {
     if (!isAuthenticated || !routerUser?.user_id) {
-      setCartActionMessage("Vui lòng đăng nhập để tham gia mua chung.");
+      showAuthRequiredToast("Vui lòng đăng nhập để tham gia mua chung.");
       return;
     }
-
     setCartActionLoading(true);
     try {
       const response = await storeFetch("/api/group-purchases", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userId: routerUser.user_id,
           groupId,
           quantity: joinQuantity,
         }),
       });
-
       const data = (await response.json()) as { error?: string };
       if (!response.ok) {
         throw new Error(data.error || "Không thể tham gia mua chung.");
       }
-
-      setCartActionMessage("✓ Đã tham gia mua chung thành công!");
-      setTimeout(() => {
-        setCartActionMessage(null);
-        setPurchaseMode("cart");
-      }, 3000);
+      showToast({
+        tone: "success",
+        title: "Tham gia mua chung thành công",
+        description: resolvedName ?? "Đơn mua chung đã được ghi nhận.",
+      });
+      setPurchaseMode("cart");
     } catch (requestError) {
-      setCartActionMessage(
-        requestError instanceof Error
-          ? requestError.message
-          : "Không thể tham gia mua chung.",
-      );
+      showToast({
+        tone: "error",
+        title: "Không thể tham gia mua chung",
+        description:
+          requestError instanceof Error
+            ? requestError.message
+            : "Không thể tham gia mua chung.",
+      });
     } finally {
       setCartActionLoading(false);
     }
@@ -948,12 +790,14 @@ export default function ProductDetail({
 
   const handlePurchaseAction = () => {
     if (!effectiveAvailability.canPurchase) {
-      setCartActionMessage(
-        effectiveAvailability.warning ?? "Sản phẩm hiện không thể mua.",
-      );
+      showToast({
+        tone: "error",
+        title: "Sản phẩm hiện không thể mua",
+        description:
+          effectiveAvailability.warning ?? "Sản phẩm hiện không thể mua.",
+      });
       return;
     }
-
     if (purchaseMode === "subscription") {
       setShowSubscriptionModal(true);
     } else if (purchaseMode === "group") {
@@ -965,421 +809,1291 @@ export default function ProductDetail({
 
   const handleCreateGroup = () => {
     setShowGroupPurchaseModal(false);
-    setCartActionMessage("Đang chuyển sang trang tạo nhóm mua chung...");
-    setTimeout(() => {
-      router.push("/group-purchase/create");
-    }, 500);
+    router.push("/group-purchase/create");
   };
+
+  const fallbackBackHref = product?.category.id
+    ? `/category-products/${encodeURIComponent(product.category.id)}?name=${encodeURIComponent(product.category.name ?? "Danh mục")}`
+    : "/dashboard";
+  const safeBackHref = getSafeInternalHref(backHref, scope ? commerceHref(scope === "cart" ? "/cart" : "/orders", storeId, scope) : fallbackBackHref);
+
   if (!productId) {
     return (
-      <div style={styles.page}>
-        <div style={styles.container}>
-          <header style={styles.topNav}>
-            <Link
-              href="/dashboard"
-              style={styles.iconButton}
-              aria-label="Quay lại"
-            >
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M15 18L9 12L15 6"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+      <div className={styles.page} data-gp-storefront-catalog>
+        <div className={styles.container}>
+          <StorefrontPageHeader
+            title="Chi tiết sản phẩm"
+            backHref="/dashboard"
+            backLabel="Quay lại"
+          />
+          <main className={styles.empty}>
+            <h2 className={styles.sectionTitle}>Không tìm thấy sản phẩm</h2>
+            <p className={styles.detailText}>
+              Vui lòng quay lại và chọn một sản phẩm khác.
+            </p>
+            <Link href="/dashboard" className={styles.emptyLink}>
+              Quay lại Trang chủ
             </Link>
-            <h1 style={styles.topTitle}>Chi tiết sản phẩm</h1>
-            <div style={{ width: "24px" }} />
-          </header>
-          <div
-            style={{
-              flex: 1,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: "40px 20px",
-            }}
-          >
-            <div style={{ textAlign: "center" }}>
-              <p
-                style={{
-                  fontSize: "18px",
-                  fontWeight: 600,
-                  color: "#1E1E1E",
-                  marginBottom: "16px",
-                }}
-              >
-                Không tìm thấy sản phẩm
-              </p>
-              <p
-                style={{
-                  fontSize: "14px",
-                  color: "#717171",
-                  marginBottom: "24px",
-                }}
-              >
-                Vui lòng quay lại và chọn một sản phẩm khác
-              </p>
-              <Link
-                href="/dashboard"
-                style={{
-                  display: "inline-block",
-                  padding: "12px 24px",
-                  background: "#51B788",
-                  color: "white",
-                  borderRadius: "8px",
-                  textDecoration: "none",
-                  fontSize: "14px",
-                  fontWeight: 600,
-                }}
-              >
-                Quay lại Trang chủ
-              </Link>
-            </div>
-          </div>
+          </main>
         </div>
       </div>
     );
   }
 
+  const discountedUnitPrice = computeDiscountedPrice(
+    product?.availablePrice ?? null,
+    activePromotion,
+  );
+  const promoBadgeText = formatPromotionBadge(activePromotion);
+  const effectiveUnitPrice =
+    discountedUnitPrice ?? product?.availablePrice ?? null;
+
+  const liveTotalText =
+    effectiveUnitPrice !== null && Number.isFinite(effectiveUnitPrice)
+      ? formatPrice(effectiveUnitPrice * quantity)
+      : null;
+
+  const actionBusy = cartActionLoading || buyNowLoading;
+
+  const primaryCtaText = cartActionLoading
+    ? "Đang thêm..."
+    : justAdded && purchaseMode === "cart"
+      ? "Đã thêm vào giỏ"
+      : purchaseMode === "subscription"
+        ? "Đặt lịch mua định kỳ"
+        : purchaseMode === "group"
+          ? "Tham gia mua chung"
+          : "Thêm vào giỏ hàng";
+
+  const hasOriginSection = Boolean(
+    batchOrigin ||
+      product?.supplier.certification?.trim() ||
+      sellableBatches.length > 0,
+  );
+
+  const hasLongDescription = Boolean(
+    productDescription && productDescription.length > 110,
+  );
+
   return (
-    <div style={styles.page}>
-      <div style={styles.container}>
-        <header style={styles.topNav}>
-          <Link
-            href={
-              backHref ??
-              (product?.category.id
-                ? `/category-products/${product.category.id}?name=${encodeURIComponent(product.category.name ?? "Danh mục")}`
-                : "/dashboard")
-            }
-            style={styles.iconButton}
-            aria-label="Quay lại"
-          >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M15 18L9 12L15 6"
-                stroke="#1E1E1E"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </Link>
-          <h1 style={styles.topTitle}>Chi Tiết Sản Phẩm</h1>
-          <div style={{ width: "24px", height: "24px" }} />
-        </header>
+    <div
+      className={styles.page}
+      data-gp-storefront-catalog
+      data-gp-product-detail
+    >
+      {product ? (
+        <div
+          className={`${styles.desktopStickyBar}${showDesktopSticky ? ` ${styles.desktopStickyBarVisible}` : ""}`}
+          aria-hidden={!showDesktopSticky}
+        >
+          <div className={styles.desktopStickyInner}>
+            <div className={styles.desktopStickyProduct}>
+              <div className={styles.desktopStickyThumb}>
+                <StorefrontArt
+                  name={resolvedName ?? "Sản phẩm"}
+                  imageUrl={heroImage}
+                />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <p className={styles.desktopStickyName}>{resolvedName}</p>
+                <p className={styles.desktopStickyMeta}>
+                  {effectiveUnitPrice !== null
+                    ? formatPrice(effectiveUnitPrice)
+                    : resolvedPrice}
+                  {cleanUnit && effectiveUnitPrice !== null
+                    ? ` / ${cleanUnit}`
+                    : ""}
+                  {quantity > 1 ? ` · ×${quantity}` : ""}
+                </p>
+              </div>
+            </div>
 
-        <div className="px-4 pb-2">
-          <StoreSelector />
+            <div className={styles.desktopStickyActions}>
+              {purchaseMode === "cart" ? (
+                <>
+                  <button
+                    type="button"
+                    className={`${styles.desktopStickySecondary}${justAdded ? ` ${styles.addButtonAdded}` : ""}`}
+                    onClick={() => void handleAddToCart()}
+                    disabled={actionBusy || !effectiveAvailability.canPurchase}
+                    tabIndex={showDesktopSticky ? 0 : -1}
+                  >
+                    {justAdded ? (
+                      <Check size={16} aria-hidden="true" />
+                    ) : (
+                      <ShoppingBag size={16} aria-hidden="true" />
+                    )}
+                    <span>{primaryCtaText}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.desktopStickyCta}
+                    onClick={() => void handleBuyNow()}
+                    disabled={actionBusy || !effectiveAvailability.canPurchase}
+                    tabIndex={showDesktopSticky ? 0 : -1}
+                  >
+                    <Zap size={16} aria-hidden="true" />
+                    <span>{buyNowLoading ? "Đang chuyển..." : "Mua ngay"}</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.desktopStickyCta}
+                  onClick={() => void handlePurchaseAction()}
+                  disabled={actionBusy || !effectiveAvailability.canPurchase}
+                  tabIndex={showDesktopSticky ? 0 : -1}
+                >
+                  <ShoppingBag size={16} aria-hidden="true" />
+                  <span>{primaryCtaText}</span>
+                </button>
+              )}
+            </div>
+          </div>
         </div>
-        {heroImage ? (
-          <img
-            src={heroImage}
-            alt={resolvedName ?? "Ảnh sản phẩm"}
-            style={styles.heroImage}
-          />
-        ) : (
-          <div style={styles.heroImage} />
-        )}
+      ) : null}
 
-        <div style={styles.slider}>
-          <div style={styles.sliderActive} />
-          <div style={styles.sliderDot} />
-          <div style={styles.sliderDot} />
-        </div>
+      <div className={styles.container}>
+        <StorefrontPageHeader
+          title="Chi tiết sản phẩm"
+          backHref={safeBackHref}
+          backLabel="Quay lại"
+          action={
+            product ? (
+              <button
+                type="button"
+                className={styles.mobileHeaderShareBtn}
+                onClick={() => void handleShare()}
+                aria-label="Chia sẻ sản phẩm"
+              >
+                {shareCopied ? (
+                  <>
+                    <Check size={14} aria-hidden="true" />
+                    <span>Đã chép</span>
+                  </>
+                ) : (
+                  <>
+                    <Share2 size={14} aria-hidden="true" />
+                    <span>Chia sẻ</span>
+                  </>
+                )}
+              </button>
+            ) : undefined
+          }
+        />
 
-        <main style={styles.mainContent}>
-          {loading && (
-            <p style={{ ...styles.detailText, margin: 0 }}>
+        <main className={styles.mainContent}>
+          {product ? (
+            <div className={styles.topUtilityRow}>
+              <nav aria-label="Đường dẫn">
+                <ol className={styles.breadcrumb}>
+                  <li>
+                    <Link href="/dashboard" className={styles.breadcrumbLink}>
+                      Trang chủ
+                    </Link>
+                  </li>
+                  {resolvedCategoryName ? (
+                    <>
+                      <li className={styles.breadcrumbSep} aria-hidden="true">
+                        <ChevronRight size={14} />
+                      </li>
+                      <li>
+                        {product.category.id ? (
+                          <Link
+                            href={`/category-products/${encodeURIComponent(product.category.id)}?name=${encodeURIComponent(resolvedCategoryName)}`}
+                            className={styles.breadcrumbLink}
+                          >
+                            {resolvedCategoryName}
+                          </Link>
+                        ) : (
+                          <span>{resolvedCategoryName}</span>
+                        )}
+                      </li>
+                    </>
+                  ) : null}
+                  <li className={styles.breadcrumbSep} aria-hidden="true">
+                    <ChevronRight size={14} />
+                  </li>
+                  <li
+                    className={styles.breadcrumbCurrent}
+                    aria-current="page"
+                  >
+                    {resolvedName}
+                  </li>
+                </ol>
+              </nav>
+
+              <button
+                type="button"
+                className={styles.shareButton}
+                onClick={() => void handleShare()}
+              >
+                {shareCopied ? (
+                  <>
+                    <Check size={14} aria-hidden="true" />
+                    <span>Đã sao chép</span>
+                  </>
+                ) : (
+                  <>
+                    <Share2 size={14} aria-hidden="true" />
+                    <span>Chia sẻ</span>
+                  </>
+                )}
+              </button>
+            </div>
+          ) : null}
+
+          {(loading || selectionLoading) && (
+            <p className={styles.detailText} role="status">
               Đang tải chi tiết sản phẩm...
             </p>
           )}
           {!loading && error && (
-            <p style={{ ...styles.detailText, margin: 0, color: "#B91C1C" }}>
+            <p className={styles.warningText} role="alert">
               {error}
             </p>
           )}
 
-
-
-          <section style={styles.detailCard}>
-            <div style={styles.detailHeader}>
-              <h2 style={styles.detailName}>
-                {resolvedName ??
-                  (loading ? "Đang tải..." : "Sản phẩm chưa cập nhật")}
-              </h2>
-              <p style={styles.rating}>
-                {loading ? "Đang tải" : `★ ${ratingText}`}
-              </p>
-            </div>
-            <p style={styles.detailText}>
-              {resolvedDescription ??
-                (loading
-                  ? "Đang tải mô tả sản phẩm..."
-                  : "Mô tả sản phẩm đang được cập nhật.")}
-            </p>
-
-            <div style={styles.quantityRow}>
-              <div style={styles.quantityControl}>
-                <button
-                  style={styles.quantityButton}
-                  onClick={() => setQuantity((value) => Math.max(1, value - 1))}
-                  aria-label="Giảm số lượng"
+          <div className={styles.detailGrid}>
+            <div className={styles.galleryColumn}>
+              <figure className={styles.gallery} aria-label="Hình ảnh sản phẩm">
+                <div
+                  className={`${styles.heroImage}${heroImage ? ` ${styles.heroImageClickable}` : ""}`}
+                  onClick={() => {
+                    if (heroImage) setLightboxOpen(true);
+                  }}
                 >
-                  −
-                </button>
-                <div style={styles.quantityValue}>{quantity}</div>
-                <button
-                  style={styles.quantityButton}
-                  onClick={() =>
-                    setQuantity((value) =>
-                      Math.min(
-                        value + 1,
-                        Math.max(1, product?.inventory.totalAvailable ?? 1),
-                      ),
-                    )
-                  }
-                  disabled={
-                    !product || quantity >= product.inventory.totalAvailable
-                  }
-                  aria-label="Tăng số lượng"
-                >
-                  +
-                </button>
-              </div>
-
-              <p style={styles.priceText}>
-                {resolvedPrice ?? (loading ? "Đang tải..." : "Liên hệ")}
-              </p>
-            </div>
-
-            <PurchaseModeSelector
-              currentMode={purchaseMode}
-              onModeChange={setPurchaseMode}
-            />
-
-            {effectiveAvailability.warning ? (
-              <div style={styles.warningBox}>
-                <p style={styles.warningText}>
-                  {effectiveAvailability.warning}
-                </p>
-              </div>
-            ) : null}
-
-            <div style={styles.ctaRow}>
-              <button
-                style={styles.addButton}
-                onClick={() => void handlePurchaseAction()}
-                disabled={
-                  cartActionLoading || !effectiveAvailability.canPurchase
-                }
-              >
-                {cartActionLoading
-                  ? "Đang xử lý..."
-                  : purchaseMode === "subscription"
-                    ? "Đặt lịch"
-                    : purchaseMode === "group"
-                      ? "Tham gia"
-                      : "Thêm vào giỏ hàng"}
-              </button>
-              <button style={styles.favoriteButton} aria-label="Yêu thích">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z"
-                    stroke="#51B788"
-                    strokeWidth="1.7"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+                  <StorefrontArt
+                    name={resolvedName ?? "Sản phẩm"}
+                    imageUrl={heroImage}
                   />
-                </svg>
-              </button>
-            </div>
-            {cartActionMessage && (
-              <p style={{ ...styles.detailText, margin: 0, fontSize: "13px" }}>
-                {cartActionMessage}
-              </p>
-            )}
-          </section>
+                  <div className={styles.heroBadgeRow}>
+                    {product?.supplier.certification?.trim() ? (
+                      <span className={styles.certBadge}>
+                        <Award size={14} aria-hidden="true" />
+                        <span>{product.supplier.certification.trim()}</span>
+                      </span>
+                    ) : (
+                      <span />
+                    )}
+                    {product && !effectiveAvailability.canPurchase ? (
+                      <span className={styles.soldOutOverlayBadge}>
+                        Tạm hết
+                      </span>
+                    ) : null}
+                  </div>
+                  {heroImage ? (
+                    <button
+                      type="button"
+                      className={styles.zoomHintButton}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setLightboxOpen(true);
+                      }}
+                      aria-label="Phóng to hình ảnh sản phẩm"
+                    >
+                      <Maximize2 size={14} aria-hidden="true" />
+                      <span>Phóng to</span>
+                    </button>
+                  ) : null}
+                </div>
+              </figure>
 
-          <section style={styles.accordionList}>
-            <button
-              style={styles.accordionHeader}
-              onClick={() =>
-                setExpanded((prev) => ({ ...prev, detail: !prev.detail }))
-              }
-            >
-              <span>Chi tiết sản phẩm</span>
-              <span>{expanded.detail ? "▲" : "▼"}</span>
-            </button>
-            {expanded.detail && (
-              <p style={styles.accordionBody}>
-                {resolvedDescription ??
-                  "Thông tin chi tiết sản phẩm đang được cập nhật từ backend."}
-              </p>
-            )}
-
-            <button
-              style={styles.accordionHeader}
-              onClick={() =>
-                setExpanded((prev) => ({ ...prev, nutrition: !prev.nutrition }))
-              }
-            >
-              <span>Dinh dưỡng</span>
-              <span>{expanded.nutrition ? "▲" : "▼"}</span>
-            </button>
-            {expanded.nutrition && (
-              <p style={styles.accordionBody}>
-                {resolvedNutrition ??
-                  "Thông tin dinh dưỡng chưa có trong backend."}
-              </p>
-            )}
-
-            <button
-              style={styles.accordionHeader}
-              onClick={() =>
-                setExpanded((prev) => ({ ...prev, origin: !prev.origin }))
-              }
-            >
-              <span>Nguồn gốc</span>
-              <span>{expanded.origin ? "▲" : "▼"}</span>
-            </button>
-            {expanded.origin && (
-              <div style={styles.batchSummaryWrap}>
-                <p style={styles.batchSummaryLine}>
-                  {`Danh mục: ${resolvedCategoryName ?? "Đang cập nhật"}. Chứng nhận: ${product?.supplier.certification ?? "Đang cập nhật"}.`}
-                </p>
-                <p style={styles.batchSummaryLine}>
-                  {`Tổng từ batches: ${product?.inventory.totalQuantity ?? 0}. Khả dụng: ${product?.inventory.totalAvailable ?? 0}. Đang giữ: ${product?.inventory.totalReserved ?? 0}.`}
-                </p>
-
-                <div style={styles.batchList}>
-                  {(product?.batches ?? []).map((batch) => (
-                    <article key={batch.batchId} style={styles.batchItem}>
-                      <p
-                        style={styles.batchItemTitle}
-                      >{`Batch ${batch.batchId.slice(0, 8)}...`}</p>
-                      <p
-                        style={styles.batchItemMeta}
-                      >{`Trạng thái: ${formatBatchStatus(batch.status)} | Có thể bán: ${batch.isSellable ? "Có" : "Không"}`}</p>
-                      <p
-                        style={styles.batchItemMeta}
-                      >{`Số lượng: ${batch.quantity} | Khả dụng: ${batch.available} | Giữ chỗ: ${batch.reserved}`}</p>
-                      <p
-                        style={styles.batchItemMeta}
-                      >{`Hạn dùng: ${new Date(batch.expireDate).toLocaleDateString("vi-VN")}`}</p>
-                    </article>
+              {productImages.length > 1 ? (
+                <div
+                  className={styles.thumbStrip}
+                  role="group"
+                  aria-label="Chọn ảnh sản phẩm"
+                >
+                  {productImages.map((imgUrl, idx) => (
+                    <button
+                      key={`${imgUrl}-${idx}`}
+                      type="button"
+                      className={`${styles.thumbButton}${safeImageIndex === idx ? ` ${styles.thumbButtonActive}` : ""}`}
+                      onClick={() => setActiveImageIndex(idx)}
+                      aria-label={`Xem ảnh ${idx + 1}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={imgUrl} alt="" />
+                    </button>
                   ))}
+                </div>
+              ) : null}
+            </div>
 
-                  {(product?.batches?.length ?? 0) === 0 && (
-                    <p style={styles.batchItemMeta}>
-                      Chưa có lô hàng nào cho sản phẩm này.
-                    </p>
+            <section
+              className={styles.detailCard}
+              aria-label="Thông tin mua sản phẩm"
+            >
+              <div className={styles.detailHeader}>
+                <div className={styles.categoryRow}>
+                  {resolvedCategoryName ? (
+                    product?.category.id ? (
+                      <Link
+                        href={`/category-products/${encodeURIComponent(product.category.id)}?name=${encodeURIComponent(resolvedCategoryName)}`}
+                        className={styles.categoryPill}
+                      >
+                        {resolvedCategoryName}
+                      </Link>
+                    ) : (
+                      <span className={styles.categoryPill}>
+                        {resolvedCategoryName}
+                      </span>
+                    )
+                  ) : (
+                    <span />
                   )}
                 </div>
+
+                <h2 className={styles.detailName}>
+                  {resolvedName ??
+                    (loading ? "Đang tải..." : "Sản phẩm chưa cập nhật")}
+                </h2>
+
+                <div className={styles.productMeta}>
+                  {product ? (
+                    <span
+                      className={`${styles.stock}${
+                        !effectiveAvailability.canPurchase
+                          ? ` ${styles.stockUnavailable}`
+                          : ""
+                      }`}
+                    >
+                      <span className={styles.stockDot} aria-hidden="true" />
+                      <span>
+                        {effectiveAvailability.canPurchase
+                          ? "Còn hàng"
+                          : "Hiện chưa thể mua"}
+                      </span>
+                    </span>
+                  ) : null}
+
+                  <a
+                    href="#product-reviews"
+                    className={styles.ratingJumpLink}
+                  >
+                    <Star
+                      size={15}
+                      className={
+                        averageRating !== null ? styles.starGold : undefined
+                      }
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {loading
+                        ? "Đang tải"
+                        : averageRating === null
+                          ? "Chưa có đánh giá"
+                          : `${ratingText} (${reviews.length} đánh giá)`}
+                    </span>
+                  </a>
+                </div>
               </div>
-            )}
-          </section>
 
-          <section>
-            <h3 style={styles.sectionTitle}>Sản phẩm tương tự</h3>
-            {!loading && relatedProducts.length === 0 && (
-              <p style={styles.reviewComment}>Chưa có sản phẩm tương tự.</p>
-            )}
-            <div style={styles.similarList}>
-              {relatedProducts.slice(0, 3).map((item) => (
-                <Link
-                  key={item.productId}
-                  href={`/product-detail/${item.productId}`}
-                  style={styles.similarLink}
-                >
-                  <article style={styles.similarCard}>
-                    {item.imageUrl ? (
-                      <img
-                        src={item.imageUrl}
-                        alt={item.name}
-                        style={styles.similarImage}
-                      />
-                    ) : (
-                      <div style={styles.similarImage} />
-                    )}
-                    <div>
-                      <p style={styles.similarName}>{item.name}</p>
-                      <p style={styles.similarMeta}>
-                        {item.categoryName ?? "Sản phẩm"}
-                      </p>
-                    </div>
-                    <div style={styles.similarFooter}>
-                      <p style={{ ...styles.similarMeta, fontWeight: 700 }}>
-                        {formatPrice(item.price)}
-                      </p>
-                      <button style={styles.smallAddBtn}>+</button>
-                    </div>
-                  </article>
-                </Link>
-              ))}
-            </div>
-          </section>
-
-          <section>
-            <h3 style={styles.sectionTitle}>Đánh giá</h3>
-            {reviews.length === 0 && !loading && (
-              <p style={styles.reviewComment}>
-                Chưa có đánh giá cho sản phẩm này.
-              </p>
-            )}
-            <div style={styles.reviewList}>
-              {reviews.map((review) => (
-                <article key={review.reviewId} style={styles.reviewCard}>
-                  <div style={styles.reviewTop}>
-                    <div style={styles.reviewerBlock}>
-                      {review.userImageUrl ? (
-                        <img
-                          src={review.userImageUrl}
-                          alt={review.userName}
-                          style={styles.avatar}
-                        />
-                      ) : (
-                        <div style={styles.reviewAvatarFallback}>
-                          {review.userName.slice(0, 1).toUpperCase()}
-                        </div>
+              <div className={styles.priceBlock}>
+                <div>
+                  <div className={styles.priceLabelRow}>
+                    <p className={styles.priceLabel}>
+                      {promoBadgeText ? "Giá ưu đãi" : "Giá bán"}
+                    </p>
+                    {promoBadgeText ? (
+                      <span className={styles.promoPill}>{promoBadgeText}</span>
+                    ) : null}
+                  </div>
+                  <div className={styles.priceMainRow}>
+                    <p className={styles.priceText}>
+                      {effectiveUnitPrice !== null
+                        ? formatPrice(effectiveUnitPrice)
+                        : resolvedPrice ?? (loading ? "Đang tải..." : "Liên hệ")}
+                    </p>
+                    {cleanUnit && effectiveUnitPrice !== null ? (
+                      <span className={styles.priceUnit}>/ {cleanUnit}</span>
+                    ) : null}
+                    {discountedUnitPrice !== null &&
+                    product?.availablePrice !== null &&
+                    product?.availablePrice !== undefined ? (
+                      <span className={styles.originalPriceDetail}>
+                        {formatPrice(product.availablePrice)}
+                      </span>
+                    ) : null}
+                  </div>
+                  {activePromotion?.end_at ? (
+                    <p className={styles.promoExpiryNote}>
+                      Ưu đãi áp dụng đến{" "}
+                      {new Date(activePromotion.end_at).toLocaleDateString(
+                        "vi-VN",
                       )}
-                      <div>
-                        <p style={styles.reviewerName}>{review.userName}</p>
-                        <p style={styles.reviewDate}>
-                          {new Date(review.createdAt).toLocaleDateString(
-                            "vi-VN",
+                    </p>
+                  ) : null}
+                </div>
+                {effectiveAvailability.canPurchase &&
+                quantity > 1 &&
+                liveTotalText ? (
+                  <p className={styles.subtotalHint}>
+                    Tạm tính (×{quantity}): {liveTotalText}
+                  </p>
+                ) : null}
+              </div>
+
+              {product &&
+              (product.inventory.totalAvailable > 0 ||
+                nearestExpiry ||
+                batchOrigin?.supplier_name ||
+                product.supplier.certification?.trim()) ? (
+                <div className={styles.highlightsGrid}>
+                  {product.inventory.totalAvailable > 0 ? (
+                    <div className={styles.highlightItem}>
+                      <span className={styles.highlightIcon} aria-hidden="true">
+                        <PackageCheck size={17} />
+                      </span>
+                      <div className={styles.highlightCopy}>
+                        <span className={styles.highlightLabel}>Sẵn tại kho</span>
+                        <span className={styles.highlightValue}>
+                          Còn {product.inventory.totalAvailable} sản phẩm
+                        </span>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {nearestExpiry ? (
+                    <div className={styles.highlightItem}>
+                      <span className={styles.highlightIcon} aria-hidden="true">
+                        <CalendarCheck2 size={17} />
+                      </span>
+                      <div className={styles.highlightCopy}>
+                        <span className={styles.highlightLabel}>
+                          {nearestDaysLeft
+                            ? `HSD · ${nearestDaysLeft}`
+                            : "Hạn dùng lô hiện bán"}
+                        </span>
+                        <span className={styles.highlightValue}>
+                          {formatExpiryShort(nearestExpiry)}
+                        </span>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {batchOrigin?.supplier_name ? (
+                    <div className={styles.highlightItem}>
+                      <span className={styles.highlightIcon} aria-hidden="true">
+                        <MapPin size={17} />
+                      </span>
+                      <div className={styles.highlightCopy}>
+                        <span className={styles.highlightLabel}>
+                          Nhà cung cấp
+                        </span>
+                        <span className={styles.highlightValue}>
+                          {batchOrigin.supplier_name}
+                        </span>
+                      </div>
+                    </div>
+                  ) : product.supplier.certification?.trim() ? (
+                    <div className={styles.highlightItem}>
+                      <span className={styles.highlightIcon} aria-hidden="true">
+                        <Award size={17} />
+                      </span>
+                      <div className={styles.highlightCopy}>
+                        <span className={styles.highlightLabel}>
+                          Chứng nhận
+                        </span>
+                        <span className={styles.highlightValue}>
+                          {product.supplier.certification.trim()}
+                        </span>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <div className={styles.desktopInlinePurchaseControls}>
+                <div className={styles.quantityRow}>
+                  <p className={styles.quantityLabel}>Số lượng</p>
+                  <div className={styles.quantityControl}>
+                    <button
+                      type="button"
+                      className={styles.quantityButton}
+                      onClick={() =>
+                        setQuantity((value) => Math.max(1, value - 1))
+                      }
+                      disabled={quantity <= 1}
+                      aria-label="Giảm số lượng"
+                    >
+                      −
+                    </button>
+                    <div
+                      className={styles.quantityValue}
+                      aria-live="polite"
+                      aria-label="Số lượng đã chọn"
+                    >
+                      {quantity}
+                    </div>
+                    <button
+                      type="button"
+                      className={styles.quantityButton}
+                      onClick={() =>
+                        setQuantity((value) =>
+                          Math.min(
+                            value + 1,
+                            Math.max(1, product?.inventory.totalAvailable ?? 1),
+                          ),
+                        )
+                      }
+                      disabled={
+                        !product || quantity >= product.inventory.totalAvailable
+                      }
+                      aria-label="Tăng số lượng"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                <PurchaseModeSelector
+                  currentMode={purchaseMode}
+                  onModeChange={setPurchaseMode}
+                />
+              </div>
+
+              {effectiveAvailability.warning ? (
+                <div className={styles.warningBox}>
+                  <p className={styles.warningText}>
+                    {effectiveAvailability.warning}
+                  </p>
+                </div>
+              ) : null}
+
+              <div ref={buyBoxSentinelRef}>
+                <div
+                  className={styles.purchaseActions}
+                  data-gp-purchase-actions
+                >
+                  <div className={styles.ctaRow}>
+                    {effectiveAvailability.canPurchase ? (
+                      <button
+                        type="button"
+                        className={styles.mobileBarSummary}
+                        aria-expanded={mobileOptionsSheetOpen}
+                        aria-label={
+                          mobileOptionsSheetOpen
+                            ? "Thu gọn tùy chọn mua hàng"
+                            : "Mở tùy chọn số lượng và đặt định kỳ"
+                        }
+                        onClick={() =>
+                          setMobileOptionsSheetOpen((prev) => !prev)
+                        }
+                      >
+                        <span className={styles.mobileBarLabel}>
+                          <span>Tạm tính (×{quantity})</span>
+                          <ChevronUp
+                            size={14}
+                            className={`${styles.mobileBarChevron}${mobileOptionsSheetOpen ? ` ${styles.mobileBarChevronOpen}` : ""}`}
+                            aria-hidden="true"
+                          />
+                        </span>
+                        <span className={styles.mobileBarPrice}>
+                          {liveTotalText ?? resolvedPrice ?? "Chọn mua"}
+                        </span>
+                      </button>
+                    ) : null}
+
+                    {!effectiveAvailability.canPurchase ? (
+                      <button
+                        type="button"
+                        className={styles.addButton}
+                        disabled
+                      >
+                        <span>Sản phẩm tạm hết hàng</span>
+                      </button>
+                    ) : purchaseMode === "cart" ? (
+                      <div className={styles.ctaButtonsGroup}>
+                        <button
+                          type="button"
+                          className={`${styles.addSecondaryButton}${justAdded ? ` ${styles.addButtonAdded}` : ""}`}
+                          onClick={() => {
+                            setMobileOptionsSheetOpen(false);
+                            void handleAddToCart();
+                          }}
+                          disabled={
+                            actionBusy || !effectiveAvailability.canPurchase
+                          }
+                          aria-busy={cartActionLoading}
+                        >
+                          {justAdded ? (
+                            <Check size={17} aria-hidden="true" />
+                          ) : (
+                            <ShoppingBag size={17} aria-hidden="true" />
                           )}
+                          <span>{primaryCtaText}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.addButton}
+                          onClick={() => {
+                            setMobileOptionsSheetOpen(false);
+                            void handleBuyNow();
+                          }}
+                          disabled={
+                            actionBusy || !effectiveAvailability.canPurchase
+                          }
+                          aria-busy={buyNowLoading}
+                        >
+                          <Zap size={17} aria-hidden="true" />
+                          <span>
+                            {buyNowLoading ? "Đang chuyển..." : "Mua ngay"}
+                          </span>
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.addButton}
+                        onClick={() => {
+                          setMobileOptionsSheetOpen(false);
+                          void handlePurchaseAction();
+                        }}
+                        disabled={
+                          actionBusy || !effectiveAvailability.canPurchase
+                        }
+                        aria-busy={cartActionLoading}
+                      >
+                        <ShoppingBag size={18} aria-hidden="true" />
+                        <span>{primaryCtaText}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          {product ? (
+            <section
+              className={styles.bentoGrid}
+              aria-label="Thông tin dinh dưỡng và nguồn gốc"
+            >
+              <article className={styles.bentoCard}>
+                <div className={styles.bentoHeader}>
+                  <div className={styles.bentoTitleWrap}>
+                    <span className={styles.bentoIcon} aria-hidden="true">
+                      <Leaf size={19} />
+                    </span>
+                    <div>
+                      <h3 className={styles.bentoTitle}>
+                        Đặc điểm & Giá trị dinh dưỡng
+                      </h3>
+                      <p className={styles.bentoSub}>
+                        Thông tin chọn lọc cho {resolvedName}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {hasLongDescription ? (
+                  <p className={styles.bentoParagraph}>{productDescription}</p>
+                ) : !resolvedNutrition && productDescription ? (
+                  <p className={styles.bentoParagraph}>{productDescription}</p>
+                ) : null}
+
+                {resolvedNutrition ? (
+                  <div className={styles.nutritionBox}>
+                    <span className={styles.nutritionLabel}>
+                      <Sprout size={14} aria-hidden="true" />
+                      <span>Thành phần dinh dưỡng</span>
+                    </span>
+                    {nutritionChips ? (
+                      <div className={styles.nutritionChipGrid}>
+                        {nutritionChips.map((chip) => (
+                          <span key={chip} className={styles.nutritionChip}>
+                            {chip}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className={styles.bentoParagraph}>
+                        {resolvedNutrition}
+                      </p>
+                    )}
+                  </div>
+                ) : !productDescription ? (
+                  <p className={styles.detailText}>
+                    Thông tin chi tiết và dinh dưỡng đang được cửa hàng cập
+                    nhật.
+                  </p>
+                ) : null}
+
+                {resolvedName ? (
+                  <Link
+                    href={`/ai/recipes?ingredient=${encodeURIComponent(resolvedName)}`}
+                    className={styles.aiRecipeStrip}
+                  >
+                    <span className={styles.aiRecipeCopy}>
+                      <Sparkles size={18} aria-hidden="true" />
+                      <span className={styles.aiRecipeTextWrap}>
+                        <span className={styles.aiRecipeTitle}>
+                          Gợi ý thực đơn & cách kết hợp với {resolvedName}
+                        </span>
+                        <span className={styles.aiRecipeSub}>
+                          Tự động điền nguyên liệu trong Trợ lý thực đơn AI
+                        </span>
+                      </span>
+                    </span>
+                    <span className={styles.aiRecipeCta}>
+                      <span>Khám phá</span>
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </span>
+                  </Link>
+                ) : null}
+              </article>
+
+              {hasOriginSection ? (
+                <article className={styles.bentoCard}>
+                  <div className={styles.bentoHeader}>
+                    <div className={styles.bentoTitleWrap}>
+                      <span className={styles.bentoIcon} aria-hidden="true">
+                        <Award size={19} />
+                      </span>
+                      <div>
+                        <h3 className={styles.bentoTitle}>
+                          Hành trình từ Nông trại đến Cửa hàng
+                        </h3>
+                        <p className={styles.bentoSub}>
+                          Dữ liệu lô hàng thực tế đang mở bán
                         </p>
                       </div>
                     </div>
-                    <div style={styles.rating}>
-                      {buildStars(
-                        Math.max(0, Math.min(5, Math.round(review.rating))),
-                      )}
+                  </div>
+
+                  <ol className={styles.timeline}>
+                    <li className={styles.timelineStep}>
+                      <div className={styles.timelineRail} aria-hidden="true">
+                        <span className={styles.timelineDot}>
+                          <MapPin size={13} />
+                        </span>
+                        <span className={styles.timelineLine} />
+                      </div>
+                      <div className={styles.timelineBody}>
+                        <span className={styles.timelineStepTitle}>
+                          Nông trại & Xuất xứ
+                        </span>
+                        <span className={styles.timelineStepValue}>
+                          {batchOrigin?.supplier_name ??
+                            product.supplier.certification?.trim() ??
+                            "Đối tác cung ứng GreenPlus"}
+                        </span>
+                        {batchOrigin?.production_location ? (
+                          <span className={styles.timelineStepSub}>
+                            {batchOrigin.production_location}
+                          </span>
+                        ) : null}
+                        {product.supplier.certification?.trim() &&
+                        batchOrigin?.supplier_name ? (
+                          <span className={styles.timelineStepSub}>
+                            Tiêu chuẩn: {product.supplier.certification.trim()}
+                          </span>
+                        ) : null}
+                      </div>
+                    </li>
+
+                    {batchOrigin?.harvest_date ? (
+                      <li className={styles.timelineStep}>
+                        <div className={styles.timelineRail} aria-hidden="true">
+                          <span className={styles.timelineDot}>
+                            <Sprout size={13} />
+                          </span>
+                          <span className={styles.timelineLine} />
+                        </div>
+                        <div className={styles.timelineBody}>
+                          <span className={styles.timelineStepTitle}>
+                            Ngày thu hoạch lô hiện tại
+                          </span>
+                          <span className={styles.timelineStepValue}>
+                            {formatExpiryShort(batchOrigin.harvest_date)}
+                          </span>
+                        </div>
+                      </li>
+                    ) : null}
+
+                    {sellableBatches.length > 0 ? (
+                      <li className={styles.timelineStep}>
+                        <div className={styles.timelineRail} aria-hidden="true">
+                          <span className={styles.timelineDot}>
+                            <PackageCheck size={13} />
+                          </span>
+                        </div>
+                        <div className={styles.timelineBody}>
+                          <span className={styles.timelineStepTitle}>
+                            Lô đang mở bán ({sellableBatches.length})
+                          </span>
+                          <div className={styles.batchTable}>
+                            {sellableBatches.map((batch, idx) => {
+                              const daysLeft = formatDaysRemaining(
+                                batch.expireDate,
+                              );
+                              return (
+                                <div
+                                  key={batch.batchId}
+                                  className={styles.batchTile}
+                                >
+                                  <div className={styles.batchTileTop}>
+                                    <span className={styles.batchTileLabel}>
+                                      Lô #{idx + 1}
+                                    </span>
+                                    {daysLeft ? (
+                                      <span className={styles.freshnessTag}>
+                                        {daysLeft}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <span className={styles.batchTileValue}>
+                                    HSD: {formatExpiryShort(batch.expireDate)}
+                                  </span>
+                                  <span className={styles.batchTileLabel}>
+                                    Còn {batch.available}{" "}
+                                    {cleanUnit ?? "sản phẩm"}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </li>
+                    ) : null}
+                  </ol>
+
+                  <Link
+                    href="/profile/scan-batch"
+                    className={styles.traceFooterLink}
+                  >
+                    <QrCode size={15} aria-hidden="true" />
+                    <span>Quét mã QR truy xuất nguồn gốc</span>
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </Link>
+                </article>
+              ) : null}
+            </section>
+          ) : null}
+
+          <section id="product-reviews">
+            <div className={styles.sectionHeader}>
+              <h3 className={styles.sectionTitle}>Đánh giá từ khách hàng</h3>
+            </div>
+
+            {reviews.length >= 3 && averageRating !== null ? (
+              <>
+                <div className={styles.ratingAnalyticsCard}>
+                  <div className={styles.ratingScoreCol}>
+                    <span className={styles.ratingBigScore}>{ratingText}</span>
+                    <div>
+                      <div className={styles.ratingStarsRow} aria-hidden="true">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <Star
+                            key={i}
+                            size={16}
+                            className={
+                              i < Math.round(averageRating)
+                                ? styles.starGold
+                                : undefined
+                            }
+                          />
+                        ))}
+                      </div>
+                      <p className={styles.reviewDate}>
+                        {reviews.length} đánh giá thực tế
+                      </p>
                     </div>
                   </div>
-                  <p style={styles.reviewComment}>
-                    {review.comment ?? "Không có nội dung đánh giá."}
+
+                  <div className={styles.ratingBars}>
+                    {[5, 4, 3, 2, 1].map((star) => {
+                      const count = starCounts[star] ?? 0;
+                      const pct =
+                        reviews.length > 0
+                          ? Math.round((count / reviews.length) * 100)
+                          : 0;
+                      return (
+                        <div key={star} className={styles.ratingBarRow}>
+                          <span>{star} ★</span>
+                          <div className={styles.ratingBarTrack}>
+                            <div
+                              className={styles.ratingBarFill}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span>{count}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div
+                  className={styles.reviewFilterRow}
+                  role="group"
+                  aria-label="Lọc đánh giá theo số sao"
+                >
+                  <button
+                    type="button"
+                    className={`${styles.reviewFilterChip}${selectedStarFilter === null ? ` ${styles.reviewFilterChipActive}` : ""}`}
+                    onClick={() => setSelectedStarFilter(null)}
+                  >
+                    Tất cả ({reviews.length})
+                  </button>
+                  {[5, 4, 3, 2, 1]
+                    .filter((star) => (starCounts[star] ?? 0) > 0)
+                    .map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        className={`${styles.reviewFilterChip}${selectedStarFilter === star ? ` ${styles.reviewFilterChipActive}` : ""}`}
+                        onClick={() => setSelectedStarFilter(star)}
+                      >
+                        {star} sao ({starCounts[star]})
+                      </button>
+                    ))}
+                </div>
+              </>
+            ) : reviews.length > 0 && averageRating !== null ? (
+              <div className={styles.ratingSummaryCard}>
+                <span className={styles.ratingBigScore}>{ratingText}</span>
+                <div>
+                  <div className={styles.ratingStarsRow} aria-hidden="true">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star
+                        key={i}
+                        size={16}
+                        className={
+                          i < Math.round(averageRating)
+                            ? styles.starGold
+                            : undefined
+                        }
+                      />
+                    ))}
+                  </div>
+                  <p className={styles.reviewDate}>
+                    Dựa trên {reviews.length} đánh giá thực tế
                   </p>
-                </article>
-              ))}
+                </div>
+              </div>
+            ) : null}
+
+            {reviews.length === 0 && !loading ? (
+              <div className={styles.reviewEmptyCard}>
+                <span className={styles.reviewEmptyIcon} aria-hidden="true">
+                  <Star size={20} />
+                </span>
+                <p className={styles.reviewEmptyTitle}>
+                  Chưa có đánh giá cho sản phẩm này
+                </p>
+                <p className={styles.reviewEmptySub}>
+                  Hãy đặt mua và chia sẻ cảm nhận về độ tươi ngon để giúp khách
+                  hàng khác chọn lựa dễ dàng hơn nhé.
+                </p>
+              </div>
+            ) : (
+              <div className={styles.reviewList}>
+                {filteredReviews.map((review) => (
+                  <article key={review.reviewId} className={styles.reviewCard}>
+                    <div className={styles.reviewTop}>
+                      <div className={styles.reviewerBlock}>
+                        {review.userImageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={review.userImageUrl}
+                            alt={review.userName}
+                            className={styles.avatar}
+                          />
+                        ) : (
+                          <div className={styles.reviewAvatarFallback}>
+                            {review.userName.slice(0, 1).toUpperCase()}
+                          </div>
+                        )}
+                        <div>
+                          <p className={styles.reviewerName}>
+                            {review.userName}
+                          </p>
+                          <p className={styles.reviewDate}>
+                            {new Date(review.createdAt).toLocaleDateString(
+                              "vi-VN",
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      <div className={styles.reviewStars}>
+                        {buildStars(
+                          Math.max(0, Math.min(5, Math.round(review.rating))),
+                        )}
+                      </div>
+                    </div>
+                    <p className={styles.reviewComment}>
+                      {review.comment ?? "Không có nội dung đánh giá."}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section>
+            <div className={styles.sectionHeader}>
+              <h3 className={styles.sectionTitle}>Sản phẩm tương tự</h3>
             </div>
-            <button style={styles.moreReviewBtn}>Xem thêm đánh giá</button>
+            {!loading && relatedProducts.length === 0 ? (
+              <div className={styles.emptyCard}>Chưa có sản phẩm tương tự.</div>
+            ) : (
+              <div className={styles.similarList}>
+                {relatedProducts.slice(0, 4).map((item) => {
+                  const snippet = splitPhotoCredits(item.description).body;
+                  const unit = item.unit?.trim() || null;
+                  return (
+                    <Link
+                      key={item.productId}
+                      href={scope ? commerceHref(`/product-detail/${item.productId}`, storeId, scope) : `/product-detail/${item.productId}`}
+                      className={styles.similarLink}
+                    >
+                      <article className={styles.similarCard}>
+                        <div className={styles.similarImage}>
+                          <StorefrontArt
+                            name={item.name}
+                            imageUrl={item.imageUrl}
+                          />
+                          <span className={styles.similarCategoryBadge}>
+                            {item.categoryName ?? "Nông sản"}
+                          </span>
+                        </div>
+                        <div className={styles.similarCopy}>
+                          <div className={styles.similarTitleRow}>
+                            <p className={styles.similarName}>{item.name}</p>
+                            {unit ? (
+                              <span className={styles.similarUnitBadge}>
+                                {unit}
+                              </span>
+                            ) : null}
+                          </div>
+                          {snippet ? (
+                            <p className={styles.similarSnippet}>{snippet}</p>
+                          ) : null}
+                          <div className={styles.similarFooter}>
+                            <div className={styles.similarPriceRow}>
+                              <p className={styles.similarPrice}>
+                                {formatPrice(item.price)}
+                              </p>
+                              {unit && item.price !== null ? (
+                                <span className={styles.similarUnitText}>
+                                  / {unit}
+                                </span>
+                              ) : null}
+                            </div>
+                            <span className={styles.similarCtaPill}>
+                              <span>Xem sản phẩm</span>
+                              <ChevronRight size={14} aria-hidden="true" />
+                            </span>
+                          </div>
+                        </div>
+                      </article>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
           </section>
         </main>
+
+        {lightboxOpen && heroImage ? (
+          <div
+            className={styles.lightboxOverlay}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Xem ảnh sản phẩm phóng to"
+            onClick={() => setLightboxOpen(false)}
+          >
+            <button
+              type="button"
+              className={styles.lightboxClose}
+              onClick={() => setLightboxOpen(false)}
+              aria-label="Đóng ảnh phóng to"
+            >
+              <X size={22} />
+            </button>
+
+            <div
+              className={styles.lightboxStage}
+              onClick={(event) => event.stopPropagation()}
+            >
+              {productImages.length > 1 ? (
+                <button
+                  type="button"
+                  className={`${styles.lightboxNavBtn} ${styles.lightboxPrev}`}
+                  onClick={() =>
+                    setActiveImageIndex(
+                      (idx) =>
+                        (idx - 1 + productImages.length) % productImages.length,
+                    )
+                  }
+                  aria-label="Ảnh trước"
+                >
+                  <ChevronLeft size={22} />
+                </button>
+              ) : null}
+
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={heroImage}
+                alt={resolvedName ?? "Ảnh sản phẩm"}
+                className={styles.lightboxImage}
+              />
+
+              {productImages.length > 1 ? (
+                <button
+                  type="button"
+                  className={`${styles.lightboxNavBtn} ${styles.lightboxNext}`}
+                  onClick={() =>
+                    setActiveImageIndex((idx) => (idx + 1) % productImages.length)
+                  }
+                  aria-label="Ảnh tiếp theo"
+                >
+                  <ChevronRight size={22} />
+                </button>
+              ) : null}
+            </div>
+
+            <p className={styles.lightboxCaption}>
+              {resolvedName}
+              {productImages.length > 1
+                ? ` (${safeImageIndex + 1}/${productImages.length})`
+                : ""}
+            </p>
+          </div>
+        ) : null}
+
+        {/* Mobile Quick Purchase Options Bottom Sheet (chỉ hiển thị <= 1023px) */}
+        {mobileOptionsSheetOpen && product ? (
+          <>
+            <div
+              className={styles.mobileQuickBackdrop}
+              aria-hidden="true"
+              onClick={() => setMobileOptionsSheetOpen(false)}
+            />
+            <section
+              className={styles.mobileQuickSheet}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Chọn số lượng và hình thức mua"
+            >
+              <div className={styles.mobileQuickHandleWrap} aria-hidden="true">
+                <span className={styles.mobileQuickHandle} />
+              </div>
+              <div className={styles.mobileQuickHeader}>
+                <div className={styles.mobileQuickProduct}>
+                  <div className={styles.mobileQuickThumb}>
+                    <StorefrontArt
+                      name={resolvedName ?? product.name}
+                      imageUrl={heroImage}
+                    />
+                  </div>
+                  <div className={styles.mobileQuickMeta}>
+                    <strong className={styles.mobileQuickName}>
+                      {resolvedName}
+                    </strong>
+                    <span className={styles.mobileQuickPrice}>
+                      {effectiveUnitPrice !== null
+                        ? `${formatPrice(effectiveUnitPrice)}${cleanUnit ? ` / ${cleanUnit}` : ""}`
+                        : resolvedPrice ?? "Liên hệ"}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={styles.mobileQuickClose}
+                  aria-label="Đóng tùy chọn mua hàng"
+                  onClick={() => setMobileOptionsSheetOpen(false)}
+                >
+                  <X size={18} aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className={styles.mobileQuickBody}>
+                <div className={styles.quantityRow}>
+                  <p className={styles.quantityLabel}>Số lượng</p>
+                  <div className={styles.quantityControl}>
+                    <button
+                      type="button"
+                      className={styles.quantityButton}
+                      onClick={() =>
+                        setQuantity((value) => Math.max(1, value - 1))
+                      }
+                      disabled={quantity <= 1}
+                      aria-label="Giảm số lượng"
+                    >
+                      −
+                    </button>
+                    <div className={styles.quantityValue}>{quantity}</div>
+                    <button
+                      type="button"
+                      className={styles.quantityButton}
+                      onClick={() =>
+                        setQuantity((value) =>
+                          Math.min(
+                            value + 1,
+                            Math.max(1, product.inventory.totalAvailable ?? 1),
+                          ),
+                        )
+                      }
+                      disabled={quantity >= product.inventory.totalAvailable}
+                      aria-label="Tăng số lượng"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className={styles.mobileQuickSubBtn}
+                  disabled={actionBusy || !effectiveAvailability.canPurchase}
+                  onClick={() => {
+                    if (!isAuthenticated || !routerUser?.user_id) {
+                      showAuthRequiredToast(
+                        "Vui lòng đăng nhập để đặt lịch mua định kỳ.",
+                      );
+                      return;
+                    }
+                    setMobileOptionsSheetOpen(false);
+                    setPurchaseMode("cart");
+                    setShowSubscriptionModal(true);
+                  }}
+                >
+                  <span className={styles.mobileQuickSubLeft}>
+                    <CalendarCheck2 size={16} aria-hidden="true" />
+                    <span>Đặt giao định kỳ sản phẩm này</span>
+                  </span>
+                  <span className={styles.mobileQuickSubRight}>
+                    <span>Chọn lịch</span>
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </span>
+                </button>
+              </div>
+            </section>
+          </>
+        ) : null}
 
         <SubscriptionModal
           isOpen={showSubscriptionModal}
           productId={productId ?? ""}
           productName={product?.name ?? "Sản phẩm"}
-          price={product?.availablePrice ?? null}
+          price={
+            computeDiscountedPrice(
+              product?.availablePrice ?? null,
+              activePromotion,
+            ) ??
+            product?.availablePrice ??
+            null
+          }
+          unit={cleanUnit}
+          imageUrl={heroImage}
+          quantity={quantity}
           onClose={() => setShowSubscriptionModal(false)}
           onSubmit={handleSubscription}
         />
-
         <GroupPurchaseModal
           isOpen={showGroupPurchaseModal}
           productId={productId ?? ""}
@@ -1389,8 +2103,6 @@ export default function ProductDetail({
           onSubmit={handleGroupPurchase}
           onCreateGroup={handleCreateGroup}
         />
-
-        <NavigationBar />
       </div>
     </div>
   );

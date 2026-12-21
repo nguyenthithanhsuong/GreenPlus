@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import React from "react";
+import React, { useContext } from "react";
+import { BookOpen, Home, LayoutGrid, Package, UserRound } from "lucide-react";
+import { CustomerShellContext } from "../../shared/customer-shell-context";
 import {
   SCREEN_MAX_WIDTH_PX,
   SCREEN_SIDE_PADDING_PX,
@@ -14,7 +16,7 @@ type NavItem = {
   href: string;
 };
 
-const activeColor = "#11A94D";
+const activeColor = "var(--gp-accent-text, var(--gp-client-accent, #087D3E))";
 
 const styles: {
   navBar: React.CSSProperties;
@@ -31,22 +33,23 @@ const styles: {
     zIndex: 1000,
     width: `calc(100% - (${SCREEN_SIDE_PADDING_PX} * 2))`,
     maxWidth: SCREEN_MAX_WIDTH_PX,
-    minHeight: "80px",
-    backgroundColor: "#FFFFFF",
-    borderTop: "1px solid #EAEAEA",
-    borderLeft: "1px solid #EAEAEA",
-    borderRight: "1px solid #EAEAEA",
+    minHeight: "62px",
+    backgroundColor: "var(--gp-surface, #FFFFFF)",
+    borderTop: "1px solid var(--gp-outline, #EAEAEA)",
+    borderLeft: "1px solid var(--gp-outline, #EAEAEA)",
+    borderRight: "1px solid var(--gp-outline, #EAEAEA)",
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
-    padding: "8px 12px calc(8px + env(safe-area-inset-bottom, 0px))",
+    padding: "5px 4px calc(5px + env(safe-area-inset-bottom, 0px))",
     flexShrink: 0,
     boxSizing: "border-box",
   },
   navList: {
     width: "100%",
-    display: "flex",
-    justifyContent: "space-around",
+    display: "grid",
+    gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+    gap: "2px",
     alignItems: "center",
   },
   navItem: {
@@ -54,134 +57,78 @@ const styles: {
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
-    gap: "6px",
-    minWidth: "56px",
-    color: "#4B5563",
-    fontSize: "12px",
-    fontWeight: 500,
+    gap: "3px",
+    minWidth: 0,
+    color: "var(--gp-muted-text, #4B5563)",
+    fontSize: "var(--gp-customer-type-size-9-5)",
+    letterSpacing: "-0.02em",
+    fontWeight: "var(--gp-customer-type-weight-500)",
+    textDecoration: "none",
   },
   iconWrapper: {
-    width: "24px",
-    height: "24px",
+    width: "21px",
+    height: "21px",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
   label: {
-    lineHeight: 1,
+    lineHeight: 1.15,
+    maxWidth: "100%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
   },
 };
 
 const navItems: NavItem[] = [
-  { label: "AI", href: "/ai/chat", icon: <span aria-hidden="true" style={{fontSize:22}}>✦</span> },
   {
     label: "Trang chủ",
     href: "/dashboard",
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        width="24"
-        height="24"
-      >
-        <path d="M3 10.5 12 3l9 7.5" />
-        <path d="M5 10v10h5v-6h4v6h5V10" />
-      </svg>
-    ),
+    icon: <Home size={22} strokeWidth={1.85} aria-hidden="true" />,
   },
   {
-    label: "Danh Mục",
+    label: "Danh mục",
     href: "/category",
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        width="24"
-        height="24"
-      >
-        <path d="M4 6h7" />
-        <path d="M4 12h16" />
-        <path d="M4 18h10" />
-        <circle cx="17" cy="6" r="1.5" fill="currentColor" stroke="none" />
-      </svg>
-    ),
+    icon: <LayoutGrid size={22} strokeWidth={1.85} aria-hidden="true" />,
   },
   {
     label: "Đơn hàng",
     href: "/orders",
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        width="24"
-        height="24"
-      >
-        <path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.5L21 8H6" />
-        <circle cx="10" cy="20" r="1.5" fill="currentColor" stroke="none" />
-        <circle cx="17" cy="20" r="1.5" fill="currentColor" stroke="none" />
-        {/* <rect x="3" y="5" width="18" height="14" rx="2" style={{ transform: "translate(0, -2)", opacity: 0.3 }} /> */}
-      </svg>
-    ),
+    icon: <Package size={22} strokeWidth={1.85} aria-hidden="true" />,
   },
   {
     label: "Green Creator",
     href: "/green-creators",
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        width="24"
-        height="24"
-      >
-        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2m0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z" />
-      </svg>
-    ),
+    icon: <BookOpen size={22} strokeWidth={1.85} aria-hidden="true" />,
   },
   {
     label: "Hồ sơ",
     href: "/profile",
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        width="24"
-        height="24"
-      >
-        <circle cx="12" cy="8" r="3.5" />
-        <path d="M5 20a7 7 0 0 1 14 0" />
-      </svg>
-    ),
+    icon: <UserRound size={22} strokeWidth={1.85} aria-hidden="true" />,
   },
 ];
 
-const NavigationBar = () => {
+const NavigationBar = ({ placement = "fixed", className = "" }: {
+  placement?: "fixed" | "header";
+  className?: string;
+}) => {
   const pathname = usePathname();
+  const inCustomerShell = useContext(CustomerShellContext);
+
+  if (inCustomerShell && placement === "fixed") return null;
 
   return (
-    <nav className="gp-client-nav" aria-label="Điều hướng chính" style={styles.navBar}>
+    <nav className={`gp-client-nav ${className}`} data-placement={placement} aria-label="Điều hướng chính" style={styles.navBar}>
       <div style={styles.navList}>
         {navItems.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive =
+            pathname === item.href ||
+            (item.href === "/category" && (pathname.startsWith("/category-products") || pathname.startsWith("/product-detail/"))) ||
+            (item.href === "/green-creators" && pathname === "/green-upload") ||
+            (item.href === "/profile" && pathname === "/account-security") ||
+            (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
 
           return (
             <Link
@@ -190,14 +137,17 @@ const NavigationBar = () => {
               aria-current={isActive ? "page" : undefined}
               style={{
                 ...styles.navItem,
-                color: isActive ? activeColor : "#4B5563",
-                fontWeight: isActive ? 700 : 500,
+                color: isActive ? activeColor : "var(--gp-muted-text, #4B5563)",
+                backgroundColor: isActive ? "var(--gp-accent-soft, transparent)" : "transparent",
+                borderRadius: "10px",
+                padding: "6px 3px",
+                fontWeight: isActive ? "var(--gp-customer-type-weight-700)" : "var(--gp-customer-type-weight-500)",
               }}
             >
               <div
                 style={{
                   ...styles.iconWrapper,
-                  color: isActive ? activeColor : "#111827",
+                  color: isActive ? activeColor : "var(--gp-on-surface, #111827)",
                 }}
               >
                 {item.icon}

@@ -4,10 +4,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const DEFAULT_URLS = Object.freeze({admin:'http://127.0.0.1:3000',client:'http://127.0.0.1:3001',shipper:'http://127.0.0.1:3002'});
+export const DEFAULT_URLS = Object.freeze({admin:'http://127.0.0.1:3000',manager:'http://127.0.0.1:3001',shipper:'http://127.0.0.1:3002',client:'http://127.0.0.1:3003'});
 const PUBLIC_PATHS = Object.freeze(['/api/health','/login']);
 const AUTH_PATHS = Object.freeze({
   admin:['/api/support/inquiries'],
+  manager:['/api/users','/api/support/inquiries'],
   client:['/api/support/inquiries'],
   shipper:['/api/auth/me','/api/shipper/deliveries','/api/support/inquiries'],
 });
@@ -24,7 +25,7 @@ export function parseArguments(argv){
   for(let i=0;i<argv.length;i++){
     const arg=argv[i];
     if(arg==='--allow-remote'){settings.allowRemote=true;continue;}
-    if(['--admin','--client','--shipper','--report','--timeout-ms'].includes(arg)){
+    if(['--admin','--manager','--client','--shipper','--report','--timeout-ms'].includes(arg)){
       if(!argv[i+1])throw Error(`Missing ${arg} value`);
       const value=argv[++i];
       if(arg==='--report')settings.report=value;
@@ -39,7 +40,7 @@ export function parseArguments(argv){
   if(!settings.report||settings.report.startsWith('-'))throw Error('Invalid report path');
   return settings;
 }
-async function probe(fetchImpl,base,path,expected,timeoutMs){
+async function probe(fetchImpl,base,path,expected,timeoutMs,app){
   const started=performance.now();
   try {
     const response=await fetchImpl(`${base}${path}`,{method:'GET',redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(timeoutMs),headers:{'User-Agent':'GreenPlus-CI-System-Smoke/1.0','Accept':'application/json,text/html'}});
@@ -48,7 +49,7 @@ async function probe(fetchImpl,base,path,expected,timeoutMs){
     let schemaValid=true;
     if(path==='/api/health'&&actual===200){
       const body=await response.json().catch(()=>null);
-      schemaValid=body?.status==='ok';
+      schemaValid=body?.status==='ok' && body?.service===`web-${app}`;
     }
     return {path,status:actual,expected,pass:expected.includes(actual)&&schemaValid,latencyMs:Math.round(performance.now()-started),...(schemaValid?{}:{detail:'Invalid health schema'})};
   } catch (error){
@@ -60,9 +61,9 @@ export async function runSystemSmoke(settings,{fetchImpl=fetch}={}){
   for(const [app,base] of Object.entries(settings.urls)){
     for(const path of PUBLIC_PATHS){
       const expected=path==='/login'?[200,307,308]:[200];
-      checks.push({app,...await probe(fetchImpl,base,path,expected,settings.timeoutMs)});
+      checks.push({app,...await probe(fetchImpl,base,path,expected,settings.timeoutMs,app)});
     }
-    for(const path of AUTH_PATHS[app]??[])checks.push({app,...await probe(fetchImpl,base,path,[401,403],settings.timeoutMs)});
+    for(const path of AUTH_PATHS[app]??[])checks.push({app,...await probe(fetchImpl,base,path,[401,403],settings.timeoutMs,app)});
   }
   return {schemaVersion:1,generatedAt:new Date().toISOString(),mode:settings.allowRemote?'remote-read-only':'local-read-only',total:checks.length,passed:checks.filter(x=>x.pass).length,failed:checks.filter(x=>!x.pass).length,checks};
 }

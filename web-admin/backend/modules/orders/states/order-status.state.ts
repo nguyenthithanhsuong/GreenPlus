@@ -30,7 +30,7 @@ class PreparingOrderState implements OrderStatusState {
 class DeliveringOrderState implements OrderStatusState {
   readonly name = "delivering" as const;
   canTransitionTo(next: OrderStatus): boolean {
-    return next === "completed" || next === "cancelled";
+    return next === "completed";
   }
 }
 

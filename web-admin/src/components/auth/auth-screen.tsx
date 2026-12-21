@@ -1,8 +1,12 @@
 "use client";
 
+import { AuthOptions, OtpField } from "../../../../packages/support-ui/AuthOptions";
+import { needsOtp, loginFeedback } from "../../../../packages/support-ui/auth-feedback.mjs";
+
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useState } from "react";
+import { currentStaffSurface, isStaffRole } from "@/lib/staff-surface";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { Eye, EyeOff } from "lucide-react";
 import { logger } from "@/lib/logger";
@@ -22,7 +26,7 @@ function getAuthCopy(mode: AuthMode) {
         submitLabel: "Đăng nhập",
         toggleLabel: "Tạo tài khoản",
         toggleHref: "/register",
-        routeLabel: "Đăng nhập quản trị",
+        routeLabel: currentStaffSurface === "manager" ? "Đăng nhập quản lý cửa hàng" : "Đăng nhập quản trị nền tảng",
         panelHeadline: "Trang web thương mại thực phẩm GreenPlus",
         panelText:
           "GreenPlus quản lý cơ sở dữ liệu và hệ thống chính của GreenPlus.",
@@ -76,6 +80,8 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpRequired, setOtpRequired] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,9 +97,9 @@ export function AuthScreen({ mode }: AuthScreenProps) {
       const start = Date.now();
 
       if (isLogin) {
-        logger.info("Admin login attempt", { email });
+        logger.info("Admin login attempt");
       } else {
-        logger.info("Admin register attempt", { email, name });
+        logger.info("Admin register attempt");
       }
 
       const response = await fetch(
@@ -103,7 +109,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(
             isLogin
-              ? { email, password }
+              ? { email, password, otp }
               : { name, email, password, confirmPassword },
           ),
         },
@@ -119,13 +125,14 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             : isLogin
               ? "Không thể đăng nhập."
               : "Không thể đăng ký.";
+        if (isLogin && needsOtp(response.status, message)) setOtpRequired(true);
         logger.error(isLogin ? "Admin login failed" : "Admin register failed", {
-          email,
+
           message,
           status: response.status,
           duration_ms,
         });
-        throw new Error(message);
+        throw new Error(loginFeedback(response.status, message));
       }
 
       if (isLogin && typeof data === "object" && data !== null) {
@@ -156,22 +163,22 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           .trim()
           .toLowerCase();
 
-        const allowedRoles = ["admin", "manager", "employee"];
+        const allowedRoles = isStaffRole(roleName) ? [roleName] : [];
 
         if (!allowedRoles.includes(roleName)) {
           logger.warn("Admin login blocked: insufficient role", {
-            email,
+
             roleName,
             duration_ms,
           });
           throw new Error(
-            "Chỉ quản trị viên, quản lý hoặc nhân viên mới có thể truy cập cổng này.",
+            "Vai trò của bạn không được phép truy cập cổng này.",
           );
         }
 
         if (!session || !user) {
           logger.error("Admin login failed: missing session data", {
-            email,
+
             hasSession: !!session,
             hasUser: !!user,
             duration_ms,
@@ -179,7 +186,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           throw new Error("Phản hồi đăng nhập thiếu dữ liệu phiên.");
         }
 
-        logger.info("Admin login success", { email, roleName, duration_ms });
+        logger.info("Admin login success", { roleName, duration_ms });
 
         setAuth(
           { ...session, role_name: roleName },
@@ -199,7 +206,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
         return;
       }
 
-      logger.info("Admin register success", { email, duration_ms });
+      logger.info("Admin register success", { duration_ms });
       setSuccess(
         isLogin ? "Đăng nhập thành công." : "Tài khoản đã được tạo thành công.",
       );
@@ -210,7 +217,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             ? submitError.message
             : String(submitError),
         mode,
-        email,
+
       });
       setSuccess(null);
       setError(
@@ -293,7 +300,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   <input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => { setEmail(e.target.value); setOtpRequired(false); setOtp(""); }}
                     placeholder="Nhập địa chỉ email của bạn"
                     className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
                   />
@@ -307,7 +314,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                     <input
                       type={showPassword ? "text" : "password"}
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => { setPassword(e.target.value); setOtpRequired(false); setOtp(""); }}
                       placeholder="Nhập mật khẩu của bạn"
                       className="w-full rounded-2xl border border-slate-200 px-4 py-3 pr-12 text-sm focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
                     />
@@ -353,6 +360,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   </div>
                 )}
 
+                {isLogin && otpRequired && <OtpField value={otp} onChange={setOtp}/>}
                 <button
                   type="submit"
                   disabled={loading}
@@ -361,6 +369,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   {loading ? "Vui lòng chờ..." : copy.submitLabel}
                 </button>
               </form>
+              {isLogin && <AuthOptions managerOnly={currentStaffSurface === "manager"} allowGoogle={currentStaffSurface === "manager"}/>}
 
               {/* <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-slate-600">

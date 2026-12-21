@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Building2, Package, ShoppingCart, Tag, Warehouse, RefreshCw } from "lucide-react";
 
 type Store = { store_id: string; name: string; status: string };
@@ -9,32 +9,59 @@ export default function StoreOverview() {
   const [selected, setSelected] = useState("");
   const [result, setResult] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(false);
+  const [storesLoading, setStoresLoading] = useState(true);
   const [error, setError] = useState("");
+  const pending = useRef<AbortController | null>(null);
   useEffect(() => {
-    let active = true;
-    void fetch("/api/stores", { cache: "no-store" }).then(async res => {
+    const controller = new AbortController();
+    void fetch("/api/stores", {
+      cache: "no-store",
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]),
+    }).then(async res => {
       const data = await res.json() as { items?: Store[]; error?: string };
       if (!res.ok) throw new Error(data.error || "Không thể tải cửa hàng");
-      if (active) { setStores(data.items ?? []); setSelected(data.items?.[0]?.store_id ?? ""); }
-    }).catch(cause => { if(active)setError(cause instanceof Error ? cause.message : "Không thể tải cửa hàng"); });
-    return () => { active = false; };
+      if (!Array.isArray(data.items)) throw new Error("Dữ liệu cửa hàng không hợp lệ");
+      if (!controller.signal.aborted) { setStores(data.items); setSelected(data.items[0]?.store_id ?? ""); }
+    }).catch(cause => {
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Không thể tải cửa hàng");
+    }).finally(() => {
+      if (!controller.signal.aborted) setStoresLoading(false);
+    });
+    return () => controller.abort();
   }, []);
   const reload = useCallback(async () => {
     if(!selected){setResult(null);return;}
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
     setLoading(true);
+    setError("");
+    setResult(null);
     try {
-      const res = await fetch(`/api/platform/dashboard/stores?storeId=${encodeURIComponent(selected)}`, { cache: "no-store" });
+      const res = await fetch(`/api/platform/dashboard/stores?storeId=${encodeURIComponent(selected)}`, {
+        cache: "no-store",
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]),
+      });
       const data = await res.json() as Overview & { error?: string };
       if(!res.ok)throw new Error(data.error || "Không thể tải thống kê");
-      setResult(data);setError("");
-    } catch(cause){setError(cause instanceof Error ? cause.message : "Không thể tải thống kê");setResult(null);}
-    finally{setLoading(false);}
+      if (data.store?.store_id !== selected) throw new Error("Dữ liệu thống kê không khớp cửa hàng");
+      if (!controller.signal.aborted) setResult(data);
+    } catch(cause){
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Không thể tải thống kê");
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
   },[selected]);
   useEffect(() => {
     void reload();
     const changed = () => { if (document.visibilityState === "visible") void reload(); };
     window.addEventListener("greenplus:data-updated", changed);
-    return () => window.removeEventListener("greenplus:data-updated", changed);
+    window.addEventListener("greenplus:refresh-dashboard", changed);
+    return () => {
+      pending.current?.abort();
+      window.removeEventListener("greenplus:data-updated", changed);
+      window.removeEventListener("greenplus:refresh-dashboard", changed);
+    };
   }, [reload]);
   return <div className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5">
@@ -46,7 +73,9 @@ export default function StoreOverview() {
       <button type="button" onClick={()=>void reload()} disabled={!selected||loading} className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 px-4 py-2.5 text-sm font-semibold text-emerald-700 disabled:opacity-50"><RefreshCw size={17}/>Làm mới</button>
     </div>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
-    {result && <><div className="flex items-center gap-3 text-emerald-800"><Building2/><h2 className="text-lg font-bold">{result.store.name}</h2></div>
+    {(storesLoading || loading) && <p role="status">Đang tải dữ liệu cửa hàng…</p>}
+    {!storesLoading && !error && stores.length === 0 && <p>Chưa có cửa hàng.</p>}
+    {result?.store.store_id === selected && <><div className="flex items-center gap-3 text-emerald-800"><Building2/><h2 className="text-lg font-bold">{result.store.name}</h2></div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           { title: "Sản phẩm", value: result.stats.products, Icon: Package },

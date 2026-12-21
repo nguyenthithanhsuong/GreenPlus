@@ -9,7 +9,7 @@ import { deflateRawSync } from 'node:zlib';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const excludedDirs = new Set([
-  '.git', '.next', '.turbo', '.cache', 'node_modules', 'artifacts', '.vercel',
+  '.git', '.next', '.turbo', '.cache', '.greenplus', 'logs', 'node_modules', 'artifacts', '.vercel',
   'playwright-report', 'test-results', 'coverage', '.nyc_output', 'dist', 'out',
   '.gradle', '.dart_tool', 'build', '__pycache__', '.pytest_cache', '.idea', '.vscode', '.temp',
 ]);

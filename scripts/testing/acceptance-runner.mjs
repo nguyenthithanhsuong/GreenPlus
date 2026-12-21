@@ -56,7 +56,7 @@ export async function main(argv=process.argv.slice(2)){
   steps.push(run('Python AI unit tests',py,['-m','pytest','-q','services/ai-assist/tests'],{timeout:90000,available:!process.env.GREENPLUS_SKIP_PYTHON,env:{PYTHONPATH:resolve(root,'services/ai-assist')}}));
  }
  if(options.full){
-  for(const app of ['web-admin','web-client','web-shipper']){
+  for(const app of ['web-admin','web-manager','web-client','web-shipper']){
    const installed=existsSync(resolve(root,'node_modules/typescript/bin/tsc'))&&existsSync(resolve(root,'node_modules/eslint/bin/eslint.js'))&&existsSync(resolve(root,'node_modules/next/dist/bin/next'));
    steps.push(run(`${app}: ESLint`,node,[resolve(root,'node_modules/eslint/bin/eslint.js')],{cwd:resolve(root,app),available:installed,timeout:180000}));
    steps.push(run(`${app}: TypeScript`,node,[resolve(root,'node_modules/typescript/bin/tsc'),'--noEmit'],{cwd:resolve(root,app),available:installed,timeout:180000}));
@@ -65,7 +65,7 @@ export async function main(argv=process.argv.slice(2)){
  }
  if(options.browser){
   const installed=existsSync(resolve(root,'node_modules/@playwright/test/cli.js'));
-  for(const app of ['admin','client','shipper']){
+  for(const app of ['admin','manager','client','shipper']){
    steps.push(run(`${app}: Browser Playwright E2E`,node,[resolve(root,'node_modules/@playwright/test/cli.js'),'test','--config=playwright.ci.config.mts'],{available:installed,timeout:360000,env:{GREENPLUS_E2E_APP:app}}));
   }
  }

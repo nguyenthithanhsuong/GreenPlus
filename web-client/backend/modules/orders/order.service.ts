@@ -41,14 +41,6 @@ const VALID_SHIPPING_STATUS = new Set<ShippingStatus>([
 export class OrderService {
   private readonly repository = new OrderRepository();
 
-  private isLegacyPaymentStatusConstraintError(error: unknown): boolean {
-    if (!(error instanceof Error)) {
-      return false;
-    }
-
-    return /payments_status_check/i.test(error.message);
-  }
-
   private normalizePaymentStatus(value: string | null): PaymentStatus {
     const lower = (value ?? "unknown").toLowerCase() as PaymentStatus;
     return VALID_PAYMENT_STATUS.has(lower) ? lower : "unknown";
@@ -125,9 +117,39 @@ export class OrderService {
     }
 
     const imageMap = new Map<string, string[]>();
+    const previewItemsMap = new Map<
+      string,
+      Array<{
+        product_id: string;
+        product_name: string | null;
+        image_url: string | null;
+        quantity: number;
+        price: number;
+      }>
+    >();
+    const itemCountMap = new Map<string, number>();
+
     imageRows.forEach((row) => {
       const orderId = String(row.order_id);
       const imageUrl = readRelationValue<string>(row.products, "image_url");
+      const productName = readRelationValue<string>(row.products, "name");
+
+      itemCountMap.set(orderId, (itemCountMap.get(orderId) ?? 0) + 1);
+
+      const currentItems = previewItemsMap.get(orderId) ?? [];
+      if (currentItems.length < 3) {
+        previewItemsMap.set(orderId, [
+          ...currentItems,
+          {
+            product_id: String(row.product_id),
+            product_name: productName,
+            image_url: imageUrl,
+            quantity: Number(row.quantity ?? 1),
+            price: Number(row.price ?? 0),
+          },
+        ]);
+      }
+
       if (!imageUrl) {
         return;
       }
@@ -143,6 +165,8 @@ export class OrderService {
     return rows.map((row) => ({
       ...this.mapOrderSummary(statusStrategy, row),
       preview_images: imageMap.get(row.order_id) ?? [],
+      preview_items: previewItemsMap.get(row.order_id) ?? [],
+      item_count: itemCountMap.get(row.order_id) ?? 0,
     }));
   }
 
@@ -457,6 +481,7 @@ export class OrderService {
     if (!VALID_PAYMENT_METHOD.has(paymentMethod)) {
       throw new AppError("paymentMethod is invalid", 400);
     }
+    if (paymentMethod !== "cod") throw new AppError("Hiện chỉ hỗ trợ COD", 422);
 
     try {
       return await this.repository.checkoutCart({
@@ -492,76 +517,10 @@ export class OrderService {
       throw new AppError("orderId is required", 400);
     }
 
-    let order: Awaited<ReturnType<OrderRepository["findOrderById"]>> = null;
-    try {
-      order = await this.repository.findOrderById(
-        input.orderId.trim(),
-        input.storeId,
-      );
-    } catch (error) {
-      throw new AppError(
-        error instanceof Error ? error.message : "Failed to load order",
-        500,
-      );
+    if (input.note !== undefined && (typeof input.note !== "string" || input.note.length > 500)) {
+      throw new AppError("Invalid cancellation note",400);
     }
-
-    if (!order) {
-      throw new AppError("Order not found", 404);
-    }
-
-    if (order.user_id !== input.userId.trim()) {
-      throw new AppError("Access denied for this order", 403);
-    }
-
-    const state = createOrderState(order.status);
-    if (!state.canCancel()) {
-      throw new AppError(
-        "Cancellation failed: only pending or confirmed orders can be cancelled",
-        400,
-      );
-    }
-
-    try {
-      await this.repository.updateOrderStatus(
-        order.order_id,
-        input.storeId,
-        "cancelled",
-      );
-
-      try {
-        await this.repository.updatePaymentStatus({
-          orderId: order.order_id,
-          storeId: input.storeId,
-          status: "cancelled",
-          transactionId: null,
-          paymentDate: null,
-        });
-      } catch (paymentUpdateError) {
-        if (!this.isLegacyPaymentStatusConstraintError(paymentUpdateError)) {
-          throw paymentUpdateError;
-        }
-
-        await this.repository.updatePaymentStatus({
-          orderId: order.order_id,
-          storeId: input.storeId,
-          status: "failed",
-          transactionId: null,
-          paymentDate: null,
-        });
-      }
-    } catch (error) {
-      throw new AppError(
-        error instanceof Error ? error.message : "Failed to cancel order",
-        500,
-      );
-    }
-
-    return {
-      order_id: order.order_id,
-      status: "cancelled",
-      payment_status: "cancelled",
-      message: "Cancellation Successful",
-    };
+    return this.repository.cancelReservedOrder({...input,note:input.note ?? ""});
   }
 
   async confirmPayment(input: ConfirmPaymentInput): Promise<{
@@ -631,131 +590,40 @@ export class OrderService {
       };
     }
 
-    if (paymentStatus === "cancelled") {
-      throw new AppError("Payment was cancelled for this order", 400);
-    }
-
-    const nextOrderStatus: OrderStatus =
-      order.status === "pending" ? "confirmed" : order.status;
-
-    try {
-      if (order.status === "pending") {
-        await this.repository.updateOrderStatus(
-          order.order_id,
-          input.storeId,
-          nextOrderStatus,
-        );
-      }
-
-      await this.repository.updatePaymentStatus({
-        orderId: order.order_id,
-        storeId: input.storeId,
-        status: "paid",
-        transactionId: null,
-        paymentDate: new Date().toISOString(),
-      });
-    } catch (error) {
-      throw new AppError(
-        error instanceof Error ? error.message : "Failed to confirm payment",
-        500,
-      );
-    }
-
-    return {
-      order_id: order.order_id,
-      status: nextOrderStatus,
-      payment_status: "paid",
-      message: "Payment confirmed successfully",
-    };
+    throw new AppError("Payment must be verified by the payment provider or authorized COD settlement",409);
   }
 
-  async updateOrder(
-    input: UpdateOrderInput,
-  ): Promise<{ order_id: string; message: string }> {
-    if (!input.userId.trim()) {
-      throw new AppError("userId is required", 400);
+  // Address and fee are frozen at checkout until repricing/payment adjustment
+  // can be performed atomically. Customer can still update an order note.
+  async updateOrder(input: UpdateOrderInput): Promise<{ order_id: string; message: string }> {
+    const userId = input.userId.trim();
+    const orderId = input.orderId.trim();
+    if (!userId || !orderId || !input.storeId.trim()) {
+      throw new AppError("Order, customer and store are required", 400);
     }
-
-    if (!input.orderId.trim()) {
-      throw new AppError("orderId is required", 400);
-    }
-
-    let order: Awaited<ReturnType<OrderRepository["findOrderById"]>> = null;
-    try {
-      order = await this.repository.findOrderById(
-        input.orderId.trim(),
-        input.storeId,
-      );
-    } catch (error) {
-      throw new AppError(
-        error instanceof Error ? error.message : "Failed to load order",
-        500,
-      );
-    }
-
-    if (!order) {
+    const order = await this.repository.findOrderById(orderId, input.storeId);
+    if (!order || order.user_id !== userId || order.store_id !== input.storeId) {
       throw new AppError("Order not found", 404);
     }
-
-    if (order.user_id !== input.userId.trim()) {
-      throw new AppError("Access denied for this order", 403);
+    if (!createOrderState(order.status).canCancel()) {
+      throw new AppError("Order can no longer be updated", 409);
     }
-
-    const state = createOrderState(order.status);
-    if (!state.canCancel()) {
-      throw new AppError(
-        "Update failed: only pending or confirmed orders can be updated",
-        400,
-      );
+    if ((input.deliveryAddress !== undefined &&
+         (typeof input.deliveryAddress !== "string" || input.deliveryAddress.trim() !== order.delivery_address)) ||
+        (input.deliveryFee !== undefined &&
+         (typeof input.deliveryFee !== "number" || !Number.isFinite(input.deliveryFee) || input.deliveryFee !== Number(order.delivery_fee))) ||
+        input.deliveryLatitude !== undefined || input.deliveryLongitude !== undefined) {
+      throw new AppError("Delivery address and fee cannot be changed after checkout", 409);
     }
-
-    const hasDeliveryAddress =
-      typeof input.deliveryAddress === "string" &&
-      input.deliveryAddress.trim().length > 0;
-    const hasDeliveryFee = typeof input.deliveryFee === "number";
-    const hasNote = typeof input.note !== "undefined";
-
-    if (!hasDeliveryAddress && !hasDeliveryFee && !hasNote) {
-      throw new AppError("At least one field to update is required", 400);
+    if (typeof input.note !== "string" || input.note.length > 2000) {
+      throw new AppError("A valid note (max 2000 characters) is required", 400);
     }
-
-    const normalizedDeliveryFee = hasDeliveryFee
-      ? Number(input.deliveryFee)
-      : undefined;
-    if (
-      typeof normalizedDeliveryFee === "number" &&
-      (!Number.isFinite(normalizedDeliveryFee) || normalizedDeliveryFee < 0)
-    ) {
-      throw new AppError("deliveryFee must be >= 0", 400);
-    }
-
-    try {
-      await this.repository.updateOrderFields({
-        orderId: order.order_id,
-        storeId: input.storeId,
-        deliveryAddress: hasDeliveryAddress
-          ? input.deliveryAddress?.trim()
-          : undefined,
-        deliveryLatitude: hasDeliveryAddress
-          ? input.deliveryLatitude
-          : undefined,
-        deliveryLongitude: hasDeliveryAddress
-          ? input.deliveryLongitude
-          : undefined,
-        deliveryFee: normalizedDeliveryFee,
-        note: hasNote ? (input.note ?? "").trim() || null : undefined,
-      });
-    } catch (error) {
-      throw new AppError(
-        error instanceof Error ? error.message : "Failed to update order",
-        500,
-      );
-    }
-
-    return {
-      order_id: order.order_id,
-      message: "Order updated successfully",
-    };
+    const updated = await this.repository.updateOrderFields({
+      orderId, storeId: input.storeId, userId,
+      expectedStatus: order.status, note: input.note.trim() || null,
+    });
+    if (!updated) throw new AppError("Order changed; please reload", 409);
+    return { order_id: orderId, message: "Order updated successfully" };
   }
 }
 

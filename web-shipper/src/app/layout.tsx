@@ -1,9 +1,12 @@
 import PwaRegister from "./PwaRegister";
 import type { Metadata } from "next";
+import { GeistSans } from "geist/font/sans";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import "../../../packages/support-ui/theme.css";
-import ThemePreferences from "../../../packages/support-ui/ThemePreferences";
+import "../frontend/shared/shipper-tokens.css";
+import ShipperAppearance from "../frontend/shared/ShipperAppearance";
+import ShipperThemeBootstrap from "../frontend/shared/ShipperThemeBootstrap";
 
 export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
@@ -13,7 +16,7 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     title: "GreenPlus Shipper",
   },
-  icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },
+  icons: { apple: "/icons/icon-192.png" },
   title: "GreenPlus - Web Shipper",
   description: "Shipper mobile dashboard for GreenPlus",
 };
@@ -24,11 +27,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi">
-      <body>
-        <PwaRegister />
-        {children}
-        <ThemePreferences />
+    <html lang="vi" suppressHydrationWarning>
+      <head>
+        <ShipperThemeBootstrap />
+      </head>
+      <body className={GeistSans.variable}>
+        <PwaRegister>{children}</PwaRegister>
+        <ShipperAppearance />
       </body>
     </html>
   );

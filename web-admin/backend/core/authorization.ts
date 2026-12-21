@@ -1,5 +1,6 @@
-import { createServiceRoleSupabaseClient } from "./supabase";
+import { controlPlaneDb } from "./identity-db";
 import { AppError } from "./errors";
+import { hasPlatformMembership, requirePlatformMembership } from "./platform-membership";
 
 type RoleRow = Record<string, unknown> & {
   role_id?: string;
@@ -70,6 +71,8 @@ const PERMISSION_KEYS = [
   "reports.business_view",
   "reports.customer_analytics",
   "reports.finance",
+
+  "audit.read",
 ];
 
 const FLAG_TO_PERMISSIONS: Record<string, string[]> = {
@@ -125,6 +128,8 @@ const FLAG_TO_PERMISSIONS: Record<string, string[]> = {
     "reports.business_view",
     "reports.customer_analytics",
     "reports.finance",
+
+    "audit.read",
   ],
   is_employee: [
     "auth.login",
@@ -150,7 +155,7 @@ export async function getRoleRow(
   roleId: string | null,
 ): Promise<RoleRow | null> {
   if (!roleId) return null;
-  const supabase = createServiceRoleSupabaseClient();
+  const supabase = controlPlaneDb();
   const { data, error } = await supabase
     .from("roles")
     .select("*")
@@ -174,7 +179,7 @@ export async function getPermissionsForRole(roleRow: RoleRow | null) {
   }
 
   try {
-    const supabase = createServiceRoleSupabaseClient();
+    const supabase = controlPlaneDb();
     const { data, error } = await supabase
       .from("role_permissions")
       .select("permissions(key)")
@@ -197,7 +202,7 @@ export async function getPermissionsForRole(roleRow: RoleRow | null) {
 }
 
 export async function getPermissionsForUser(userId: string) {
-  const supabase = createServiceRoleSupabaseClient();
+  const supabase = controlPlaneDb();
   const { data, error } = await supabase
     .from("users")
     .select("role_id")
@@ -215,7 +220,7 @@ export async function hasPermissionForUser(
   permissionKey: string,
 ) {
   if (!userId) return false;
-  const supabase = createServiceRoleSupabaseClient();
+  const supabase = controlPlaneDb();
   const { data, error } = await supabase
     .from("users")
     .select("role_id")
@@ -226,7 +231,7 @@ export async function hasPermissionForUser(
   const roleId = data?.role_id ?? null;
   const roleRow = await getRoleRow(roleId);
   if (!roleRow) return false;
-  if (roleRow.is_admin === true || roleRow.is_admin === 1) return true;
+  if (roleRow.is_admin === true || roleRow.is_admin === 1) return hasPlatformMembership(userId);
 
   const perms = await getPermissionsForRole(roleRow);
   return perms.includes(permissionKey);
@@ -245,7 +250,7 @@ export async function requireStorePermissionForUser(
   storeId: string,
   permissionKey: string,
 ) {
-  const supabase = createServiceRoleSupabaseClient();
+  const supabase = controlPlaneDb();
   const { data: membership, error } = await supabase
     .from("store_members")
     .select("role_id")
@@ -258,20 +263,7 @@ export async function requireStorePermissionForUser(
     throw new AppError("Failed to read store membership: " + error.message);
   }
   if (!membership) {
-    const { data: platformAdmin, error: adminError } = await supabase
-      .from("platform_admins")
-      .select("user_id")
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    if (adminError) {
-      throw new AppError(
-        "Failed to read platform admin membership: " + adminError.message,
-      );
-    }
-    if (!platformAdmin) {
-      throw new AppError("Forbidden", 403);
-    }
+    await requirePlatformMembership(userId);
     return;
   }
 

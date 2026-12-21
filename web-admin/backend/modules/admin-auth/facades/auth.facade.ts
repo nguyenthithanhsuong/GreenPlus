@@ -1,5 +1,9 @@
+import { enforceTotp } from "../../../../../packages/supabase-shared/src/account-actions.mjs";
+import { consumeLoginAttempt, registerSession } from "../../../../../packages/supabase-shared/src/account-security.mjs";
+import { identityDb as supabaseServer } from "../../../core/identity-db";
 import { createHmac, randomUUID } from "crypto";
 import { AppError } from "../../../core/errors";
+import { requirePlatformMembership } from "../../../core/platform-membership";
 import { AuthAuditObserver, AuthSubject } from "../observers/auth.observer";
 import { AuthRepository } from "../auth.repository";
 import { createAccountState } from "../states/account.state";
@@ -126,7 +130,7 @@ export class AuthFacade {
     };
   }
 
-  async signIn(input: SignInInput): Promise<{
+  async signIn(input: SignInInput, isAllowedRole?: (role: string) => boolean): Promise<{
     session: SessionInfo;
     user: Record<string, unknown>;
     role_name: string | null;
@@ -145,9 +149,10 @@ export class AuthFacade {
       throw new AppError("Invalid email format", 400);
     }
 
+    try { await consumeLoginAttempt(supabaseServer,email); } catch(error) { throw new AppError("Login unavailable or rate limited",Number((error as {status?:number}).status)||503); }
     const user = await this.repository.findUserByEmail(email);
     if (!user) {
-      throw new AppError("Account not found", 404);
+      throw new AppError("Invalid credentials", 401);
     }
     let isValidPassword = false;
 
@@ -165,7 +170,7 @@ export class AuthFacade {
     }
 
     if (!isValidPassword) {
-      throw new AppError("Invalid credentials", 400);
+      throw new AppError("Invalid credentials", 401);
     }
 
     this.ensureActiveStatus(user.status);
@@ -178,6 +183,9 @@ export class AuthFacade {
     };
 
     const roleName = await this.repository.findRoleNameById(user.role_id);
+    if (!roleName || !["admin","manager","employee","shipper"].includes(roleName.toLowerCase())) throw new AppError("Invalid credentials",401);
+    if (isAllowedRole && !isAllowedRole(roleName.toLowerCase())) throw new AppError("This role cannot access this portal", 403);
+    if (roleName.toLowerCase() === "admin") await requirePlatformMembership(user.user_id);
     session.access_token = this.createAccessToken({
       userId: user.user_id,
       email: user.email,
@@ -186,6 +194,8 @@ export class AuthFacade {
       loginTime: session.login_time,
     });
 
+    try { await enforceTotp(supabaseServer,user.user_id,roleName!.toLowerCase(),input.otp); } catch(error) { throw new AppError(error instanceof Error?error.message:"MFA unavailable",Number((error as {status?:number}).status)||503); }
+    await registerSession(supabaseServer,session.access_token!,user.user_id,roleName.toLowerCase()==="shipper"?"shipper":"admin",28800);
     await this.authSubject.notify({
       type: "sign_in_succeeded",
       userId: user.user_id,
@@ -245,6 +255,8 @@ export class AuthFacade {
       throw new AppError("Invalid phone format", 400);
     }
 
+    const current = await this.repository.findUserById(input.userId);
+    if(!current || current.email.toLowerCase() !== input.email.trim().toLowerCase()) throw new AppError("Email change requires verified ownership",403);
     const updated = await this.repository.updateProfile({
       userId: input.userId,
       name: input.name.trim(),

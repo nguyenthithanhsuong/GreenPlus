@@ -10,7 +10,7 @@ test('Manager/Admin listing includes soft-deleted records; chatbot listing conti
   assert.match(service,/if \(!includeArchived\) query = query\.is\("deleted_at", null\)/);
   assert.match(service,/if \(onlyEnabled\) query = query\.eq\("enabled", true\)/);
   assert.match(service,/\.eq\("store_id", storeId\)/);
-  assert.match(service,/\.select\("id,store_id,question,answer,audience,enabled,review_status,reviewed_at,updated_at,deleted_at"\)/);
+  assert.match(service,/\.select\("id,store_id,question,answer,audience,enabled,review_status,reviewed_at,updated_at,deleted_at,guest_visible"\)/);
 });
 
 test('Import identifies store-scoped duplicate location including archived unique keys',()=>{

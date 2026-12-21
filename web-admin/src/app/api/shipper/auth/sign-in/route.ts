@@ -22,6 +22,7 @@ export async function POST(request: Request) {
     const result = await authFacade.signIn({
       email: data.email,
       password: data.password,
+      otp: typeof data.otp === "string" ? data.otp : undefined,
     });
     // Verify the current database role, not only the role_name claim embedded in the session.
     await requireShipper(

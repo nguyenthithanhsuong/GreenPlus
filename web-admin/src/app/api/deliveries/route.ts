@@ -3,7 +3,13 @@ import { NextResponse } from "next/server";
 
 import { AppError } from "../../../../backend/core/errors";
 import { deliveryTrackingFacade } from "../../../../backend/modules/delivery-tracking/facades/delivery-tracking.facade";
-import type { DeliveryStatus } from "../../../../backend/modules/delivery-tracking/delivery-tracking.types";
+import {
+  assignDockerShipper,
+  listDockerDeliveries,
+} from "../../../../backend/modules/delivery-tracking/canonical-delivery-api";
+import type { AssignShipperInput, DeliveryStatus } from "../../../../backend/modules/delivery-tracking/delivery-tracking.types";
+import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
+import { businessBody } from "../../../../../packages/supabase-shared/src/business-api.mjs";
 import { logger } from "@/lib/logger";
 
 const parseDeliveryStatus = (
@@ -25,7 +31,7 @@ const parseDeliveryStatus = (
   throw new AppError("Unsupported delivery status filter", 400);
 };
 
-export const GET = withSentry(async (request: Request) => {
+const onlineGet = withSentry(async (request: Request) => {
   const { searchParams } = new URL(request.url);
   const status = parseDeliveryStatus(searchParams.get("status"));
 
@@ -51,50 +57,61 @@ export const GET = withSentry(async (request: Request) => {
   return NextResponse.json({ items, total: items.length }, { status: 200 });
 });
 
-export const POST = withSentry(async (request: Request) => {
-  const body = (await request.json()) as {
-    orderId?: string;
-    employeeId?: string;
-    note?: string;
-    status?: string;
+const dockerGet = withSentry(async (request: Request) => {
+  const { searchParams } = new URL(request.url);
+  const status = parseDeliveryStatus(searchParams.get("status"));
+  const dateFilter = (value: string | null) => {
+    if (!value) return undefined;
+    const timestamp = Date.parse(`${value}T00:00:00.000Z`);
+    if (Number.isNaN(timestamp))
+      throw new AppError("Date filter must use format YYYY-MM-DD", 400);
+    return new Date(timestamp).toISOString().slice(0, 10);
   };
-
-  logger.info("Assign shipper attempt", {
-    orderId: body.orderId,
-    employeeId: body.employeeId,
+  const fromDate = dateFilter(searchParams.get("fromDate"));
+  const toDate = dateFilter(searchParams.get("toDate"));
+  if (fromDate && toDate && fromDate > toDate)
+    throw new AppError("fromDate must be before or equal to toDate", 400);
+  const items = await listDockerDeliveries(request, {
+    status,
+    fromDate,
+    toDate,
+    employeeId: searchParams.get("employeeId") ?? undefined,
   });
+  return NextResponse.json({ items, total: items.length }, { status: 200 });
+}, { publicRoute: true });
 
-  const start = Date.now();
-
-  const assigned = await deliveryTrackingFacade.assignShipper({
-    orderId: body.orderId ?? "",
-    employeeId: body.employeeId ?? "",
-    note: body.note,
+async function assignmentInput(request: Request): Promise<AssignShipperInput> {
+  if (request.headers.get("origin") !== new URL(request.url).origin) throw new AppError("Invalid origin", 403);
+  const body = await businessBody(request).catch((error: { status?: number }) => {
+    throw new AppError("Invalid assignment request", error.status ?? 400);
   });
+  const id = (value: unknown): value is string =>
+    typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+  if (!id(body.orderId) || !id(body.employeeId) || (body.expectedEmployeeId != null && !id(body.expectedEmployeeId)) ||
+      (body.note !== undefined && (typeof body.note !== "string" || body.note.length > 500)) ||
+      (body.status != null && typeof body.status !== "string"))
+    throw new AppError("Invalid assignment", 400);
+  return {
+    orderId: body.orderId, employeeId: body.employeeId,
+    expectedEmployeeId: body.expectedEmployeeId ?? null,
+    status: parseDeliveryStatus(body.status ?? null), note: body.note,
+  };
+}
 
-  const nextStatus = body.status ? parseDeliveryStatus(body.status) : undefined;
+const onlinePost = withSentry(async (request: Request) =>
+  NextResponse.json(await deliveryTrackingFacade.assignShipper(await assignmentInput(request)), { status: 201 }));
+const dockerPost = withSentry(async (request: Request) =>
+  NextResponse.json(await assignDockerShipper(request, await assignmentInput(request)), { status: 201 }),
+{ publicRoute: true });
 
-  if (nextStatus) {
-    const updated = await deliveryTrackingFacade.updateDeliveryStatus({
-      orderId: assigned.order_id,
-      employeeId: assigned.employee_id ?? undefined,
-      status: nextStatus,
-      note: body.note,
-    });
+const routeContext = { params: Promise.resolve({}) };
 
-    logger.info("Assign shipper and update status success", {
-      orderId: assigned.order_id,
-      status: nextStatus,
-      duration_ms: Date.now() - start,
-    });
+export const GET = (request: Request) =>
+  selectBackend() === "docker-multitenant"
+    ? dockerGet(request, routeContext)
+    : onlineGet(request, routeContext);
 
-    return NextResponse.json(updated, { status: 201 });
-  }
-
-  logger.info("Assign shipper success", {
-    orderId: assigned.order_id,
-    duration_ms: Date.now() - start,
-  });
-
-  return NextResponse.json(assigned, { status: 201 });
-});
+export const POST = (request: Request) =>
+  selectBackend() === "docker-multitenant"
+    ? dockerPost(request, routeContext)
+    : onlinePost(request, routeContext);

@@ -1,17 +1,20 @@
 import { resolve } from "node:path";
-import { config as loadEnv } from "dotenv";
+import { readRootEnv } from "../scripts/lib/root-env.mjs";
 import type { NextConfig } from "next";
 
-// All three Next.js apps use the same ignored root environment files.
-// Local overrides come first; existing OS/Vercel/CI variables retain priority.
-// Do not create workspace .env.local files; Next.js auto-loads those separately.
-loadEnv({ path: resolve(process.cwd(), "../.env.local") });
-loadEnv({ path: resolve(process.cwd(), "../.env") });
+// One application dotenv at repository root. OS/CI/Vercel env wins.
+// Reject workspace/local overrides before Next can use a conflicting config.
+Object.assign(process.env, readRootEnv(resolve(process.cwd(), "..")));
+if (process.env.NODE_ENV === "development" && !process.env.GREENPLUS_ACCOUNT_ORIGIN) process.env.GREENPLUS_ACCOUNT_ORIGIN = "http://localhost:3003";
 
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: resolve(process.cwd(), ".."),
-  reactCompiler: true,
+  reactCompiler: process.env.NODE_ENV !== "development",
+  experimental: {
+    turbopackFileSystemCacheForDev: true,
+    turbopackFileSystemCacheForBuild: true,
+  },
   async headers() {
     return [{
       source: "/sw.js",

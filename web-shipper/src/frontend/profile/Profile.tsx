@@ -1,16 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import CompactThemeSwitch from "../shared/CompactThemeSwitch";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
+import styles from "./Profile.module.css";
 import {
   AlertCircle,
   BadgeCheck,
   CheckCircle2,
   Clock3,
+  ChevronRight,
+  Download,
   Home,
   KeyRound,
-  HelpCircle,
   LoaderCircle,
   LogOut,
   Mail,
@@ -21,13 +32,14 @@ import {
   Truck,
   UserRound,
 } from "lucide-react";
+import AvailabilitySettings from "./AvailabilitySettings";
 import ShipperShell from "../shared/ShipperShell";
 import Modal from "../shared/Modal";
-import InfoRow from "../shared/InfoRow";
 import type { Delivery } from "../../lib/delivery-types";
 
 type Profile = {
   user_id: string;
+  role_name: "admin" | "shipper";
   name: string;
   email: string;
   phone: string | null;
@@ -39,6 +51,13 @@ type Draft = { name: string; phone: string; address: string };
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const verification = useRef<AbortController | null>(null);
+  const savingRef = useRef(false);
+  const logoutRef = useRef(false);
+  const stopDispatchRef = useRef<(() => Promise<boolean>) | null>(null);
+  const registerDispatchStop = useCallback((stop: (() => Promise<boolean>) | null) => {
+    stopDispatchRef.current = stop;
+  }, []);
   const [user, setUser] = useState<Profile | null>(null);
   const [imageFailed, setImageFailed] = useState(false);
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
@@ -104,8 +123,23 @@ export default function ProfileScreen() {
     [router],
   );
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(() => load());
   }, [load]);
+
+  useEffect(() => () => verification.current?.abort(), []);
+
+  function closeEdit() {
+    if (savingRef.current) return;
+    verification.current?.abort();
+    setCheckingAddress(false);
+    setEditing(false);
+  }
+  function closePassword() {
+    if (savingRef.current) return;
+    setChangingPassword(false);
+    setPasswordDraft({ currentPassword: "", newPassword: "", confirm: "" });
+    setFormError("");
+  }
 
   function startEdit() {
     if (!user) return;
@@ -120,11 +154,15 @@ export default function ProfileScreen() {
   }
 
   async function verifyAddress() {
+    verification.current?.abort();
+    const controller = new AbortController();
+    verification.current = controller;
     setCheckingAddress(true);
     setFormError("");
     try {
       const response = await fetch(
         `/api/location?q=${encodeURIComponent(draft.address)}`,
+        { signal: controller.signal },
       );
       const payload = (await response.json()) as {
         items?: Array<{ address: string; latitude: number; longitude: number }>;
@@ -132,24 +170,26 @@ export default function ProfileScreen() {
       };
       if (!response.ok || !payload.items?.length)
         throw new Error(payload.error || "Không xác minh được vị trí");
-      setAddressCheck(payload.items[0]);
+      if (!controller.signal.aborted) setAddressCheck(payload.items[0]);
     } catch (error) {
+      if (controller.signal.aborted) return;
       setAddressCheck(null);
       setFormError(
         error instanceof Error ? error.message : "Không xác minh được địa chỉ",
       );
     } finally {
-      setCheckingAddress(false);
+      if (!controller.signal.aborted) setCheckingAddress(false);
     }
   }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (savingRef.current) return;
     if (draft.address.trim() && !addressCheck) {
       setFormError("Hãy xác minh địa chỉ liên hệ trước khi lưu.");
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setFormError("");
     try {
@@ -170,17 +210,19 @@ export default function ProfileScreen() {
     } catch (e) {
       setFormError(e instanceof Error ? e.message : "Không lưu được hồ sơ");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
 
   async function savePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (savingRef.current) return;
     if (passwordDraft.newPassword !== passwordDraft.confirm) {
       setFormError("Mật khẩu xác nhận chưa khớp.");
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setFormError("");
     try {
@@ -205,15 +247,18 @@ export default function ProfileScreen() {
     } catch (e) {
       setFormError(e instanceof Error ? e.message : "Không đổi được mật khẩu");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
 
   async function logout() {
-    if (signingOut) return;
+    if (logoutRef.current) return;
+    logoutRef.current = true;
     setSigningOut(true);
     try {
-      const response = await fetch("/api/auth/sign-out", { method: "POST" });
+      await stopDispatchRef.current?.();
+      const response = await fetch("/api/auth/sign-out", { method: "POST", signal: AbortSignal.timeout(8000) });
       if (!response.ok)
         throw new Error("Không thể đăng xuất. Vui lòng thử lại.");
       router.replace("/login");
@@ -222,6 +267,7 @@ export default function ProfileScreen() {
       setError(e instanceof Error ? e.message : "Không thể đăng xuất");
       setConfirmLogout(false);
     } finally {
+      logoutRef.current = false;
       setSigningOut(false);
     }
   }
@@ -272,172 +318,182 @@ export default function ProfileScreen() {
           {notice}
         </div>
       )}
-      <section
-        className="gp-card overflow-hidden"
-        aria-label="Tài khoản Shipper"
-      >
-        <div
-          className="h-20 bg-gradient-to-r from-[#115e59] via-[#209968] to-[#51b788]"
-          aria-hidden="true"
-        />
-        <div className="px-4 pb-5">
-          <div className="-mt-9 flex items-end justify-between gap-2">
-            {user?.image_url?.trim() && !imageFailed ? (
-              <Image unoptimized width={74} height={74}
-                src={user.image_url}
-                alt={`Ảnh đại diện của ${user.name}`}
-                onError={() => setImageFailed(true)}
-                className="h-[74px] w-[74px] shrink-0 rounded-full border-4 border-white bg-[#dcf5e5] object-cover"
-              />
-            ) : (
-              <div className="flex h-[74px] w-[74px] shrink-0 items-center justify-center rounded-full border-4 border-white bg-[#dcf5e5] text-2xl font-extrabold text-emerald-800">
-                {initials}
+      <div className={styles.layout} data-shipper-profile>
+        <div className={styles.column}>
+          <section className={styles.card} aria-label="Tài khoản Shipper">
+            <div className={styles.identity}>
+              {user?.image_url?.trim() && !imageFailed ? (
+                <Image
+                  unoptimized
+                  width={64}
+                  height={64}
+                  src={user.image_url}
+                  alt={"Ảnh đại diện của " + user.name}
+                  onError={() => setImageFailed(true)}
+                  className={styles.avatar}
+                />
+              ) : (
+                <div className={styles.avatar} aria-hidden="true">
+                  {initials}
+                </div>
+              )}
+              <div className={styles.identityText}>
+                <h2>
+                  {user?.name ||
+                    (loading ? "Đang tải hồ sơ…" : "Shipper GreenPlus")}
+                </h2>
+                <p>
+                  {user?.role_name === "admin"
+                    ? "Admin · Chỉ xem giao diện"
+                    : "Nhân viên giao hàng GreenPlus"}
+                </p>
+                {user && (
+                  <span className={styles.accountStatus}>
+                    <BadgeCheck size={15} aria-hidden="true" />
+                    {user.status === "active"
+                      ? "Tài khoản đang hoạt động"
+                      : "Tài khoản: " + user.status}
+                  </span>
+                )}
               </div>
-            )}
-            <span className="gp-status gp-status-success mb-1">
-              <BadgeCheck size={14} />
-              {user?.status === "active"
-                ? "Đang hoạt động"
-                : loading
-                  ? "Đang xác minh"
-                  : "Shipper"}
-            </span>
-          </div>
-          <h2 className="mt-2 text-xl font-extrabold text-slate-800">
-            {user?.name || (loading ? "Đang tải..." : "Shipper GreenPlus")}
-          </h2>
-          <p className="gp-muted mt-1 flex items-center gap-2">
-            <Truck size={15} /> Nhân viên giao hàng GreenPlus
-          </p>
-          <button
-            type="button"
-            onClick={startEdit}
-            disabled={!user}
-            className="gp-primary-button mt-4 w-full"
-          >
-            <Pencil size={16} /> Chỉnh sửa hồ sơ
-          </button>
-        </div>
-      </section>
-
-      <div
-        className="mt-4 grid grid-cols-3 gap-2"
-        aria-label="Thống kê đơn được phân công"
-      >
-        {[
-          {
-            label: "Chờ lấy",
-            value: pending,
-            icon: Clock3,
-            tone: "text-amber-700 bg-amber-50",
-          },
-          {
-            label: "Đang giao",
-            value: inProgress,
-            icon: Truck,
-            tone: "text-blue-700 bg-blue-50",
-          },
-          {
-            label: "Đã giao",
-            value: completed,
-            icon: CheckCircle2,
-            tone: "text-emerald-700 bg-emerald-50",
-          },
-        ].map(({ label, value, icon: Icon, tone }) => (
-          <div key={label} className="gp-card min-w-0 p-3 text-center">
-            <span className={`mx-auto inline-flex rounded-xl p-2 ${tone}`}>
-              <Icon size={17} />
-            </span>
-            <p className="mt-2 text-lg font-extrabold tabular-nums">
-              {loading ? "—" : value}
+            </div>
+            <button
+              type="button"
+              onClick={startEdit}
+              disabled={!user || user.role_name === "admin"}
+              className={styles.editButton}
+            >
+              <Pencil size={17} aria-hidden="true" /> Chỉnh sửa hồ sơ
+            </button>
+            <div
+              className={styles.stats}
+              aria-label="Thống kê đơn được phân công"
+            >
+              {[
+                {
+                  label: "Chờ lấy",
+                  value: pending,
+                  icon: Clock3,
+                  tab: "assigned",
+                },
+                {
+                  label: "Đang thực hiện",
+                  value: inProgress,
+                  icon: Truck,
+                  tab: "in_progress",
+                },
+                {
+                  label: "Đã giao",
+                  value: completed,
+                  icon: CheckCircle2,
+                  tab: "delivered",
+                },
+              ].map(({ label, value, icon: Icon, tab }) => (
+                <Link key={tab} href={"/?tab=" + tab} className={styles.stat}>
+                  <Icon size={17} aria-hidden="true" />
+                  <strong>{loading ? "—" : value}</strong>
+                  <span>{label}</span>
+                </Link>
+              ))}
+            </div>
+            <p className={styles.caption}>
+              Trong tối đa 100 đơn được tải gần nhất.
             </p>
-            <p className="mt-1 text-[11px] text-slate-500">{label}</p>
-          </div>
-        ))}
+          </section>
+          {user?.role_name === "shipper" && <AvailabilitySettings registerStop={registerDispatchStop} />}
+          <section className={styles.card} aria-label="Thông tin cá nhân">
+            <h2 className={styles.sectionTitle}>
+              <UserRound size={19} aria-hidden="true" /> Thông tin cá nhân
+            </h2>
+            <dl className={styles.info}>
+              {[
+                { icon: Mail, label: "Email đăng nhập", value: user?.email },
+                { icon: Phone, label: "Số điện thoại", value: user?.phone },
+                { icon: Home, label: "Địa chỉ liên hệ", value: user?.address },
+              ].map(({ icon: Icon, label, value }) => (
+                <div key={label}>
+                  <dt>
+                    <Icon size={16} aria-hidden="true" />
+                    {label}
+                  </dt>
+                  <dd>{value || (loading ? "Đang tải…" : "Chưa cập nhật")}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className={styles.caption}>
+              Để thay đổi email hoặc quyền tài khoản, hãy liên hệ quản lý
+              GreenPlus.
+            </p>
+          </section>
+        </div>
+        <div className={styles.column}>
+          <CompactThemeSwitch />
+          <section className={styles.card} aria-label="Bảo mật tài khoản">
+            <h2 className={styles.sectionTitle}>
+              <ShieldCheck size={19} aria-hidden="true" /> Tài khoản & bảo mật
+            </h2>
+            <div className={styles.settingsList}>
+              <Link href="/install?returnTo=/profile">
+                <Download size={19} aria-hidden="true" />
+                <span>
+                  Cài ứng dụng Shipper
+                  <small>Truy cập nhanh từ màn hình chính</small>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </Link>
+              <button
+                type="button"
+                disabled={!user || user.role_name === "admin"}
+                onClick={() => {
+                  setPasswordDraft({
+                    currentPassword: "",
+                    newPassword: "",
+                    confirm: "",
+                  });
+                  setFormError("");
+                  setChangingPassword(true);
+                }}
+              >
+                <KeyRound size={19} aria-hidden="true" />
+                <span>
+                  Đổi mật khẩu
+                  <small>Sử dụng mật khẩu hiện tại để thay đổi</small>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+              <Link href="/account-security">
+                <ShieldCheck size={19} aria-hidden="true" />
+                <span>
+                  Bảo mật & phiên đăng nhập
+                  <small>Xác thực hai lớp, Google và thiết bị</small>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </Link>
+            </div>
+            <button
+              type="button"
+              onClick={() => setConfirmLogout(true)}
+              className={styles.logoutButton}
+            >
+              <LogOut size={18} aria-hidden="true" /> Đăng xuất
+            </button>
+          </section>
+        </div>
       </div>
-
-      <section className="gp-card mt-4 p-4" aria-label="Thông tin cá nhân">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 font-extrabold">
-            <UserRound size={18} className="text-emerald-700" /> Thông tin cá
-            nhân
-          </h2>
-          <button
-            type="button"
-            onClick={startEdit}
-            disabled={!user}
-            className="text-xs font-bold text-emerald-700"
-          >
-            <Pencil size={14} className="mr-1 inline" />
-            Sửa
-          </button>
-        </div>
-        <dl className="mt-2">
-          <InfoRow icon={UserRound} label="Họ và tên">
-            {user?.name || "Chưa cập nhật"}
-          </InfoRow>
-          <InfoRow icon={Mail} label="Email đăng nhập (không thể sửa)">
-            {user?.email || "Chưa cập nhật"}
-          </InfoRow>
-          <InfoRow icon={Phone} label="Số điện thoại">
-            {user?.phone || "Chưa cập nhật"}
-          </InfoRow>
-          <InfoRow icon={Home} label="Địa chỉ liên hệ">
-            {user?.address || "Chưa cập nhật"}
-          </InfoRow>
-          <InfoRow icon={ShieldCheck} label="Vai trò">
-            Shipper — chỉ xem đơn được phân công
-          </InfoRow>
-        </dl>
-      </section>
-
-      <section className="gp-card mt-4 p-4" aria-label="Bảo mật tài khoản">
-        <h2 className="flex items-center gap-2 font-extrabold">
-          <ShieldCheck size={18} className="text-emerald-700" /> Tài khoản & bảo
-          mật
-        </h2>
-        <p className="gp-muted mt-2">
-          Thống kê dựa trên tối đa 100 đơn gần nhất. Thay đổi tên, số điện
-          thoại, địa chỉ ngay trong ứng dụng.
-        </p>
-        <button
-          type="button"
-          className="gp-secondary-button mt-4 w-full"
-          onClick={() => {
-            setFormError("");
-            setChangingPassword(true);
-          }}
-        >
-          <KeyRound size={17} /> Đổi mật khẩu
-        </button>
-        <div className="mt-4 flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-xs leading-6 text-emerald-900">
-          <HelpCircle size={18} className="mt-1 shrink-0" /> Để thay đổi email
-          hoặc quyền Shipper, hãy liên hệ quản lý GreenPlus.
-        </div>
-        <button
-          type="button"
-          onClick={() => setConfirmLogout(true)}
-          className="gp-danger-button mt-4 w-full"
-        >
-          <LogOut size={17} /> Đăng xuất
-        </button>
-      </section>
 
       {editing && (
         <Modal
           title="Chỉnh sửa hồ sơ"
           description="Cập nhật thông tin liên hệ"
           icon={Pencil}
-          onClose={() => {
-            if (!saving) setEditing(false);
-          }}
+          onClose={closeEdit}
           footer={
             <>
               <button
                 type="button"
                 className="gp-secondary-button"
                 disabled={saving}
-                onClick={() => setEditing(false)}
+                onClick={closeEdit}
               >
                 Hủy
               </button>
@@ -456,7 +512,7 @@ export default function ProfileScreen() {
           <form
             id="gp-profile-edit"
             onSubmit={(event) => void saveProfile(event)}
-            className="space-y-4"
+            className={styles.form}
           >
             <div>
               <label className="gp-label" htmlFor="gp-profile-name">
@@ -464,6 +520,7 @@ export default function ProfileScreen() {
               </label>
               <input
                 id="gp-profile-name"
+                disabled={saving}
                 className="gp-input"
                 required
                 minLength={2}
@@ -480,6 +537,7 @@ export default function ProfileScreen() {
               </label>
               <input
                 id="gp-profile-phone"
+                disabled={saving}
                 type="tel"
                 className="gp-input"
                 maxLength={20}
@@ -496,10 +554,13 @@ export default function ProfileScreen() {
               </label>
               <textarea
                 id="gp-profile-address"
+                disabled={saving}
                 className="gp-input min-h-24 resize-y"
                 maxLength={500}
                 value={draft.address}
                 onChange={(e) => {
+                  verification.current?.abort();
+                  setCheckingAddress(false);
                   setDraft((old) => ({ ...old, address: e.target.value }));
                   setAddressCheck(null);
                 }}
@@ -509,25 +570,19 @@ export default function ProfileScreen() {
             <button
               type="button"
               onClick={() => void verifyAddress()}
-              disabled={checkingAddress || !draft.address.trim()}
+              disabled={saving || checkingAddress || !draft.address.trim()}
               className="gp-secondary-button w-full disabled:opacity-50"
             >
-              {checkingAddress
-                ? "Đang xác minh..."
-                : "Xác minh địa chỉ và tính tọa độ"}
+              {checkingAddress ? "Đang xác minh..." : "Xác minh địa chỉ"}
             </button>
             {addressCheck && (
-              <div
-                role="status"
-                className="rounded-xl bg-emerald-50 p-3 text-xs text-emerald-900"
-              >
-                {addressCheck.address}
+              <div role="status" className={styles.verified}>
+                <strong>Đã xác minh địa chỉ</strong>
                 <br />
-                Latitude {addressCheck.latitude.toFixed(6)} · Longitude{" "}
-                {addressCheck.longitude.toFixed(6)}
+                {addressCheck.address}
               </div>
             )}
-            <p className="text-xs text-slate-500">
+            <p className={styles.caption}>
               Khi tra cứu, địa chỉ liên hệ được gửi tới Photon công cộng · ©
               OpenStreetMap contributors
             </p>
@@ -549,16 +604,14 @@ export default function ProfileScreen() {
           title="Đổi mật khẩu"
           description="Bảo vệ tài khoản giao hàng của bạn"
           icon={KeyRound}
-          onClose={() => {
-            if (!saving) setChangingPassword(false);
-          }}
+          onClose={closePassword}
           footer={
             <>
               <button
                 type="button"
                 className="gp-secondary-button"
                 disabled={saving}
-                onClick={() => setChangingPassword(false)}
+                onClick={closePassword}
               >
                 Hủy
               </button>
@@ -585,6 +638,8 @@ export default function ProfileScreen() {
               </label>
               <input
                 id="gp-old-password"
+                disabled={saving}
+                maxLength={1024}
                 className="gp-input"
                 type="password"
                 autoComplete="current-password"
@@ -604,6 +659,7 @@ export default function ProfileScreen() {
               </label>
               <input
                 id="gp-new-password"
+                disabled={saving}
                 className="gp-input"
                 type="password"
                 autoComplete="new-password"
@@ -625,6 +681,8 @@ export default function ProfileScreen() {
               </label>
               <input
                 id="gp-confirm-password"
+                disabled={saving}
+                maxLength={128}
                 className="gp-input"
                 type="password"
                 autoComplete="new-password"
@@ -679,7 +737,7 @@ export default function ProfileScreen() {
             </>
           }
         >
-          <p className="text-sm leading-6 text-slate-600">
+          <p className={styles.description}>
             Bạn sẽ cần đăng nhập lại để xem danh sách giao hàng và hồ sơ.
           </p>
         </Modal>

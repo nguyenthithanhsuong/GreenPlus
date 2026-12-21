@@ -1,5 +1,5 @@
 import { requireShipperAi } from "../../../../server/ai-actor";
-import { shipperDb } from "../../../../server/shipper-db";
+import { shipperTenantDb } from "../../../../server/portal-db";
 import { apiFailure, requireJsonOrigin, readBoundedJson } from "../../../../../../packages/ai-core/response.mjs";
 import { listInquiries, startInquiry } from "../../../../../../packages/ai-core/general-support.mjs";
 export const runtime = "nodejs";
@@ -9,7 +9,7 @@ async function context(request:Request, selected?:string|null, ability:"support.
 export async function GET(request:Request) {
   try {
     const actor=await context(request,new URL(request.url).searchParams.get("storeId"));
-    return Response.json({items:await listInquiries(shipperDb(),actor)},{headers:{"Cache-Control":"no-store"}});
+    return Response.json({items:await listInquiries(shipperTenantDb(request, actor.storeId),actor)},{headers:{"Cache-Control":"no-store"}});
   } catch(error) { return apiFailure(error); }
 }
 export async function POST(request:Request) {
@@ -17,6 +17,6 @@ export async function POST(request:Request) {
     requireJsonOrigin(request);
     const data=await readBoundedJson(request) as {storeId?:string;subject?:string};
     const actor=await context(request,data.storeId,"support.write");
-    return Response.json(await startInquiry(shipperDb(),actor,data.subject),{status:201,headers:{"Cache-Control":"no-store"}});
+    return Response.json(await startInquiry(shipperTenantDb(request, actor.storeId),actor,data.subject),{status:201,headers:{"Cache-Control":"no-store"}});
   } catch(error) { return apiFailure(error); }
 }

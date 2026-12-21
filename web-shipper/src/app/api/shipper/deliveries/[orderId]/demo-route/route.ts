@@ -30,7 +30,7 @@ export async function POST(
   try {
     const user = await requireShipper();
     const { orderId } = await ctx.params;
-    const map = await getShipperMapDetails(user, orderId); // verify ownership and store each request
+    const map = await getShipperMapDetails(user, orderId, request); // verify ownership and store each request
     const payload = await request.json().catch(() => null);
     const origin = payload?.origin ?? "store";
     if (!["store", "gps", "temporary"].includes(origin))

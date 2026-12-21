@@ -11,8 +11,7 @@ function authorized(request:Request){
  return a.length===b.length&&timingSafeEqual(a,b);
 }
 export async function POST(request:Request){
- if(process.env.GREENPLUS_AI_JOBS_ENABLED!=="true")return Response.json({error:"Scheduled AI is disabled"},{status:503});
  if(!authorized(request))return Response.json({error:"Unauthorized"},{status:401});
- try{const result=await runAiMaintenance();return Response.json(result,{status:result.ok?200:503,headers:{"Cache-Control":"no-store"}});}
+ try{const result=await runAiMaintenance({jobsEnabled:process.env.GREENPLUS_AI_JOBS_ENABLED==="true"});return Response.json(result,{status:result.ok?200:503,headers:{"Cache-Control":"no-store"}});}
  catch(e){return aiErrorResponse(e);}
 }

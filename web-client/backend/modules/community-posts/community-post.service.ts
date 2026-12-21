@@ -1,5 +1,8 @@
 import { AppError } from "../../core/errors";
-import { CommunityPostRepository } from "./community-post.repository";
+import {
+  CommunityPostRepository,
+  PublicCreatorProfile,
+} from "./community-post.repository";
 import { createCommunityPostState } from "./states/community-post.state";
 import { createCommunityAttachmentStrategy } from "./strategies/community-attachment.strategy";
 import { createCommunityMediaStrategy } from "./strategies/community-media.strategy";
@@ -7,6 +10,7 @@ import {
   CommunityPostType,
   CommunityMediaType,
   CommunityPostCreatedResult,
+  CommunityPostInteractionSummary,
   CommunityPostSummary,
   CreateCommunityPostInput,
   DeleteCommunityPostInput,
@@ -93,12 +97,32 @@ export class CommunityPostService {
       created_at: string;
     },
     mediaUrls: string[],
+    profilesByUserId: Record<string, PublicCreatorProfile> = {},
+    rawInteractions: CommunityPostInteractionSummary[] = [],
   ): CommunityPostSummary {
     const parsed = this.parseStoredContent(row.content);
     const normalizedMediaUrls = mediaUrls
       .map((url) => url.trim())
       .filter(Boolean);
     const mediaUrl = normalizedMediaUrls[0] ?? parsed.mediaUrl;
+    const author = profilesByUserId[row.user_id];
+
+    const interactions = rawInteractions.map((item) => {
+      const commenter = profilesByUserId[item.user_id];
+      return {
+        ...item,
+        author_name: commenter?.name ?? null,
+        author_avatar: commenter?.image_url ?? null,
+      };
+    });
+
+    const likeCount = interactions.filter((item) => item.type === "like").length;
+    const bookmarkCount = interactions.filter(
+      (item) => item.type === "bookmark",
+    ).length;
+    const commentCount = interactions.filter(
+      (item) => item.type === "comment" && item.status !== "deleted",
+    ).length;
 
     return {
       post_id: row.post_id,
@@ -111,7 +135,58 @@ export class CommunityPostService {
       type: row.type,
       status: row.status,
       created_at: row.created_at,
+      author_name: author?.name ?? null,
+      author_avatar: author?.image_url ?? null,
+      like_count: likeCount,
+      comment_count: commentCount,
+      bookmark_count: bookmarkCount,
+      interactions,
     };
+  }
+
+  private async enrichRows(
+    rows: Array<{
+      post_id: string;
+      user_id: string;
+      title: string;
+      content: string;
+      type: CommunityPostType;
+      status: "pending" | "approved" | "rejected";
+      created_at: string;
+    }>,
+  ): Promise<CommunityPostSummary[]> {
+    if (!rows.length) {
+      return [];
+    }
+
+    const postIds = rows.map((row) => row.post_id);
+    const [mediaByPostId, interactionsByPostId] = await Promise.all([
+      this.repository.listMediaByPostIds(postIds).catch(() => ({} as Record<string, string[]>)),
+      this.repository
+        .listInteractionsByPostIds(postIds)
+        .catch(() => ({} as Record<string, CommunityPostInteractionSummary[]>)),
+    ]);
+
+    const userIds: string[] = [];
+    for (const row of rows) {
+      userIds.push(row.user_id);
+      for (const interaction of interactionsByPostId[row.post_id] ?? []) {
+        userIds.push(interaction.user_id);
+      }
+    }
+
+    const profilesByUserId = await this.repository
+      .listAuthorProfiles(userIds)
+      .catch(() => ({} as Record<string, PublicCreatorProfile>));
+
+    return rows.map((row) =>
+      this.toSummary(
+        row,
+        mediaByPostId[row.post_id] ?? [],
+        profilesByUserId,
+        interactionsByPostId[row.post_id] ?? [],
+      ),
+    );
   }
 
   private normalizeMediaUrlInput(input: {
@@ -242,18 +317,7 @@ export class CommunityPostService {
       );
     }
 
-    let mediaByPostId: Record<string, string[]> = {};
-    try {
-      mediaByPostId = await this.repository.listMediaByPostIds(
-        rows.map((row) => row.post_id),
-      );
-    } catch {
-      mediaByPostId = {};
-    }
-
-    return rows.map((row) =>
-      this.toSummary(row, mediaByPostId[row.post_id] ?? []),
-    );
+    return this.enrichRows(rows);
   }
 
   async listAllPosts(): Promise<CommunityPostSummary[]> {
@@ -276,18 +340,7 @@ export class CommunityPostService {
       );
     }
 
-    let mediaByPostId: Record<string, string[]> = {};
-    try {
-      mediaByPostId = await this.repository.listMediaByPostIds(
-        rows.map((row) => row.post_id),
-      );
-    } catch {
-      mediaByPostId = {};
-    }
-
-    return rows.map((row) =>
-      this.toSummary(row, mediaByPostId[row.post_id] ?? []),
-    );
+    return this.enrichRows(rows);
   }
 
   async updatePost(
@@ -350,19 +403,8 @@ export class CommunityPostService {
       throw new AppError("Post not found for this user", 404);
     }
 
-    let mediaByPostId: Record<string, string[]> = {};
-    try {
-      mediaByPostId = await this.repository.listMediaByPostIds([
-        updated.post_id,
-      ]);
-    } catch (error) {
-      throw new AppError(
-        error instanceof Error ? error.message : "Failed to load post media",
-        500,
-      );
-    }
-
-    return this.toSummary(updated, mediaByPostId[updated.post_id] ?? []);
+    const [enriched] = await this.enrichRows([updated]);
+    return enriched;
   }
 
   async deletePost(input: DeleteCommunityPostInput): Promise<void> {
