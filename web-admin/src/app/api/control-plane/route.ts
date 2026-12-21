@@ -87,7 +87,7 @@ async function onlineStores(page:number) {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 async function onlineStore(storeId:string) {
   const db=businessDb();
-  const store=await db.from("stores").select("store_id,name,status,city,updated_at").eq("store_id",storeId).maybeSingle().abortSignal(AbortSignal.timeout(6000));
+  const store=await db.from("stores").select("store_id,name,status,city,updated_at").eq("store_id",storeId).abortSignal(AbortSignal.timeout(6000)).maybeSingle();
   if(store.error)throw Error("Store unavailable");
   if(!store.data)return respond({error:"Store not found"},404);
   const metrics=await Promise.all(["products","orders","inventory","audit_logs"].map(async table=>{

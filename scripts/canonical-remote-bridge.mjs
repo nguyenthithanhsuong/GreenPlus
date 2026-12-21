@@ -62,6 +62,9 @@ export function resolveBridgeUpstream(pathname, method, {
   if (pathname === '/orchestrator/v1/infrastructure' && method === 'GET') {
     return { target: orchestrator, upstreamPath: '/v1/infrastructure', requireBridgeToken: true };
   }
+  if (pathname === '/storage/ready' && method === 'GET') {
+    return { target: storage, upstreamPath: '/ready', requireBridgeToken: true };
+  }
   if (/^\/storage\/v1\/public\//.test(pathname) && ['GET', 'HEAD'].includes(method)) {
     return { target: storage, upstreamPath: pathname.slice('/storage'.length), requireBridgeToken: false };
   }

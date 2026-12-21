@@ -29,3 +29,9 @@ export function createDockerStorage(env=process.env,fetcher=fetch){const {intern
  };}};}
 export function storageFor(client,env=process.env){return selectBackend(env)==='docker-multitenant'?createDockerStorage(env):client.storage;}
 export function dockerSignedUploadUrl(data,env=process.env){return selectBackend(env)==='docker-multitenant'?data.signedUrl:undefined;}
+
+export async function dockerStorageReady(env=process.env,fetcher=fetch){
+  const {internal,key,bridge}=endpoint(env);
+  const response=await fetcher(internal+'/ready',{headers:{...bridge,'x-greenplus-storage-key':key},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000)});
+  return response.ok&&(await response.json())?.status==='ready';
+}
