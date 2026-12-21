@@ -62,10 +62,29 @@ test('hosted demo permits supported writes under a pinned lease on both provider
   }
  }
 });
+test('store CRUD and explicit provision retry use the pinned provider lease',async()=>{
+ const id='00000000-0000-4000-8000-000000000002';
+ for(const provider of ['supabase-online','docker-multitenant']){
+  const calls=[];
+  const handler=withProviderRoute(()=>{calls.push(currentProvider().provider);return Response.json({ok:true});},
+   {env,rpc:async(name)=>{calls.push(name);return name==='gp_cp_acquire'?snapshot(provider):null;}});
+  for(const [path,method] of [
+   ['/api/stores','POST'],['/api/stores/'+id,'PUT'],['/api/stores/'+id,'PATCH'],
+   ['/api/stores/'+id,'DELETE'],['/api/stores/'+id+'/provision','POST']
+  ]){
+   calls.length=0;
+   assert.equal((await handler(req(path,method))).status,200);
+   assert.deepEqual(calls,['gp_cp_acquire',provider,'gp_cp_release']);
+  }
+  assert.equal((await handler(req('/api/stores/'+id+'/unrecognized','POST'))).status,409);
+  assert.equal((await handler(req('/api/stores/'+id+'/provision','DELETE'))).status,409);
+  assert.equal((await handler(req('/api/stores','DELETE'))).status,409);
+ }
+});
 test('unknown mutations and uncertified cross-request paths remain denied',async()=>{
  const h=withProviderRoute(()=>{throw Error('unexpected');},{env,rpc:()=>{throw Error('unexpected');}});
  for(const path of ['/api/payments/session','/api/ai/cron','/api/activity/stream','/api/storage/signed-upload'])assert.equal((await h(req(path))).status,409);
- for(const path of ['/api/stores','/api/stores/123/provision','/api/group-purchases','/api/account-security/reset-complete','/api/unknown-write','/api/products/future-action'])assert.equal((await h(req(path,'POST'))).status,409);
+ for(const path of ['/api/stores/123/provision','/api/group-purchases','/api/account-security/reset-complete','/api/unknown-write','/api/products/future-action'])assert.equal((await h(req(path,'POST'))).status,409);
  assert.equal(previewBlockedPath('/api/products'),false);
  assert.equal(previewMutationAllowed('/api/products','POST'),true);
  assert.equal(previewMutationAllowed('/api/products','TRACE'),false);

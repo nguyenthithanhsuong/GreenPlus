@@ -43,7 +43,7 @@ export function previewBlockedPath(path) {
 }
 // Owner-approved disposable business write demo. Paths are explicit; handlers
 // still enforce authentication, RBAC, tenant scope and provider-specific rules.
-// Only the existing business route families are admitted; physical provisioning and callback flows stay closed.
+// Admit existing business routes only; unrelated callbacks and operator-only maintenance stay closed.
 const businessMutationPaths = [
   /^\/api\/(?:auth(?:\/(?:sign-in|sign-out|register|sync|unlock|change-password|me))?|shipper\/auth\/sign-in)$/,
   /^\/api\/(?:products|categories|batches|inventory|prices|suppliers|users|roles)(?:\/[0-9a-fA-F-]{36})?$/,
@@ -61,6 +61,14 @@ const businessMutationPaths = [
   /^\/api\/account-security\/revoke$/,
 ];
 export function previewMutationAllowed(path, method) {
+  // Store CRUD and explicit retry use existing business Admin checks and
+  // canonical provisioner authorization; never accept arbitrary child routes.
+  const storeId = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+  if (path === '/api/stores') return method === 'POST';
+  if (new RegExp('^/api/stores/' + storeId + '$', 'i').test(path))
+    return ['PUT','PATCH','DELETE'].includes(method);
+  if (new RegExp('^/api/stores/' + storeId + '/provision$', 'i').test(path))
+    return method === 'POST';
   return ['POST','PUT','PATCH','DELETE'].includes(method) &&
     !previewBlockedPath(path) && businessMutationPaths.some(pattern=>pattern.test(path));
 }

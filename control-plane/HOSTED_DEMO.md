@@ -92,7 +92,7 @@ participate in registry leases.
 
 ## Limits / local mode / rollback
 
-The runtime demo admits an explicit allowlist of existing business mutation route families in both providers. It retains authentication, membership, tenant checks, leases, compare-and-swap and target readiness. Online payment/cron/stream/signed-upload and known cross-request operations remain blocked; physical tenant provisioning remains under the existing operator flow. Use disposable fixtures only. Stop fixed-mode writers before lifecycle maintenance. Do not use this patch for real customer data or claim production compatibility.
+The runtime demo admits an explicit allowlist of existing business mutation route families in both providers. It retains authentication, membership, tenant checks, leases, compare-and-swap and target readiness. Online payment/cron/stream/signed-upload and known cross-request operations remain blocked; store CRUD and explicit provisioning retry use the existing Admin business routes and authenticated provisioner; other physical lifecycle operations remain under the existing operator flow. Do not switch provider while provisioning is running or after a timeout until the local job is confirmed finished. Use disposable fixtures only. Stop fixed-mode writers before lifecycle maintenance. Do not use this patch for real customer data or claim production compatibility.
 
 Local npm launchers and Compose still use GREENPLUS_DOCKER from the root .env
 (false Online, true Docker). Legacy local routing rehearsal remains optional
