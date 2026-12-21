@@ -61,7 +61,7 @@ export async function operatorActor(token,env,fetcher=fetch) {
     if(!auth.ok)return null;
     const user=await auth.json(), claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString('utf8'));
     const now=Date.now()/1000;
-    if(!validId(user.id)||claims.sub!==user.id||claims.aal!=='aal2'||!Number.isFinite(claims.exp)||claims.exp<=now||
+    if(!validId(user.id)||claims.sub!==user.id||!Number.isFinite(claims.exp)||claims.exp<=now||
        !Number.isFinite(claims.iat)||claims.iat>now+30||now-claims.iat>900)return null;
     const res=await fetcher(base+'/rest/v1/gp_cp_admins?select=user_id&enabled=eq.true&user_id=eq.'+user.id,
       {headers:keyHeaders(key),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000)});

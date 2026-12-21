@@ -47,9 +47,9 @@ async function actorFor(token:string) {
   // getUser verifies the JWT with the independent Auth server first.
   try {
     const claims = JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));
-    if (claims.sub!==data.user.id || claims.aal!=="aal2" ||
-        typeof claims.exp!=="number" || claims.exp*1000<=Date.now() ||
-        typeof claims.iat!=="number" || claims.iat*1000>Date.now()+30_000 || Date.now()-claims.iat*1000>15*60_000 ||
+    if (claims.sub!==data.user.id ||
+        !Number.isFinite(claims.exp) || claims.exp*1000<=Date.now() ||
+        !Number.isFinite(claims.iat) || claims.iat*1000>Date.now()+30_000 || Date.now()-claims.iat*1000>15*60_000 ||
         !await allowed(data.user.id)) return null;
   } catch { return null; }
   return data.user.id;
@@ -165,16 +165,12 @@ export async function POST(request:Request) {
     const input = await readBoundedJson(request,{maxBytes:8192});
     if (input.action==="login") {
       if (typeof input.email!=="string" || input.email.length>254 || typeof input.password!=="string" ||
-        input.password.length>1024 || typeof input.otp!=="string" || !/^\d{6}$/.test(input.otp)) return denied();
+        input.password.length>1024) return denied();
       const client = authClient();
       const {data,error} = await client.auth.signInWithPassword({email:input.email,password:input.password});
       if (error || !data.user || !await allowed(data.user.id)) return denied();
-      const factors = await client.auth.mfa.listFactors();
-      const factor = factors.data?.totp.find(item=>item.status==="verified");
-      if (factors.error || !factor) return denied();
-      const challenge = await client.auth.mfa.challengeAndVerify({factorId:factor.id,code:input.otp});
-      const token = challenge.data?.access_token;
-      if (challenge.error || !token || !await actorFor(token)) return denied();
+      const token = data.session?.access_token;
+      if (!token || !await actorFor(token)) return denied();
       const result = respond({authenticated:true});
       result.cookies.set(COOKIE,token,{httpOnly:true,secure:new URL(request.url).protocol==="https:",sameSite:"strict",path:"/api/control-plane",maxAge:900});
       return result;

@@ -62,7 +62,7 @@ This script targets only two fixed owned local Docker database containers, requi
 
 ## 6. Suggested full showcase after the video
 1. Catalog and three storage models: Basic A/B shared public, Pro separate schema, Enterprise database. Record actual mapping and version.
-2. Authentication & access scope: business accounts for their provider; Global Admin uses independent MFA. Try unauthorized Store B access from A via normal app/API and check response/body; no credential manipulation.
+2. Authentication & access scope: business accounts for their provider; Global Admin uses independent email/password authentication. Try unauthorized Store B access from A via normal app/API and check response/body; no credential manipulation.
 3. Request routing: confirm /api/ready, X-GreenPlus-Provider and routing version. Pause/drain/activate healthy target; no dual write, migration or silent failover. If tunnel stops, independent control remains accessible; present actual unavailable status.
 4. Database isolation: in separate local fixed mode use dummy product/order and verify actual DB scope and deny wrong tenant. Stop writers before routing/maintenance; do not use postgres readback as RLS proof.
 5. Monitoring, audit and service tests. Display real CPU/RAM/I/O, DB connection counters, store scope, audit, AI mode, Sentry dashboard, Better Stack explicit synthetic log.

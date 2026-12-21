@@ -47,7 +47,6 @@ export default function ControlPage(){
   const [target,setTarget]=useState<Provider>("supabase-online");
   const [email,setEmail]=useState("");
   const [password,setPassword]=useState("");
-  const [otp,setOtp]=useState("");
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
@@ -104,9 +103,9 @@ export default function ControlPage(){
       await refreshStatus();
       if(body.action!=="login"&&body.action!=="logout")await refreshData();
     }catch(e){setError(e instanceof Error?e.message:"Thao tác bị từ chối");}
-    finally{setBusy(false);setPassword("");setOtp("");}
+    finally{setBusy(false);setPassword("");}
   }
-  function login(e:FormEvent){e.preventDefault();void action({action:"login",email,password,otp});}
+  function login(e:FormEvent){e.preventDefault();void action({action:"login",email,password});}
   function maintain(tenant:Tenant,operation:Operation){
     if(!status||!maintenanceConsent)return;
     if(window.confirm(`${labels[operation]} cho ${tenant.name??tenant.storeId}? Đã sao lưu và dừng tất cả luồng ghi ngoài chế độ demo. Không chuyển dữ liệu giữa provider.`))
@@ -128,7 +127,6 @@ export default function ControlPage(){
         <div className="flex items-center gap-2 text-emerald-700"><ShieldCheck size={22}/><h2 className="text-lg font-semibold text-slate-900">Đăng nhập Global Admin</h2></div>
         <label className="block text-sm font-medium">Email<input className={inputStyle} required type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)}/></label>
         <label className="block text-sm font-medium">Mật khẩu<input className={inputStyle} required type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
-        <label className="block text-sm font-medium">Mã xác thực MFA<input className={inputStyle} required inputMode="numeric" pattern="[0-9]{6}" autoComplete="one-time-code" value={otp} onChange={e=>setOtp(e.target.value)}/></label>
         <button disabled={busy} className={primary+" w-full"}>Đăng nhập</button>
       </form>:view.section==="services"?<ServiceDiagnostics/>:view.section==="metrics"?<DockerPressureMetrics/>:view.section==="store"&&(view.provider==="online"||view.provider==="docker")?<StoreDetail provider={view.provider} storeId={view.storeId}/>:<div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
         <nav aria-label="Điều hướng quản trị" className="flex flex-wrap gap-2 self-start rounded-xl border border-slate-200 bg-white p-3 lg:sticky lg:top-4 lg:flex-col">

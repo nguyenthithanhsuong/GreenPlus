@@ -109,7 +109,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(
             isLogin
-              ? { email, password, otp }
+              ? (currentStaffSurface === "manager" ? { email, password, otp } : { email, password })
               : { name, email, password, confirmPassword },
           ),
         },
@@ -125,7 +125,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             : isLogin
               ? "Không thể đăng nhập."
               : "Không thể đăng ký.";
-        if (isLogin && needsOtp(response.status, message)) setOtpRequired(true);
+        if (isLogin && currentStaffSurface === "manager" && needsOtp(response.status, message)) setOtpRequired(true);
         logger.error(isLogin ? "Admin login failed" : "Admin register failed", {
 
           message,
@@ -360,7 +360,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   </div>
                 )}
 
-                {isLogin && otpRequired && <OtpField value={otp} onChange={setOtp}/>}
+                {isLogin && currentStaffSurface === "manager" && otpRequired && <OtpField value={otp} onChange={setOtp}/>}
                 <button
                   type="submit"
                   disabled={loading}

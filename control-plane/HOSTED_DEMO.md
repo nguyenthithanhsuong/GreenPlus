@@ -80,7 +80,7 @@ participate in registry leases.
    router digest and acquire/release RPC installation. If Provider transition in
    progress, Global Admin can resume only after lease drain/readiness checks.
    There is deliberately no automatic fallback when the registry is down.
-3. Open Admin /control (not /login) and sign in with the global MFA account.
+3. Open Admin /control (not /login) and sign in with the global email/password account.
    Verify independent Supabase and Docker lists, metrics and audit.
 4. Keep the local HTTPS bridge running and verify Docker readiness before
    pause -> lease count zero -> select Docker -> activate. Then reload the
@@ -95,7 +95,7 @@ participate in registry leases.
 
 The runtime demo deliberately keeps business mutation restrictions (except
 sign-in/sign-out), blocked payment/cron/stream/known multi-request paths,
-authentication, membership, MFA, leases, compare-and-swap and target readiness.
+authentication, membership, leases, compare-and-swap and target readiness.
 Some legacy GET operations can have side effects; use disposable fixtures only.
 For the full CRUD showcase use the local fixed-mode demo separately and
 stop its writers before any lifecycle maintenance. Do not use this patch for

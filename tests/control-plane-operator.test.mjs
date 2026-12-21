@@ -11,15 +11,20 @@ const actor='00000000-0000-4000-8000-000000000001';
 const key='a'.repeat(64);
 const row={store_id:id,tier:'enterprise',slot:'enterprise_'+id.replaceAll('-',''),status:'SUSPENDED'};
 const env={GREENPLUS_CONTROL_PLANE_URL:'https://control.supabase.co',GREENPLUS_CONTROL_PLANE_ANON_KEY:'anon-key',GREENPLUS_CONTROL_PLANE_SERVICE_ROLE_KEY:'control-key',GREENPLUS_CONTROL_PLANE_OPERATOR:'true'};
-const token=(overrides={})=>'header.'+Buffer.from(JSON.stringify({sub:actor,aal:'aal2',exp:Date.now()/1000+600,iat:Date.now()/1000,...overrides})).toString('base64url')+'.signature';
+const token=(overrides={})=>'header.'+Buffer.from(JSON.stringify({sub:actor,aal:'aal1',exp:Date.now()/1000+600,iat:Date.now()/1000,...overrides})).toString('base64url')+'.signature';
 function authFetch(url){
  if(url.endsWith('/auth/v1/user'))return Response.json({id:actor});
  if(url.includes('/gp_cp_admins?'))return Response.json([{user_id:actor}]);
  throw Error('Unexpected URL');
 }
-test('operator requires verified AAL2 and enabled independent membership',async()=>{
+test('operator accepts verified password session with enabled independent membership',async()=>{
  assert.equal(await operatorActor(token(),env,authFetch),actor);
- assert.equal(await operatorActor(token({aal:'aal1'}),env,authFetch),null);
+ assert.equal(await operatorActor(token({aal:'aal2'}),env,authFetch),actor);
+ assert.equal(await operatorActor(token({aal:undefined}),env,authFetch),actor);
+ assert.equal(await operatorActor(token({sub:id}),env,authFetch),null);
+ assert.equal(await operatorActor(token({exp:Date.now()/1000-1}),env,authFetch),null);
+ assert.equal(await operatorActor('invalid',env,authFetch),null);
+ assert.equal(await operatorActor(token(),env,async()=>Response.json({}, {status:401})),null);
  assert.equal(await operatorActor(token({iat:Date.now()/1000-1000}),env,authFetch),null);
  assert.equal(await operatorActor(token(),env,async url=>url.includes('gp_cp_admins')?Response.json([]):authFetch(url)),null);
  assert.equal(await operatorActor(token(),{...env,NEXT_PUBLIC_SUPABASE_URL:env.GREENPLUS_CONTROL_PLANE_URL},authFetch),null);
@@ -117,4 +122,17 @@ test('accepted job uses only catalog tier and fixed script, and finishes after r
   for(let i=0;i<30&&!finished;i++)await new Promise(r=>setTimeout(r,10));
   assert.equal(started,true);assert.equal(finished,true);
  }finally{await new Promise(r=>server.close(r));}
+});
+
+test('Global Admin password login verifies Auth and membership without MFA challenge',()=>{
+ const route=readFileSync(new URL('../web-admin/src/app/api/control-plane/route.ts',import.meta.url),'utf8');
+ const page=readFileSync(new URL('../web-admin/src/app/control/page.tsx',import.meta.url),'utf8');
+ assert.match(route,/auth\.getUser\(token\)/);
+ assert.match(route,/auth\.signInWithPassword/);
+ assert.match(route,/data\.session\?\.access_token/);
+ assert.match(route,/!await actorFor\(token\)/);
+ assert.match(route,/\.eq\("enabled",true\)/);
+ assert.match(route,/httpOnly:true/);
+ assert.doesNotMatch(route,/\.auth\.mfa|input\.otp|claims\.aal/);
+ assert.doesNotMatch(page,/(?:otp|setOtp)|Mã xác thực MFA/);
 });
