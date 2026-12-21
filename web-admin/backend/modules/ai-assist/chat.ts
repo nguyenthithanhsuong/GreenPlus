@@ -61,11 +61,11 @@ export async function askAi(actor:AiActor,question:unknown,conversationId?:unkno
     knowledge:knowledge.map((row)=>({id:row.id,question:row.question,answer:row.answer})),history,...preferences});
   const answer=safeText(response.answer,6000);
   if (!answer || !Array.isArray(response.sources)) throw new AiError("Phản hồi AI không hợp lệ",503);
-  const sources=response.sources.filter((id):id is string=>typeof id==="string" && knowledge.some((row)=>row.id===id));
+  const sources=response.sources;
   const {data,error}=await aiDb().from("ai_messages").insert({store_id:actor.storeId,conversation_id:id,
     actor_id:actor.id,question:query,answer,answer_mode:String(response.mode??"unknown").slice(0,50),
     confidence:Math.max(0,Math.min(1,Number(response.confidence??0))),source_ids:sources,
     handoff:response.handoff===true}).select("id").single();
   resultOrFail(data,error);
-  return {conversationId:id,answer,mode:response.mode,level:preferences.level,confidence:response.confidence,sources,sourceDetails:knowledge.filter(row=>sources.includes(row.id)).map(row=>({id:row.id,question:row.question})),handoff:response.handoff,degraded:response.degraded===true};
+  return {conversationId:id,answer,mode:response.mode,level:preferences.level,runtime:"runtime" in response ? response.runtime : "local",effectiveLevel:"effectiveLevel" in response ? response.effectiveLevel : "low",confidence:response.confidence,sources,sourceDetails:knowledge.filter(row=>sources.includes(row.id)).map(row=>({id:row.id,question:row.question})),handoff:response.handoff,degraded:response.degraded===true};
 }

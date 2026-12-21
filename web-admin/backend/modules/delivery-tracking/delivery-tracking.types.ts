@@ -38,6 +38,8 @@ export type UpdateDeliveryStatusInput = {
 export type AssignShipperInput = {
   orderId: string;
   employeeId: string;
+  expectedEmployeeId?: string | null;
+  status?: DeliveryStatus;
   note?: string;
 };
 

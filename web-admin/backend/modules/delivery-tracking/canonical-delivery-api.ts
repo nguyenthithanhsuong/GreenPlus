@@ -2,6 +2,7 @@ import { canonicalAction } from "../../../../packages/supabase-shared/src/canoni
 import { AppError } from "../../core/errors";
 import { resolveTenantScope } from "../../core/tenant-request";
 import type {
+  AssignShipperInput,
   DeliveryShipperOption,
   DeliveryStatus,
   DeliveryTrackingDetailRow,
@@ -136,7 +137,7 @@ export async function getDockerDelivery(request: Request, orderId: string): Prom
 
 export async function assignDockerShipper(
   request: Request,
-  input: { orderId: string; employeeId: string; note?: string },
+  input: AssignShipperInput,
 ): Promise<DeliveryTrackingDetailRow> {
   const result = await call<unknown>(request, "admin-delivery-assign", input);
   return deliveryRow(result);

@@ -36,6 +36,8 @@ import type { Delivery } from "../../lib/delivery-types";
 import { orderDeliveries } from "../../lib/delivery-order.mjs";
 import { orderSupportHref, supportId } from "../../lib/support-navigation.mjs";
 import styles from "./Dashboard.module.css";
+import { clearSharedPosition, useDeliverySharing } from "../map/useDeliverySharing";
+import MultiStopNavigation from "../map/MultiStopNavigation";
 
 const DeliveryMapPanel = dynamic(() => import("../map/DeliveryMapPanel"), {
   ssr: false,
@@ -84,6 +86,11 @@ export default function Dashboard() {
   const router = useRouter();
   const id = useId();
   const [items, setItems] = useState<Delivery[]>([]);
+  const [sharing, setSharing] = useState<{ orderId: string; storeId?: string | null } | null>(null);
+  const tracking = useDeliverySharing(
+    sharing && items.some(row => row.order_id === sharing.orderId && row.status === "delivering") ? sharing : null,
+    () => setSharing(null),
+  );
   const itemsRef = useRef<Delivery[]>([]);
   const readController = useRef<AbortController | null>(null);
   const readVersion = useRef(0);
@@ -360,6 +367,11 @@ export default function Dashboard() {
     !!confirmDelivery && latestConfirmation?.status !== "delivering";
   const mapDelivery = items.find((item) => item.order_id === mapOrder);
   useEffect(() => {
+    if (sharing && (adminPreview || !items.some(row => row.order_id === sharing.orderId && row.status === "delivering"))) {
+      setSharing(null);
+    }
+  }, [adminPreview, items, sharing]);
+  useEffect(() => {
     if (!hasLoaded) return;
     const id = window.location.hash.slice(1);
     if (!/^order-[0-9a-f-]{36}$/i.test(id)) return;
@@ -431,6 +443,24 @@ export default function Dashboard() {
         className={`${styles.workspace} ${desktop && mapOrder ? styles.withMap : ""}`}
       >
         <div className={styles.dashboard} data-gp-shipper-tasks>
+          {!adminPreview && <MultiStopNavigation orders={items} currentFix={sharing ? tracking.fix : null} />}
+          {sharing && (
+            <section className={styles.readOnly} aria-label="Chia sẻ vị trí">
+              <p role="status">Đơn #{sharing.orderId.slice(0, 8)} · {{
+                locating: "Đang định vị", sending: "Đang xác nhận với máy chủ", live: "Đang chia sẻ",
+                stale: "Vị trí chưa được cập nhật", poor: "Độ chính xác thấp", denied: "Không có quyền GPS hoặc kết nối bảo mật",
+                offline: "Mất kết nối", paused: "Tạm dừng",
+              }[tracking.status]}</p>
+              {tracking.fix && <p>Độ chính xác ±{Math.round(tracking.fix.accuracy)} m · {new Date(tracking.fix.capturedAt).toLocaleTimeString("vi-VN")}</p>}
+              {tracking.acknowledged && <p>Máy chủ đã xác nhận lúc {new Date(tracking.acknowledged).toLocaleTimeString("vi-VN")}</p>}
+              <button type="button" onClick={() => {
+                setSharing(null);
+                void clearSharedPosition(sharing).then(cleared => {
+                  if (!cleared) setNotice("Đã tắt GPS. Vị trí cuối sẽ tự hết hạn.");
+                });
+              }}>Dừng chia sẻ vị trí</button>
+            </section>
+          )}
           {adminPreview && (
             <p role="status" className={styles.readOnly}>
               Admin chỉ xem giao diện; không có quyền nhận hoặc cập nhật đơn
@@ -608,6 +638,13 @@ export default function Dashboard() {
                           </Link>
                         )}
                         <div className={styles.cardActions}>
+                          {item.status === "delivering" && !adminPreview && !sharing && (
+                            <button type="button" className={styles.mapButton} onClick={() => setSharing({
+                              orderId: item.order_id, storeId: item.store_id,
+                            })}>
+                              Chia sẻ vị trí khi giao
+                            </button>
+                          )}
                           <button
                             type="button"
                             className={styles.mapButton}
@@ -665,6 +702,7 @@ export default function Dashboard() {
           <DeliveryMapPanel
             key={mapOrder}
             orderId={mapOrder}
+            sharedFix={sharing?.orderId === mapOrder ? tracking.fix : null}
             statusVersion={mapDelivery?.status}
             returnTo={`/?tab=${tab}&map=${mapOrder}#order-${mapOrder}`}
             inline={desktop}

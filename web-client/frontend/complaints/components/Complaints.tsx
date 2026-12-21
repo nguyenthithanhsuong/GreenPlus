@@ -347,14 +347,15 @@ export default function Complaints() {
 
   useEffect(() => {
     if (!initialized) return;
-    if (!isAuthenticated || !user?.user_id) return;
+    if (!isAuthenticated || !user?.user_id || !storeId) return;
 
     const controller = new AbortController();
 
     const loadComplaints = async () => {
       setLoadingComplaints(true);
+      setComplaints([]);
       try {
-        const resp = await fetch(
+        const resp = await storeFetch(
           `/api/complaints?userId=${encodeURIComponent(user.user_id)}`,
           { signal: controller.signal },
         );
@@ -378,7 +379,7 @@ export default function Complaints() {
     void loadComplaints();
 
     return () => controller.abort();
-  }, [initialized, isAuthenticated, user?.user_id]);
+  }, [initialized, isAuthenticated, user?.user_id, storeId, storeFetch]);
 
   const selectedOrder = useMemo(
     () => orders.find((item) => item.order_id === orderId) ?? null,
@@ -386,7 +387,7 @@ export default function Complaints() {
   );
 
   const handleSubmit = async () => {
-    if (!user?.user_id) {
+    if (!user?.user_id || !storeId) {
       return;
     }
 
@@ -435,7 +436,7 @@ export default function Complaints() {
       );
       setDescription("");
       try {
-        const resp = await fetch(
+        const resp = await storeFetch(
           `/api/complaints?userId=${encodeURIComponent(user.user_id)}`,
         );
         if (resp.ok) {

@@ -77,3 +77,5 @@ Final required gate: run current actual npm run cutover:check plus all required 
 Deliver actual worktree changes, concise status, tested commands and elapsed/exit, remaining blockers only when real, next resume step. If ZIP requested, changed/new files only at repo-relative paths + precise deletion manifest/instructions, no full source/env/secrets/data/build artifacts. Do not stop merely because a ZIP can be generated.
 
 START NOW: verify baseline and open the first P0 failure. Implement, test, checkpoint, repeat.
+
+GPS and AI repair acceptance, GP01–GP05 and AI01–AI03, is specified in [docs/cutover/GPS_AI_ACCEPTANCE.md](docs/cutover/GPS_AI_ACCEPTANCE.md). This addendum supplements the existing cutover requirements.

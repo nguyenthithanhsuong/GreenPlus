@@ -38,7 +38,11 @@ test('Docker sandbox explicitly shows AI tabs but does not mix sandbox with Supa
 });
 test('admin health performs private service authentication and Supabase AI data checks',()=>{
  const src=read('web-admin/src/app/api/ai/health/route.ts');
- for(const token of ['/health','/v1/complaints','X-AI-Service-Key','ai_knowledge','key_mismatch','database_error']) assert.ok(src.includes(token));
+ for(const token of ['new URL("health"','callAiService("complaints"','ai_knowledge','database_error','requirePlatformMembership','rulesReady: true','modelStatus: "unverified"']) assert.ok(src.includes(token), token);
+ const client=read('packages/ai-core/ai-client.mjs');
+ assert.match(client,/X-AI-Service-Key/);
+ assert.match(client,/v1\/\$\{operation\}/);
+ assert.match(client,/validAiResponse\(operation, data, payload\)/);
  assert.doesNotMatch(src,/console\.log\(.*secret/);
 });
 test('client login verifies server session cookie before trusting restored localStorage auth',()=>{

@@ -116,6 +116,26 @@
     {
       "name": "0029_online_payment_lifecycle.sql",
       "sha256": "2d2476e9400041b1b290323d8fe11582eb16b9580a62d4e63fc5c6eee1cb5ba9"
+    },
+    {
+      "name": "0030_live_delivery_fixes.sql",
+      "sha256": "f1ac40f73e3c109ed37022d9a181f5f62e03ef00de5aa5e5caf177b6e9601b02"
+    },
+    {
+      "name": "0031_dispatch_location_consent.sql",
+      "sha256": "e61458222ec345c98327ec9d524173cf469af141f95e279f688a2935e3b7a257"
+    },
+    {
+      "name": "0032_atomic_delivery_assignment.sql",
+      "sha256": "ac9f24467fd265a6841bd0ad82903ade2abd0e4c39feedf2a8a3889d460598f9"
+    },
+    {
+      "name": "0033_atomic_ai_promotion_approval.sql",
+      "sha256": "4931c308bff01e2e6dd3561185c021ec355c234eb81b173b9586b375f6605097"
+    },
+    {
+      "name": "0034_durable_ai_maintenance.sql",
+      "sha256": "01f916a57a33189e1a63d6d6521089005a5db0139be915b35dde1d059b079355"
     }
   ]
 }

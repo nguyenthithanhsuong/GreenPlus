@@ -1,5 +1,7 @@
 import { callServerlessAi } from "./serverless-ai.mjs";
 import { canonicalBridgeHeaders } from "../supabase-shared/src/canonical-client.mjs";
+import { validAiResponse } from "./ai-response-contract.mjs";
+import { readBoundedJson } from "./response.mjs";
 const PATHS = new Set(["forecast", "promotion", "chat", "recipes", "complaints"]);
 
 export class AiUnavailableError extends Error {
@@ -14,7 +16,9 @@ export function aiServiceEndpoint() {
   const secret = process.env.GREENPLUS_AI_SERVICE_KEY?.trim();
   if (!configured || !secret || Buffer.byteLength(secret) < 32)
     throw new AiUnavailableError("AI Assist chưa được cấu hình đủ thông tin máy chủ");
-  const parsed = new URL(configured);
+  let parsed;
+  try { parsed = new URL(configured); }
+  catch { throw new AiUnavailableError(); }
   const loopback = parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost";
   const docker = parsed.hostname === "ai-assist" && process.env.GREENPLUS_AI_DOCKER_INTERNAL === "true";
   const basePath = parsed.pathname.replace(/\/$/, "");
@@ -27,29 +31,42 @@ export function aiServiceEndpoint() {
 }
 
 export function isServerlessAiRuntime() {
-  return process.env.GREENPLUS_AI_RUNTIME === "serverless" ||
-    (Boolean(process.env.VERCEL) && !process.env.GREENPLUS_AI_SERVICE_URL);
+  const runtime = process.env.GREENPLUS_AI_RUNTIME?.trim();
+  if (runtime === "serverless") return true;
+  if (runtime === "docker") return false;
+  if (runtime) throw new AiUnavailableError();
+  return process.env.VERCEL === "1" && !process.env.GREENPLUS_AI_SERVICE_URL?.trim();
 }
 
 export async function callAiService(operation, payload, options = {}) {
   if (!PATHS.has(operation)) throw new TypeError("Unknown AI operation");
-  // Serverless mode runs inside the already-authorized Next.js server route.
-  // In Vercel the no-Docker mode is the default unless explicitly overridden.
-  if (isServerlessAiRuntime())
-    return callServerlessAi(operation, payload, options);
+  if (isServerlessAiRuntime()) {
+    const data = await callServerlessAi(operation, payload, options);
+    if (!validAiResponse(operation, data, payload)) throw new AiUnavailableError();
+    return { ...data, runtime: "serverless" };
+  }
   const { base, secret, bridge } = aiServiceEndpoint();
-  let response;
   try {
-    response = await fetch(new URL(`v1/${operation}`, base), {
+    const response = await fetch(new URL(`v1/${operation}`, base), {
       method: "POST", redirect: "error", cache: "no-store",
       headers: { "Content-Type": "application/json", "X-AI-Service-Key": secret, ...bridge },
       body: JSON.stringify(payload), signal: AbortSignal.timeout(options.timeoutMs ?? 12000),
     });
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => {});
+      throw new AiUnavailableError();
+    }
+    if (response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+      void response.body?.cancel().catch(() => {});
+      throw new AiUnavailableError();
+    }
+    const data = await readBoundedJson(
+      { method: "GET", headers: response.headers, body: response.body },
+      { maxBytes: 512_000 },
+    );
+    if (!validAiResponse(operation, data, payload)) throw new AiUnavailableError();
+    return { ...data, runtime: "fastapi" };
   } catch {
-    throw new AiUnavailableError("Không kết nối được AI Assist");
+    throw new AiUnavailableError();
   }
-  if (!response.ok) throw new AiUnavailableError(response.status === 422 ? "Dữ liệu không phù hợp với mô hình AI" : "AI Assist chưa thể xử lý yêu cầu");
-  const data = await response.json().catch(() => null);
-  if (!data || typeof data !== "object" || Array.isArray(data)) throw new AiUnavailableError("Phản hồi AI không hợp lệ");
-  return data;
 }

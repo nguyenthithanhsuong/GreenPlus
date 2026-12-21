@@ -9,7 +9,7 @@ import {canonicalTableNames} from './three-tier-full-schema.mjs';
 import {UUID} from '../docker/three-tier/canonical/contract.mjs';
 const tableSet=new Set(canonicalTableNames);
 const control=new Set(['roles','permissions','role_permissions','platform_admins','users','gp_sessions','gp_auth_challenges','gp_login_limits','gp_customer_addresses','user_devices','stores','store_members']);
-const ephemeral=new Set(['gp_sessions','gp_auth_challenges','gp_login_limits','gp_guest_quota','ai_usage_windows']);
+const ephemeral=new Set(['gp_sessions','gp_auth_challenges','gp_login_limits','gp_guest_quota','ai_usage_windows','gp_ai_jobs']);
 const financial=new Set(['gp_payment_attempts','gp_payment_events','gp_payment_refunds']);
 export function snapshotSql(){return `BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SET LOCAL row_security=off;

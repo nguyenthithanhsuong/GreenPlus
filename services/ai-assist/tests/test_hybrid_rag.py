@@ -1,4 +1,6 @@
 import asyncio
+import json
+from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 from app.schemas import ChatRequest
@@ -32,17 +34,17 @@ def test_unknown_store_policy_is_never_guessed_by_llm():
     assert result["sources"] == []
 
 
-def test_approved_faq_paraphrase_is_used_and_llm_receives_bounded_context():
+def test_model_selects_approved_faq_and_does_not_receive_prior_chat_turns():
     request = make("Tôi muốn biết cách đổi trả hàng?", [
         faq("faq-returns", "Chính sách đổi trả sản phẩm như thế nào?", "Khách hàng gửi khiếu nại từ đơn hàng; điều kiện đổi trả được cửa hàng xác nhận."),
         faq("faq-delivery", "Tôi liên hệ shipper như thế nào?", "Vào chi tiết đơn hàng để trao đổi với shipper.")
     ], history=[{"role":"user", "content":"Tôi vừa nhận đơn."},
                 {"role":"assistant","content":"Mình có thể hướng dẫn dựa trên FAQ đã duyệt."}])
-    with patch("app.knowledge.grounded_reply", new_callable=AsyncMock, return_value="Bạn có thể gửi yêu cầu từ đơn hàng.") as llm:
+    with patch("app.knowledge.grounded_reply", new_callable=AsyncMock, return_value=request.knowledge[0].answer) as llm:
         result = asyncio.run(answer(request))
     assert result["sources"][0] == "faq-returns"
     assert result["mode"] == "hybrid_rag_llm"
-    assert llm.await_args.kwargs["history"] == request.history
+    assert "history" not in llm.await_args.kwargs
     assert all("question" in x and "answer" in x for x in llm.await_args.kwargs["sources"])
 
 
@@ -79,12 +81,11 @@ def test_llm_explicitly_rejects_unsupported_specific_fact():
     assert result["sources"] == []
 
 
-def test_general_llm_is_allowed_without_knowledge_but_not_for_store_policies():
-    with patch("app.knowledge.casual_reply", new_callable=AsyncMock, return_value="Mình ổn, cảm ơn bạn!") as mock:
+def test_no_unverified_model_answer_without_approved_knowledge():
+    with patch("app.llm._completion", new_callable=AsyncMock) as mock:
         result = asyncio.run(answer(make("Hôm nay bạn thế nào?")))
-        assert result["mode"] == "llm_general"
-        mock.assert_awaited_once()
-    with patch("app.knowledge.casual_reply", new_callable=AsyncMock) as mock:
+        assert result["mode"] == "no_verified_knowledge"
+        assert result["handoff"] is True
         result = asyncio.run(answer(make("Phí giao hàng của GreenPlus hôm nay bao nhiêu?")))
         assert result["handoff"] is True
         mock.assert_not_awaited()
@@ -95,8 +96,10 @@ def test_openai_compatible_provider_receives_only_bounded_approved_context():
     captured = {}
 
     class Response:
+        headers = {"content-type": "application/json"}
         def raise_for_status(self): pass
-        def json(self): return {"choices":[{"message":{"content":"Cách xử lý được nêu trong FAQ."}}]}
+        async def aiter_bytes(self):
+            yield json.dumps({"choices":[{"message":{"content":"Vào lịch sử đơn hàng."}}]}).encode()
 
     class Client:
         def __init__(self, **kwargs):
@@ -104,21 +107,23 @@ def test_openai_compatible_provider_receives_only_bounded_approved_context():
             assert kwargs["timeout"] <= 7
         async def __aenter__(self): return self
         async def __aexit__(self, *args): return False
-        async def post(self, url, **kwargs):
+        @asynccontextmanager
+        async def stream(self, method, url, **kwargs):
+            assert method == "POST"
             captured["url"] = url
             captured["messages"] = kwargs["json"]["messages"]
             captured["headers"] = kwargs["headers"]
-            return Response()
+            yield Response()
 
     with patch("app.llm.settings", Settings("test", "https://api.groq.com/openai/v1/chat/completions", "dummy-key", "openai/gpt-oss-20b")), \
          patch("app.llm.httpx.AsyncClient", Client):
         result = asyncio.run(grounded_reply("Tôi xem đơn ở đâu?", "Vào lịch sử đơn hàng.",
             sources=[{"question":"Xem đơn ở đâu?","answer":"Vào lịch sử đơn hàng."}]))
-    assert result == "Cách xử lý được nêu trong FAQ."
+    assert result == "Vào lịch sử đơn hàng."
     assert captured["url"].startswith("https://")
     assert captured["headers"]["Authorization"].startswith("Bearer ")
     assert "Vào lịch sử đơn hàng" in captured["messages"][-1]["content"]
-    assert "CHỈ được dùng" in captured["messages"][0]["content"]
+    assert "approved answer verbatim" in captured["messages"][0]["content"]
 
 
 def test_history_is_bounded_by_request_schema():

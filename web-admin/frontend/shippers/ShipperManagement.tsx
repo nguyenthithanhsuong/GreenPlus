@@ -237,13 +237,15 @@ const ShipperManagement = () => {
         (statusOverride === "delivered" ? "Giao hàng thành công" : "");
 
       try {
+        const reassign = form.employeeId !== selectedDetail.employee_id;
         const response = await fetch(
-          `/api/deliveries/${encodeURIComponent(selectedDetail.order_id)}`,
+          reassign ? "/api/deliveries" : `/api/deliveries/${encodeURIComponent(selectedDetail.order_id)}`,
           {
-            method: "PATCH",
+            method: reassign ? "POST" : "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               employeeId: form.employeeId,
+              ...(reassign ? { orderId: selectedDetail.order_id, expectedEmployeeId: selectedDetail.employee_id } : {}),
               status: resolvedStatus,
               note: resolvedNote,
             }),

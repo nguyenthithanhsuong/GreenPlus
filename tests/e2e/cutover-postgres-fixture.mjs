@@ -19,6 +19,207 @@ function psql(db, sql) {
 
 const id = n => "'30000000-0000-4000-8000-" + String(n).padStart(12,'0') + "'";
 function check(condition, message) { if (!condition) throw Error(message); }
+
+function verifyLiveDeliveryFix(db, scope) {
+  const t = name => scope + '.' + name;
+  const fix = (shipper, accuracy, captured, stop = false) =>
+    'SELECT ' + t('gp_write_delivery_fix') + '(' + [id(shipper), id(52), '10.01', '106.01', accuracy, captured, stop].join(',') + ');';
+  const visible = (customer) => psql(db, 'SELECT ' + t('gp_read_delivery_position') + '(' + id(customer) + ',' + id(52) + ') IS NOT NULL;');
+  const denied = (sql, expected) => {
+    try { psql(db, sql); } catch (error) { check(String(error).includes(expected), 'Unexpected GPS failure: ' + error); return; }
+    throw Error('Unauthorized or invalid GPS fixture call succeeded');
+  };
+  psql(db, [
+    `INSERT INTO ${t('roles')} (role_id,role_name,is_shipper) VALUES (${id(50)},'GPS fixture shipper',true);`,
+    `INSERT INTO ${t('users')} (user_id,name,email,password,role_id,status) VALUES
+      (${id(51)},'GPS fixture shipper','gps@example.invalid','fixture',${id(50)},'active'),
+      (${id(54)},'Other shipper','gps-other@example.invalid','fixture',${id(50)},'active');`,
+    `INSERT INTO ${t('store_members')} (store_id,user_id,role_id,status) VALUES (${id(4)},${id(51)},${id(50)},'active'),
+      (${id(5)},${id(54)},${id(50)},'active'),
+      (${id(4)},${id(12)},${id(11)},'active'),(${id(5)},${id(13)},${id(11)},'active')
+      ON CONFLICT(store_id,user_id) DO UPDATE SET status=excluded.status;`,
+    `SELECT ${t('gp_set_shipper_availability')}(${id(51)},${id(4)},true);`,
+    `INSERT INTO ${t('orders')} (order_id,user_id,total_amount,delivery_address,status,store_id)
+      VALUES (${id(52)},${id(2)},10000,'Synthetic fixture','delivering',${id(4)});`,
+    `INSERT INTO ${t('deliveries')} (delivery_id,order_id,employee_id,store_id,status)
+      VALUES (${id(53)},${id(52)},${id(51)},${id(4)},'delivering');`,
+  ].join('\n'));
+  denied(fix(54, 12, 'now()'), 'Delivery unavailable');
+  denied(fix(51, 500, 'now()'), 'Invalid or expired');
+  denied(fix(51, 12, "now()-interval '1 minute'"), 'Invalid or expired');
+  const time = psql(db, 'SELECT now()::text;');
+  const call = fix(51, 12, "'" + time + "'");
+  const accepted = JSON.parse(psql(db, call));
+  check(accepted.accepted === true && accepted.recorded_at, 'Fix acknowledgement missing');
+  check(psql(db, `SELECT accuracy_m||'|'||(captured_at IS NOT NULL) FROM ${t('gp_delivery_positions')} WHERE delivery_id=${id(53)};`) === '12|true', 'GPS fix did not persist');
+  check(JSON.parse(psql(db, call)).recorded_at === accepted.recorded_at, 'Replay refreshed existing fix');
+  check(visible(2) === 't' && visible(3) === 'f', 'Wrong customer sharing scope');
+  check(psql(db, `SELECT jsonb_array_length(${t('gp_staff_delivery_locations')}(${id(12)},${id(4)}));`) === '1', 'Staff fleet read did not find assignment');
+  denied(`SELECT ${t('gp_staff_delivery_locations')}(${id(13)},${id(4)});`, 'Store access denied');
+  denied(fix(51, 12, "'" + time + "'::timestamptz-interval '1 second'"), 'Out-of-order');
+  psql(db, fix(51, 'null', 'null', true));
+  check(visible(2) === 'f', 'Stop should remove customer location');
+  denied(call, 'Invalid or expired');
+  psql(db, `UPDATE ${t('deliveries')} SET gp_location_stopped_at=NULL WHERE delivery_id=${id(53)};`);
+  psql(db, fix(51, 12, 'now()'));
+  psql(db, `UPDATE ${t('deliveries')} SET status='delivered' WHERE delivery_id=${id(53)};`);
+  check(visible(2) === 'f' && psql(db, `SELECT count(*) FROM ${t('gp_delivery_positions')} WHERE delivery_id=${id(53)};`) === '0', 'Terminal delivery retained location');
+  console.log('PASS ' + db + '/' + scope + ' GPS persist, replay, stop, terminal cleanup, foreign Customer, staff and Shipper denial.');
+  const availability = (on) => `SELECT ${t('gp_set_shipper_availability')}(${id(51)},${id(4)},${on});`;
+  const dispatch = (shipper, captured, stop = false) =>
+    `SELECT ${t('gp_write_dispatch_fix')}(${id(shipper)},${id(4)},10.02,106.02,14,${captured},${stop});`;
+  const candidates = () => JSON.parse(psql(db, `SELECT ${t('gp_staff_dispatch_candidates')}(${id(12)},${id(4)});`)).items;
+  psql(db, availability(false));
+  denied(dispatch(51, 'now()'), 'Dispatch availability required');
+  psql(db, availability(true));
+  psql(db, `UPDATE ${t('gp_shipper_availability')} SET updated_at=now()-interval '10 seconds',
+    dispatch_stopped_at=now()-interval '10 seconds' WHERE user_id=${id(51)} AND store_id=${id(4)};`);
+  denied(dispatch(54, 'now()'), 'Dispatch availability required');
+  denied(`SELECT ${t('gp_staff_dispatch_candidates')}(${id(13)},${id(4)});`, 'Store access denied');
+  const dispatchTime = psql(db, 'SELECT now()::text;');
+  const captured = "'" + dispatchTime + "'";
+  const receipt = JSON.parse(psql(db, dispatch(51, captured)));
+  check(receipt.accepted && receipt.recorded_at, 'Dispatch acknowledgement missing');
+  check(JSON.parse(psql(db, dispatch(51, captured))).recorded_at === receipt.recorded_at, 'Dispatch replay refreshed receipt');
+  const [candidate] = candidates();
+  check(candidate.user_id && candidate.active_deliveries === 0 && candidate.position?.accuracy_m === 14,
+    'Tenant dispatch list did not read back available Shipper fix');
+  check(visible(2) === 'f', 'Dispatch consent leaked position to Customer');
+  psql(db, availability(false));
+  check(candidates()[0].position === null && !candidates()[0].available, 'Off-duty toggle did not clear dispatch sharing');
+  check(psql(db, `SELECT dispatch_latitude IS NULL FROM ${t('gp_shipper_availability')} WHERE user_id=${id(51)};`) === 't',
+    'Off-duty record retained precise GPS');
+  denied(dispatch(51, captured), 'Dispatch availability required');
+  psql(db, availability(true));
+  denied(dispatch(51, captured), 'Invalid dispatch fix');
+  console.log('PASS ' + db + '/' + scope + ' dispatch freshness, separate consent and Customer visibility, off-duty fence and foreign actor denial.');
+}
+function mustReject(db, sql, expected) {
+  try { psql(db, sql); } catch (error) {
+    check(expected.test(String(error)), 'Unexpected rejection: ' + error);
+    return;
+  }
+  throw Error('Expected fixture mutation to fail');
+}
+
+async function verifyAssignments(db, scope) {
+  const t = name => scope + '.' + name;
+  const assign = (order, target = 51, actor = 12, expected = null) =>
+    `SELECT to_jsonb(${t('gp_assign_delivery')}(${id(actor)},${id(4)},${id(order)},${id(target)},${expected ? id(expected) : 'null'},null,null));`;
+  const start = (order, target) =>
+    `SELECT ${t('gp_start_order_delivery')}(${id(12)},${id(4)},${id(order)},${id(target)},null);`;
+  psql(db, [
+    `INSERT INTO ${t('users')} (user_id,name,email,password,role_id,status) VALUES
+     (${id(55)},'Second on-duty shipper','gps-second@example.invalid','fixture',${id(50)},'active');`,
+    `INSERT INTO ${t('store_members')} (store_id,user_id,role_id,status) VALUES (${id(4)},${id(55)},${id(50)},'active');`,
+    `SELECT ${t('gp_set_shipper_availability')}(${id(55)},${id(4)},true);`,
+    ...[60,61,62,63,64,65].map(order => `INSERT INTO ${t('orders')} (order_id,user_id,total_amount,delivery_address,status,store_id)
+     VALUES (${id(order)},${id(2)},10000,'Synthetic fixture','preparing',${id(4)});`),
+    `UPDATE ${t('orders')} SET status='preparing' WHERE order_id IN (${id(9)},${id(10)});`,
+  ].join('\n'));
+  mustReject(db, assign(60,51,13), /Active staff membership/);
+  mustReject(db, assign(60,54), /Shipper is off duty/);
+  for (const order of [60,61,62,63]) psql(db, assign(order));
+  const race = await Promise.allSettled([concurrent(db,assign(64)),concurrent(db,assign(65))]);
+  check(race.filter(result => result.status==='fulfilled').length === 1 &&
+    race.some(result => result.status==='rejected' && /capacity reached/.test(String(result.reason))), 'Capacity race admitted too many orders');
+  check(psql(db, `SELECT count(*) FROM ${t('deliveries')} WHERE employee_id=${id(51)} AND status='assigned';`) === '5',
+    'Wrong active assignment count after race');
+  mustReject(db, assign(60,55), /Assignment changed/);
+  const original = psql(db, assign(60));
+  check(psql(db, assign(60,55,12,51)) === original, 'Reassignment should keep the original delivery row');
+  mustReject(db, assign(60,51), /Assignment changed/);
+  check(psql(db, `SELECT (employee_id=${id(55)}) AND gp_location_stopped_at IS NOT NULL FROM ${t('deliveries')} WHERE order_id=${id(60)};`) === 't',
+    'Reassignment did not fence old samples');
+  mustReject(db, start(10,55), /Unproven inventory reservation/);
+  const stock = () => psql(db, `SELECT quantity_available||':'||quantity_reserved FROM ${t('inventory')} WHERE batch_id=${id(7)};`).split(':').map(Number);
+  const before = stock();
+  psql(db, start(9,55));
+  const after = stock();
+  check(before[0] === after[0] && before[1]-after[1] === 2, 'Start should release only the order reservation once');
+  mustReject(db, start(9,55), /no longer preparing/);
+  check(stock().join(':') === after.join(':'), 'Repeated start changed inventory');
+  check(psql(db, `SELECT o.status||'|'||d.status FROM ${t('orders')} o JOIN ${t('deliveries')} d USING(order_id) WHERE o.order_id=${id(9)};`)
+    === 'delivering|delivering', 'Order and delivery did not transition together');
+  console.log('PASS ' + db + '/' + scope + ' atomic assignment capacity, compare-and-set, cross-tenant staff denial, reservation consumption and retry.');
+}
+
+async function verifyPromotionApproval(db, scope) {
+  const t = name => scope + '.' + name;
+  const decision = (actor=12,discount=20) => `SELECT ${t('ai_decide_promotion')}(${id(4)},${id(66)},${id(actor)},'accepted',${discount});`;
+  const state = () => psql(db,`SELECT status FROM ${t('promotion_suggestions')} WHERE id=${id(66)};`);
+  psql(db, `INSERT INTO ${t('promotion_suggestions')}
+    (id,store_id,product_id,batch_id,suggested_discount_pct,suggested_start_at,suggested_end_at,reason,model_version)
+    VALUES (${id(66)},${id(4)},${id(6)},${id(40)},20,now()-interval '1 minute',now()+interval '6 days','Synthetic fixture','fixture');`);
+  mustReject(db, decision(13), /Active Manager membership/);
+  mustReject(db, decision(), /Stock or expiry/);
+  psql(db,`UPDATE ${t('promotion_suggestions')} SET suggested_end_at=now()+interval '1 hour' WHERE id=${id(66)};
+    UPDATE ${t('inventory')} SET quantity_available=0 WHERE batch_id=${id(40)};`);
+  mustReject(db, decision(), /Stock or expiry/);
+  check(state() === 'pending','Stock failure changed suggestion');
+  psql(db,`UPDATE ${t('inventory')} SET quantity_available=2 WHERE batch_id=${id(40)};`);
+  const results = await Promise.all([concurrent(db,decision()),concurrent(db,decision())]);
+  check(results.every(result => result.status==='accepted') && state()==='accepted','Retry did not return the durable approval');
+  mustReject(db, decision(12,21), /already decided/);
+  const count = psql(db,`SELECT count(*) FROM ${t('promotions')} WHERE suggestion_id=${id(66)} AND discount_value=20;`);
+  const audit = psql(db,`SELECT count(*) FROM ${t('audit_logs')} WHERE entity_id=${id(66)} AND action='ai.promotion.accepted';`);
+  check(count === '1' && audit === '1','Concurrent approval duplicated a promotion or audit');
+  console.log('PASS ' + db + '/' + scope + ' promotion stock and expiry rejection, tenant denial and concurrent exact retry.');
+}
+
+async function verifyDurableAiMaintenance(db,scope) {
+ const t=name=>scope+'.'+name;
+ const literal=value=>"'"+String(value).replaceAll("'","''")+"'";
+ const submit=(store=4,customer=2)=>`SELECT ${t('gp_submit_complaint')}(${id(store)},${id(customer)},${id(9)},'quality','Synthetic fixture complaint');`;
+ const claim=store=>`SELECT coalesce(${t('gp_claim_ai_job')}(${id(store)}),'null'::jsonb);`;
+ const finish=(job,result,failed=false,store=4)=>`SELECT ${t('gp_finish_ai_job')}(${id(store)},${literal(job.id)},${literal(job.lease)},${literal(JSON.stringify(result))}::jsonb,${failed});`;
+ mustReject(db,submit(5),/Order not found/);
+ mustReject(db,submit(4,3),/Order not found/);
+ const complaint=JSON.parse(psql(db,submit()));
+ check(complaint.status==='pending'&&complaint.complaintId,'Complaint persisted without identity');
+ const jobs=await Promise.all([concurrent(db,claim(4)),concurrent(db,claim(4))]);
+ const job=jobs.find(x=>x?.kind==='complaints');
+ check(job&&jobs.filter(Boolean).length===1,'Concurrent lease double claimed');
+ check(psql(db,`SELECT count(*) FROM ${t('gp_ai_jobs')} WHERE store_id=${id(4)} AND status='running';`)==='1','Lease missing');
+ const failed=JSON.parse(psql(db,finish(job,null,true)));
+ check(failed.status==='retry','Failure did not schedule retry');
+ check(psql(db,`SELECT ${t('gp_claim_ai_job')}(${id(4)}) IS NULL;`)==='t','Backoff not enforced');
+ psql(db,`UPDATE ${t('gp_ai_jobs')} SET due_at=now()-interval '1 second' WHERE id=${literal(job.id)};`);
+ const retry=JSON.parse(psql(db,claim(4)));
+ check(retry.id===job.id&&retry.lease!==job.lease,'New lease token required');
+ const classification={runtime:'serverless',mode:'transparent_rules',requires_human_review:true,category:'quality',priority:'medium',confidence:0.8,signals:[]};
+ mustReject(db,finish(job,classification),/Job lease expired or denied/);
+ mustReject(db,finish(retry,classification,false,5),/Job lease expired or denied/);
+ psql(db,`UPDATE ${t('gp_ai_jobs')} SET lease_until=now()-interval '1 second' WHERE id=${literal(retry.id)};`);
+ const recovered=JSON.parse(psql(db,claim(4)));
+ check(recovered.id===retry.id&&recovered.lease!==retry.lease,'Expired lease was not reclaimed');
+ mustReject(db,finish(retry,classification),/Job lease expired or denied/);
+ const completed=JSON.parse(psql(db,finish(recovered,classification)));
+ check(completed.status==='succeeded'&&completed.written===1,'Complaint result did not commit');
+ mustReject(db,finish(recovered,classification),/Job lease expired or denied/);
+ check(psql(db,`SELECT count(*) FROM ${t('ai_complaint_triage')} WHERE complaint_id=${literal(complaint.complaintId)} AND store_id=${id(4)};`)==='1','Duplicate or missing triage result');
+ const seeded=JSON.parse(psql(db,`SELECT ${t('gp_seed_ai_jobs')}(${id(4)});`));
+ check(seeded.forecasts>0,'No forecast jobs seeded');
+ check(JSON.parse(psql(db,`SELECT ${t('gp_seed_ai_jobs')}(${id(4)});`)).forecasts===0,'Daily seed replay duplicated work');
+ const forecast=JSON.parse(psql(db,claim(4)));
+ check(forecast.kind==='forecast'&&forecast.payload.items.length>0,'Forecast source missing');
+ const rows=forecast.payload.items.map(row=>({...row,store_id:forecast.payload.store_id,
+  predicted_daily_units:1,predicted_14d_units:14,stockout_date:null,days_to_expiry:2,training_days:1,
+  validation_mae:null,confidence:'low',model_version:'fixture-only',alerts:['near_expiry']}));
+ const result={runtime:'serverless',store_id:forecast.payload.store_id,items:rows};
+ const bogus={...result,items:[{...rows[0],batch_id:'00000000-0000-4000-8000-000000000000'}]};
+ mustReject(db,finish(forecast,bogus),/Forecast subject denied/);
+ check(JSON.parse(psql(db,finish(forecast,result))).written===rows.length,'Forecast persistence missing');
+ check(psql(db,`SELECT count(*) FROM ${t('gp_ai_jobs')} WHERE store_id=${id(4)} AND kind='promotion';`)===String(rows.length),'Promotion follow-ups not committed');
+ // Restore stale coordinates in the disposable fixture; privacy cleanup must erase them physically.
+ psql(db,`UPDATE ${t('gp_shipper_availability')} SET dispatch_latitude=10.1,dispatch_longitude=106.1,dispatch_accuracy_m=10,
+  dispatch_recorded_at=now()-interval '1 minute',dispatch_captured_at=now()-interval '1 minute' WHERE user_id=${id(55)} AND store_id=${id(4)};`);
+ const cleaned=JSON.parse(psql(db,`SELECT ${t('gp_cleanup_live_positions')}(${id(4)});`));
+ check(cleaned.dispatch_cleared>=1&&psql(db,`SELECT dispatch_latitude IS NULL FROM ${t('gp_shipper_availability')} WHERE user_id=${id(55)} AND store_id=${id(4)};`)==='t','Stale GPS retained');
+ check(psql(db,`SELECT has_function_privilege('anon','${t('gp_claim_ai_job')}(uuid)','execute'),has_function_privilege('authenticated','${t('gp_finish_ai_job')}(uuid,uuid,uuid,jsonb,boolean)','execute');`)==='f|f','Maintenance RPC publicly callable');
+ console.log('PASS '+db+'/'+scope+' durable complaint, forecast persistence, tenant denial, concurrent claim, backoff, replay, expired lease and GPS cleanup.');
+}
+
 async function concurrent(db, sql) {
   const child=spawn('docker',['exec','-i',fixture,'psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d',db],{windowsHide:true});
   let output='', errors='';
@@ -191,7 +392,7 @@ async function main() {
     }
     for (const [database, schema] of [['postgres', 'public'], ['postgres', pro], ['gp_cutover_enterprise', 'public']]) {
       const plan = dynamicMigrationPlan(schema);
-      check(plan.length === 29 && plan[28].name === '0029_online_payment_lifecycle.sql' && plan[27].name === '0028_routed_checkout.sql' && plan[26].name === '0027_atomic_order_cancellation.sql', '0027 migration missing');
+      check(plan.length === 34 && plan[33].name === '0034_durable_ai_maintenance.sql' && plan[32].name === '0033_atomic_ai_promotion_approval.sql' && plan[31].name === '0032_atomic_delivery_assignment.sql' && plan[30].name === '0031_dispatch_location_consent.sql' && plan[29].name === '0030_live_delivery_fixes.sql' && plan[28].name === '0029_online_payment_lifecycle.sql' && plan[27].name === '0028_routed_checkout.sql' && plan[26].name === '0027_atomic_order_cancellation.sql', 'Cutover migration history incomplete');
       psql(database, dynamicMigrationSql({ schema }, plan.slice(0, 26)));
       const history = () => psql(database, "SELECT migration||'|'||source_sha256 FROM greenplus_meta.dynamic_schema_migrations WHERE scope='" + schema + "' ORDER BY migration;");
       psql(database, dynamicPendingMigrationSql(schema, history(), plan));
@@ -200,6 +401,10 @@ async function main() {
       console.log('PASS PostgreSQL 17 migration history and schema ' + database + '/' + schema);
       await verifyCancellation(database, schema);
       await verifyRoutedCheckout(database, schema);
+      verifyLiveDeliveryFix(database, schema);
+      await verifyAssignments(database, schema);
+      await verifyPromotionApproval(database, schema);
+      await verifyDurableAiMaintenance(database, schema);
     }
   } finally {
     if (created) docker(['stop', '--timeout', '5', fixture], 15_000);

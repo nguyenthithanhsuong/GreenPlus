@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, LoaderCircle, Store } from "lucide-react";
+import { clearSharedPosition, useDeliverySharing } from "../map/useDeliverySharing";
 import styles from "./Profile.module.css";
 
 type Item = {
@@ -11,24 +12,37 @@ type Item = {
   updated_at: string | null;
 };
 
-export default function AvailabilitySettings() {
+export default function AvailabilitySettings({ registerStop }: { registerStop?: (stop: (() => Promise<boolean>) | null) => void }) {
   const [items, setItems] = useState<Item[]>([]);
   const [pending, setPending] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [sharing, setSharing] = useState<{storeId: string} | null>(null);
+  const tracking = useDeliverySharing(sharing, () => setSharing(null));
   const locked = useRef(false);
   const controller = useRef<AbortController | null>(null);
+  useEffect(() => {
+    registerStop?.(sharing ? () => {
+      setSharing(null);
+      return clearSharedPosition(sharing);
+    } : null);
+    return () => registerStop?.(null);
+  }, [sharing, registerStop]);
 
   const load = useCallback(async (signal: AbortSignal) => {
     const response = await fetch("/api/shipper/availability", {
       cache: "no-store",
-      signal,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(6500)]),
     });
     const data = await response.json();
     if (!response.ok)
       throw new Error(data.error || "Không tải được trạng thái nhận đơn.");
-    if (!signal.aborted) setItems(data.items ?? []);
+    if (!signal.aborted) {
+      const list = (data.items ?? []) as Item[];
+      setItems(list);
+      setSharing(current => current && list.some(row => row.store_id === current.storeId && row.available) ? current : null);
+    }
   }, []);
 
   const refresh = useCallback(async () => {
@@ -57,6 +71,7 @@ export default function AvailabilitySettings() {
   async function toggle(item: Item) {
     if (locked.current || loading || error) return;
     locked.current = true;
+    if (item.store_id === sharing?.storeId && item.available) setSharing(null);
     const request = new AbortController();
     controller.current = request;
     setPending(item.store_id);
@@ -71,7 +86,7 @@ export default function AvailabilitySettings() {
           storeId: item.store_id,
           available: !item.available,
         }),
-        signal: request.signal,
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(7000)]),
       });
       const data = await response.json();
       if (!response.ok)
@@ -109,7 +124,10 @@ export default function AvailabilitySettings() {
       </h2>
       <p className={styles.description}>
         Bật tại cửa hàng bạn có thể nhận nhiệm vụ. Tạm nghỉ vẫn giữ các đơn đã
-        được phân công.
+        được phân công. GPS nhận đơn là tùy chọn riêng: chỉ nhân viên có quyền
+        điều phối tại cửa hàng đã chọn mới thấy vị trí gần nhất. Khách hàng không
+        thấy vị trí này. Giữ trang này mở và màn hình bật để chia sẻ; khi rời trang,
+        GPS dừng và vị trí cũ sẽ hết hạn nếu máy chủ chưa nhận được lệnh dừng.
       </p>
       {error && (
         <div className="gp-alert mt-3" role="alert">
@@ -142,6 +160,21 @@ export default function AvailabilitySettings() {
                       ? "Có thể nhận nhiệm vụ mới"
                       : "Tạm dừng nhận nhiệm vụ mới"}
                 </p>
+                {item.available && !error && (
+                  <button type="button" className="gp-secondary-button" disabled={!!pending}
+                    onClick={() => setSharing(sharing?.storeId === item.store_id ? null : { storeId:item.store_id })}>
+                    {sharing?.storeId === item.store_id ? "Dừng chia sẻ GPS nhận đơn" : "Chia sẻ GPS nhận đơn"}
+                  </button>
+                )}
+                {sharing?.storeId === item.store_id && <p role="status">
+                  {{
+                    live:"Đang chia sẻ", locating:"Đang tìm vị trí", sending:"Đang gửi vị trí",
+                    stale:"Vị trí chưa được cập nhật", poor:"GPS chưa đủ chính xác", denied:"Không có quyền GPS",
+                    offline:"Ngoại tuyến", paused:"Tạm dừng khi màn hình bị ẩn",
+                  }[tracking.status]}
+                  {tracking.fix && ` · ±${Math.round(tracking.fix.accuracy)} m`}
+                  {tracking.acknowledged && ` · Máy chủ xác nhận lúc ${new Date(tracking.acknowledged).toLocaleTimeString("vi-VN")}`}
+                </p>}
               </div>
               <button
                 type="button"

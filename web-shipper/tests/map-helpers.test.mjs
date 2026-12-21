@@ -78,7 +78,7 @@ test('map fetch reads actual order coordinates and never draws a fake straight-l
   assert.match(map, /\{\s*road\s*&&\s*road\.length\s*>\s*1\s*&&\s*(?:\(\s*)?<Polyline\b/);
   assert.doesNotMatch(map, /:pickup&&dropoff\?<Polyline/);
   assert.match(panel, /validPoint\(body\.dropoff\)/);
-  assert.match(panel, /road=\{null\}/);
+  assert.match(panel, /road=\{route\?\.points \?\? null\}/);
   assert.doesNotMatch(panel, /demo-route|tryDemoRoute|OSRM thử nghiệm/);
 });
 

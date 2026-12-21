@@ -3,7 +3,7 @@ import re
 import unicodedata
 from functools import lru_cache
 from .schemas import ChatRequest
-from .llm import grounded_reply, casual_reply
+from .llm import grounded_reply
 
 FALLBACK = "Mình chưa tìm được thông tin đã được cửa hàng xác nhận về nội dung này. Mình có thể chuyển bạn tới nhân viên hỗ trợ."
 FALLBACK_EN = "I couldn't find verified store information for this question. I can refer you to store support."
@@ -63,29 +63,6 @@ def smalltalk(text: str) -> str | None:
 
 
 
-BUSINESS_HINTS = (
-    "cua hang", "san pham", "don hang", "don cua", "doi tra", "doi hang", "tra hang",
-    "hoan tien", "khuyen mai", "giam gia", "gia ban", "bao gia", "shipper", "giao hang",
-    "van chuyen", "thanh toan", "phi", "chinh sach", "quy dinh", "dieu kien", "ton kho",
-    "hang hoa", "mua hang", "nhan hang", "nhan don", "gio hang", "chi nhanh", "hoa don", "hoan don", "ma don",
-    "voucher", "loyalty", "tich diem", "khieu nai", "bao hanh", "hoan tra", "auth",
-    "nhan vien", "quan ly", "manager", "admin", "greenplus a", "greenplus b",
-    "nguyen lieu", "cong thuc", "thuc don", "dinh duong", "lo hang", "han su dung",
-    "bao mat", "tai khoan", "dang nhap", "dat hang", "bao cao", "du bao", "phan quyen",
-    "order", "orders", "store", "opening hours", "hours", "shipping", "delivery",
-    "payment", "refund", "price", "inventory", "return", "purchase", "schedule",
-    "database", "customer account", "track package",
-)
-
-
-def business_question(body: ChatRequest) -> bool:
-    combined = normalized(body.question)
-    # An elliptical question after a business turn must keep the earlier safety classification.
-    if len(body.question) < 70 and body.history:
-        previous = next((turn.content for turn in reversed(body.history) if turn.role == "user"), "")
-        if previous:
-            combined += " " + normalized(previous)
-    return any(re.search(r"(?<!\w)" + re.escape(hint) + r"(?!\w)", combined) for hint in BUSINESS_HINTS)
 
 def retrieval_question(body: ChatRequest) -> str:
     """Attach last user turn to short elliptical follow-ups, never cross actor/store boundaries."""
@@ -159,10 +136,6 @@ async def answer(body: ChatRequest):
         return {"answer": greeting, "sources": [], "confidence": 0.0, "mode": "smalltalk", "level": level, "handoff": False}
 
     if not body.knowledge:
-        if level == "high" and not business_question(body):
-            general = await casual_reply(body.question, history=body.history, locale=body.locale)
-            if general:
-                return {"answer": general, "sources": [], "confidence": 0.0, "mode": "llm_general", "level": level, "handoff": False}
         return {"answer": ("No approved store articles are available. Please contact store support." if english
                           else "Cửa hàng chưa có tài liệu phù hợp được duyệt. Vui lòng liên hệ nhân viên hỗ trợ để xác nhận thông tin."),
                 "sources": [], "confidence": 0.0, "mode": "no_verified_knowledge", "level": level, "handoff": True}
@@ -177,17 +150,13 @@ async def answer(body: ChatRequest):
                      if score >= 0.145 and (canonical(query).strip() == canonical(body.knowledge[index].question).strip() or relevant_question(query, body.knowledge[index].question, score))]
     score, best = qualified[0] if qualified else (0.0, 0)
     if not qualified:
-        if level == "high" and not business_question(body):
-            general = await casual_reply(body.question, history=body.history, locale=body.locale)
-            if general:
-                return {"answer": general, "sources": [], "confidence": 0.0, "mode": "llm_general", "level": level, "handoff": False}
         return {"answer": FALLBACK_EN if english else FALLBACK, "sources": [],
                 "confidence": round(ranked[0][0], 4) if ranked else 0.0,
                 "mode": "no_verified_match", "level": level, "handoff": True}
 
     matched = body.knowledge[best]
     relevant = [body.knowledge[index] for value, index in qualified[:3]
-                if value >= max(0.15, score * 0.55)]
+                if index == best or value >= max(0.15, score * 0.55)]
 
     if level == "low":
         return {"answer": matched.answer, "sources": [matched.id], "confidence": round(score, 4),
@@ -200,14 +169,15 @@ async def answer(body: ChatRequest):
                 "confidence": round(score, 4), "mode": "rag_local", "level": level, "handoff": False}
 
     # High is the only level allowed to send bounded approved FAQ text online.
-    generated = await grounded_reply(body.question, matched.answer, history=body.history,
+    generated = await grounded_reply(body.question, matched.answer,
         sources=[{"question": entry.question, "answer": entry.answer} for entry in relevant], locale=body.locale)
     if generated == "__NOT_GROUNDED__":
         return {"answer": FALLBACK_EN if english else FALLBACK, "sources": [],
                 "confidence": round(score, 4), "mode": "no_verified_match", "level": level, "handoff": True}
-    return {"answer": generated or matched.answer,
-            "sources": [entry.id for entry in relevant] if generated else [matched.id],
+    selected = next((entry for entry in relevant if generated and generated == entry.answer.strip()), None)
+    return {"answer": selected.answer.strip() if selected else matched.answer,
+            "sources": [selected.id if selected else matched.id],
             "confidence": round(score, 4),
-            "mode": "hybrid_rag_llm" if generated else "retrieval",
+            "mode": "hybrid_rag_llm" if selected else "retrieval",
             "level": level, "handoff": False,
-            "degraded": generated is None}
+            "degraded": selected is None}

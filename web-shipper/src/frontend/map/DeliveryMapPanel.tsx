@@ -34,6 +34,7 @@ import {
   type GeoPoint,
   type NavigationMode,
 } from "../../lib/map-helpers.mjs";
+import type { DeliveryFix } from "../../../../packages/location/delivery-fix.mjs";
 import styles from "./DeliveryMapPanel.module.css";
 
 const MapCanvas = dynamic(() => import("./MapCanvas"), {
@@ -59,6 +60,7 @@ type MapDetails = {
   storePhone: string | null;
   note: string | null;
   totalAmount: number | null;
+  road: { meters: number; seconds: number; points: GeoPoint[] } | null;
 };
 const preferenceKey = "gp-shipper-navigation-mode";
 const phoneHref = (phone: string | null) =>
@@ -75,12 +77,14 @@ const money = (amount: number) =>
 export default function DeliveryMapPanel({
   orderId,
   statusVersion,
+  sharedFix,
   inline = false,
   returnTo = "/",
   onClose,
 }: {
   orderId: string;
   statusVersion?: DeliveryStatus;
+  sharedFix?: DeliveryFix | null;
   inline?: boolean;
   returnTo?: string;
   onClose: () => void;
@@ -96,26 +100,12 @@ export default function DeliveryMapPanel({
   const [temporaryDropoff, setTemporaryDropoff] = useState(false);
   const [temporaryConfirmed, setTemporaryConfirmed] = useState(false);
   const [picking, setPicking] = useState<"pickup" | "dropoff" | null>(null);
-  const [gps, setGps] = useState<GeoPoint | null>(null);
-  const [gpsState, setGpsState] = useState<"off" | "locating" | "active">(
-    "off",
-  );
-  const [gpsError, setGpsError] = useState("");
+  const gps = sharedFix ? { lat: sharedFix.latitude, lng: sharedFix.longitude } : null;
   const [focusRequest, setFocusRequest] = useState(0);
   const [vehicle, setVehicle] = useState<NavigationMode>("two-wheeler");
   const [message, setMessage] = useState("");
-  const watchRef = useRef<number | null>(null);
-  const gpsGeneration = useRef(0);
   const mapFrame = useRef<HTMLDivElement>(null);
 
-  const stopGps = useCallback(() => {
-    gpsGeneration.current += 1;
-    if (watchRef.current !== null && navigator.geolocation)
-      navigator.geolocation.clearWatch(watchRef.current);
-    watchRef.current = null;
-    setGpsState("off");
-    setGps(null);
-  }, []);
   useEffect(() => {
     try {
       const saved = localStorage.getItem(preferenceKey);
@@ -123,17 +113,7 @@ export default function DeliveryMapPanel({
     } catch {
       /* Optional preference. */
     }
-    const onHidden = () => {
-      if (document.hidden) stopGps();
-    };
-    document.addEventListener("visibilitychange", onHidden);
-    return () => {
-      document.removeEventListener("visibilitychange", onHidden);
-      gpsGeneration.current += 1;
-      if (watchRef.current !== null && navigator.geolocation)
-        navigator.geolocation.clearWatch(watchRef.current);
-    };
-  }, [stopGps]);
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -146,8 +126,6 @@ export default function DeliveryMapPanel({
     setTemporaryConfirmed(false);
     setPicking(null);
     setMessage("");
-    stopGps();
-    setGpsError("");
     async function load() {
       try {
         const response = await fetch(
@@ -180,54 +158,8 @@ export default function DeliveryMapPanel({
     }
     void load();
     return () => controller.abort();
-  }, [orderId, statusVersion, reload, stopGps]);
+  }, [orderId, statusVersion, reload]);
 
-  function toggleGps() {
-    if (watchRef.current !== null) {
-      stopGps();
-      return;
-    }
-    if (!navigator.geolocation) {
-      setGpsError(
-        "Trình duyệt không hỗ trợ GPS. Bạn vẫn có thể mở Google Maps để chỉ đường.",
-      );
-      return;
-    }
-    setGpsError("");
-    setGpsState("locating");
-    const generation = ++gpsGeneration.current;
-    let firstFix = true;
-    watchRef.current = navigator.geolocation.watchPosition(
-      (position) => {
-        if (generation !== gpsGeneration.current) return;
-        const point = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        };
-        if (!validPoint(point)) {
-          setGpsError("Thiết bị trả về vị trí không hợp lệ.");
-          stopGps();
-          return;
-        }
-        setGps(point);
-        setGpsState("active");
-        if (firstFix) {
-          setFocusRequest((n) => n + 1);
-          firstFix = false;
-        }
-      },
-      (error) => {
-        if (generation !== gpsGeneration.current) return;
-        setGpsError(
-          error.code === 1
-            ? "Chưa được cấp quyền GPS. Bạn vẫn có thể mở chỉ đường bằng Google Maps."
-            : "Chưa lấy được vị trí. Hãy kiểm tra định vị của thiết bị rồi thử lại.",
-        );
-        stopGps();
-      },
-      { enableHighAccuracy: true, timeout: 16000, maximumAge: 8000 },
-    );
-  }
   function pick(point: GeoPoint) {
     if (!validPoint(point) || !picking) return;
     if (picking === "pickup") {
@@ -279,6 +211,9 @@ export default function DeliveryMapPanel({
       : target === "dropoff"
         ? temporaryDropoff
         : false;
+  const route = !temporaryPickup && !temporaryDropoff && details?.road &&
+    Number.isFinite(details.road.meters) && Number.isFinite(details.road.seconds) &&
+    Array.isArray(details.road.points) && details.road.points.every(validPoint) ? details.road : null;
   const navigationUrl =
     destination && (!targetTemporary || temporaryConfirmed)
       ? googleMapsNavigationUrl(destination, null, { travelMode: vehicle })
@@ -440,7 +375,7 @@ export default function DeliveryMapPanel({
           gps={gps}
           picking={picking}
           onPick={pick}
-          road={null}
+          road={route?.points ?? null}
           temporaryPickup={temporaryPickup}
           temporaryDropoff={temporaryDropoff}
           focusRequest={focusRequest}
@@ -465,6 +400,8 @@ export default function DeliveryMapPanel({
           {temporaryDropoff ? " · tạm" : ""}
         </span>
         <span>Chấm xanh: GPS</span>
+        {route && <span>Tuyến điểm lấy đến điểm giao · {(route.meters / 1000).toFixed(1)} km · khoảng {Math.ceil(route.seconds / 60)} phút</span>}
+        {!route && pickup && dropoff && <span>Chưa có tuyến đường đã xác minh.</span>}
       </div>
       {!pickup && !dropoff && !gps && (
         <p className={styles.fallback}>
@@ -544,19 +481,6 @@ export default function DeliveryMapPanel({
           <ChevronDown size={17} aria-hidden="true" />
         </summary>
         <div className={styles.tools}>
-          <button
-            type="button"
-            className={styles.secondary}
-            aria-pressed={gpsState !== "off"}
-            onClick={toggleGps}
-          >
-            <LocateFixed size={17} aria-hidden="true" />
-            {gpsState === "off"
-              ? "Bật GPS"
-              : gpsState === "locating"
-                ? "Đang định vị · Tắt"
-                : "Tắt GPS"}
-          </button>
           {gps && (
             <button
               type="button"
@@ -603,14 +527,8 @@ export default function DeliveryMapPanel({
             </a>
           )}
         </div>
-        {gpsError && (
-          <p role="alert" className={styles.warning}>
-            {gpsError}
-          </p>
-        )}
         <p className={styles.explanation}>
-          GPS chỉ dùng khi mở bản đồ này và tự tắt khi chuyển ứng dụng. Ghim tạm
-          không lưu vào đơn hàng.
+          Vị trí trực tiếp được chia sẻ từ danh sách đơn đang giao. Ghim tạm không lưu vào đơn hàng.
         </p>
         <details className={styles.coordinates}>
           <summary>Thông tin vị trí đã lưu</summary>

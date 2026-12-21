@@ -89,6 +89,32 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
         const out={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};for(const h of ['content-type','content-range','preference-applied'])if(r.headers.has(h))out[h]=r.headers.get(h);
         const bytes=op.method==='HEAD'||r.status===204?Buffer.alloc(0):Buffer.from(await r.arrayBuffer());if(bytes.length>4*1024*1024)return json(res,503,{error:'Identity response too large'});res.writeHead(r.status,out);return res.end(bytes);
       }
+      const maintenance=/^\/v1\/control\/maintenance\/([a-f0-9-]{36})\/(seed|claim|finish|cleanup|retry)$/.exec(url.pathname);
+      if(maintenance){
+        if(!identityKey||!authorized(req.headers['x-greenplus-identity-key'],identityKey))return json(res,401,{error:'Unauthorized'});
+        if(req.method!=='POST'||url.search||!UUID.test(maintenance[1]))return json(res,405,{error:'Unsupported maintenance request'});
+        const [,storeId,action]=maintenance;
+        let args;try{args=await body(req,262144);}catch{return json(res,400,{error:'Invalid maintenance payload'});}
+        if(!args||typeof args!=='object'||Array.isArray(args))return json(res,400,{error:'Invalid maintenance payload'});
+        const allowed=action==='finish'?['jobId','lease','failed','result']:action==='retry'?['jobId']:[];
+        if(Object.keys(args).some(k=>!allowed.includes(k))||
+          (['finish','retry'].includes(action)&&!UUID.test(args.jobId??''))||
+          (action==='finish'&&(!UUID.test(args.lease??'')||typeof args.failed!=='boolean'||
+            (args.failed?args.result!==null:!args.result||typeof args.result!=='object'||Array.isArray(args.result)))))
+          return json(res,400,{error:'Invalid maintenance payload'});
+        const rows=await request(fetcher,`${CATALOG}tenant_registry?store_id=eq.${storeId}&select=store_id,tier,slot,status&limit=2`);
+        if(!Array.isArray(rows)||rows.length!==1||
+          !(rows[0].status==='ACTIVE'||(action==='cleanup'&&rows[0].status==='SUSPENDED')))
+          return json(res,404,{error:'Tenant unavailable'});
+        const route=canonicalRoute({...rows[0],status:'ACTIVE'},storeId);
+        const rpcs={seed:'gp_seed_ai_jobs',claim:'gp_claim_ai_job',finish:'gp_finish_ai_job',cleanup:'gp_cleanup_live_positions',retry:'gp_retry_ai_job'};
+        const payload={p_store:storeId};
+        if(action==='finish')Object.assign(payload,{p_job:args.jobId,p_lease:args.lease,p_result:args.result,p_failed:args.failed});
+        if(action==='retry')payload.p_job=args.jobId;
+        const headers={Authorization:`Bearer ${canonicalJwt(route,true,jwtSecret)}`,'Content-Type':'application/json','Content-Profile':route.schema,'Accept-Profile':route.schema};
+        const result=await request(fetcher,route.url+'rpc/'+rpcs[action],{method:'POST',headers,body:JSON.stringify(payload)});
+        return json(res,200,result);
+      }
       if(url.pathname==='/v1/control/tenants'){
         if(!identityKey||!authorized(req.headers['x-greenplus-identity-key'],identityKey))return json(res,401,{error:'Unauthorized'});
         if(req.method!=='GET')return json(res,405,{error:'Method not allowed'});
@@ -366,7 +392,7 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
         const r=await fetcher(route.url+table+qs,{method:req.method,headers,body:payload,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
         if(!r.ok){
           let detail;try{detail=await r.json();}catch{}
-          const safeCode=['PGRST116','23505','23503','23514','22P02','22023'].includes(detail?.code)?detail.code:null;
+          const safeCode=['PGRST116','P0002','42501','23505','23503','23514','40001','40P01','22P02','22023'].includes(detail?.code)?detail.code:null;
           return json(res,r.status>=500?503:r.status,{message:'Portal data operation rejected',code:safeCode??'PORTAL_REJECTED',...(safeCode==='PGRST116'?{details:detail?.details}:{})});
         }
         const out={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
@@ -383,6 +409,17 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
         let payload;try{payload=businessPayload(op,await body(req));}catch{return json(res,400,{error:'Invalid business payload'});}
         const lookup=(name,params)=>request(fetcher,'http://canonical-identity-rest:3000/'+name+'?'+new URLSearchParams(params),{headers:{Authorization:`Bearer ${identityJwt(identitySecret)}`,'Accept-Profile':'gp_control'}});
         let actor;try{actor=await canonicalActor({token:req.headers['x-greenplus-session'],portal:policy.portal,storeId:store,permission:policy.permission,lookup});if(policy.portal==='shipper'&&actor.role!=='shipper')throw Error('Shipper write requires shipper role');}catch{return json(res,403,{error:'Session or permission denied'});}
+        const assignment = op==='admin-delivery-assign';
+        const startsDelivery = op==='admin-order-status'&&payload.p_status==='delivering';
+        if((assignment||startsDelivery||['admin-delivery-fleet','admin-dispatch-candidates'].includes(op))&&!['manager','employee'].includes(actor.role))
+          return json(res,403,{error:'Staff dispatch access required'});
+        const extraPermission = assignment&&payload.p_status&&payload.p_status!=='assigned' ? 'orders.update_status'
+          : startsDelivery&&payload.p_employee ? 'orders.assign' : null;
+        if(extraPermission){
+          try {
+            await canonicalActor({token:req.headers['x-greenplus-session'],portal:policy.portal,storeId:store,permission:extraPermission,lookup});
+          } catch { return json(res,403,{error:'Assignment permission denied'}); }
+        }
         const records=await request(fetcher,`${CATALOG}tenant_registry?store_id=eq.${store}&status=eq.ACTIVE&select=store_id,tier,slot,status&limit=2`);
         if(!Array.isArray(records)||records.length!==1)return json(res,404,{error:'Tenant not active'});
         const route=canonicalRoute(records[0],store);
@@ -413,6 +450,15 @@ export function createCanonicalGateway({key,jwtSecret,identityKey,identitySecret
           return json(res,200,result);
         }
         let result;try{result=await rpc(policy.rpc,payload);}catch(error){
+          if(['delivery-publish','dispatch-publish','admin-delivery-fleet','admin-dispatch-candidates'].includes(op)){
+            const status={'P0002':404,'42501':403,'22023':400,'P0001':429}[error?.rpcCode]??503;
+            return json(res,status,{error:'Delivery location operation rejected'});
+          }
+          if(assignment||startsDelivery){
+            const status={'P0002':404,'42501':403,'22023':400,'22P02':400,'23514':409,'23505':409,'40001':409,'40P01':409}[error?.rpcCode]??503;
+            return json(res,status,{error:status===409?'Order or shipper availability changed; refresh and retry':'Assignment rejected'});
+          }
+          if(op==='client-complaint-submit'||op==='client-complaints'){const status={'P0002':404,'42501':403,'22023':400,'23514':400}[error?.rpcCode]??503;return json(res,status,{error:'Complaint operation rejected'});}
           if(op==='client-order-cancel'||op==='admin-order-status'){if(error?.rpcCode==='40001')return json(res,409,{error:'Reservation changed; refresh and retry',code:'ORDER_CONFLICT'});}
           if(op==='client-cart'){const status=error?.rpcCode==='P0002'?404:['22023','23514'].includes(error?.rpcCode)?400:503;return json(res,status,{error:status===404?'Cart item or product not found':status===400?'Cart request rejected':'Cart operation unavailable',code:status===404?'CART_NOT_FOUND':status===400?'INVALID_CART':'CART_UNAVAILABLE'});}
           if(['checkout','checkout-selected','buy-now'].includes(op)){const status=error?.rpcCode==='P0002'?404:error?.rpcCode==='40001'?409:error?.rpcCode==='P0001'?409:['22023','23514'].includes(error?.rpcCode)?400:503;return json(res,status,{error:status===404?'Selected product or cart item not found':status===409?'Stock changed during checkout; refresh and try again':status===400?'Checkout request rejected':'Checkout unavailable',code:status===404?'CHECKOUT_NOT_FOUND':status===409?'CHECKOUT_CONFLICT':status===400?'INVALID_CHECKOUT':'CHECKOUT_UNAVAILABLE'});}

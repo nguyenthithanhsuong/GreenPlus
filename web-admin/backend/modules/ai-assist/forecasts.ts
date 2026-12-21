@@ -11,7 +11,7 @@ export async function forecastStore(actor: AiActor, persist: boolean) {
   if (persist) await consumeAiQuota(actor, "forecast");
   const snapshot = await inventorySnapshot(actor.storeId);
   if (!snapshot.items.length) return { items: [], partial: snapshot.partial, source: snapshot.source, status: "no_inventory" };
-  const response = await callAiService("forecast", { store_id: actor.storeId, items: snapshot.items });
+  const response = await callAiService("forecast", { store_id: actor.storeId, as_of: snapshot.as_of, items: snapshot.items });
   assertSameStore(actor.storeId, String(response.store_id ?? ""));
   if (!Array.isArray(response.items)) throw new AiError("Phản hồi dự báo không hợp lệ", 503);
   const rows = response.items as AiForecast[];

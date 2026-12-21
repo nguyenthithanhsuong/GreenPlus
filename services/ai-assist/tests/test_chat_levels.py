@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 import pytest
@@ -14,17 +15,17 @@ def question(text="Chính sách đổi trả hàng thế nào?", level="low", lo
 
 def test_low_and_medium_never_contact_online_llm():
     with patch("app.knowledge.grounded_reply", new_callable=AsyncMock) as llm, \
-         patch("app.knowledge.casual_reply", new_callable=AsyncMock) as casual:
+         patch("app.llm._completion", new_callable=AsyncMock) as completion:
         low = asyncio.run(answer(question(level="low")))
         medium = asyncio.run(answer(question(level="medium")))
         assert low["mode"] == "retrieval"
         assert medium["mode"] == "rag_local"
         assert "7 ngày" in low["answer"] and "7 ngày" in medium["answer"]
         llm.assert_not_awaited()
-        casual.assert_not_awaited()
+        completion.assert_not_awaited()
 
 def test_high_calls_online_only_with_approved_sources():
-    with patch("app.knowledge.grounded_reply", new_callable=AsyncMock, return_value="Đổi trả 7 ngày") as llm:
+    with patch("app.knowledge.grounded_reply", new_callable=AsyncMock, return_value=FAQ[0]["answer"]) as llm:
         result = asyncio.run(answer(question(level="high")))
         assert result["mode"] == "hybrid_rag_llm"
         assert result["sources"] == ["returns-1"]
@@ -47,16 +48,16 @@ def test_receiving_question_does_not_match_unrelated_faqs():
     ]
     for level in ("low", "medium", "high"):
         with patch("app.knowledge.grounded_reply", new_callable=AsyncMock) as llm, \
-             patch("app.knowledge.casual_reply", new_callable=AsyncMock) as casual:
+             patch("app.llm._completion", new_callable=AsyncMock) as completion:
             result = asyncio.run(answer(question("Tôi cần kiểm tra gì trước khi nhận hàng?",
                                                  level=level, knowledge=unrelated)))
             assert result["handoff"] is True
             assert result["sources"] == []
             llm.assert_not_awaited()
-            casual.assert_not_awaited()
+            completion.assert_not_awaited()
 
 def test_low_never_general_chat_with_provider_even_when_no_faq():
-    with patch("app.knowledge.casual_reply", new_callable=AsyncMock) as llm:
+    with patch("app.llm._completion", new_callable=AsyncMock) as llm:
         result = asyncio.run(answer(question("Hôm nay bạn thế nào?", knowledge=[])))
         assert result["handoff"] is True
         llm.assert_not_awaited()
@@ -74,13 +75,17 @@ def test_high_provider_cannot_invent_numeric_policies():
     from app.llm import grounded_reply
     from app.settings import Settings
     class FakeResponse:
+        headers = {"content-type": "application/json"}
         def raise_for_status(self): pass
-        def json(self):return {"choices":[{"message":{"content":"You have 30 days to return a product."}}]}
+        async def aiter_bytes(self):
+            yield b'{"choices":[{"message":{"content":"You have 30 days to return a product."}}]}'
     class FakeClient:
         def __init__(self, **kwargs):pass
         async def __aenter__(self):return self
         async def __aexit__(self,*args):return False
-        async def post(self,*args,**kwargs):return FakeResponse()
+        @asynccontextmanager
+        async def stream(self,*args,**kwargs):
+            yield FakeResponse()
     with patch("app.llm.settings", Settings("test", "https://provider.example/v1/chat/completions", "key", "model")), \
          patch("app.llm.httpx.AsyncClient", FakeClient):
         result=asyncio.run(grounded_reply("How many days?","Returns within 7 days",locale="en"))

@@ -1,10 +1,11 @@
+import { validDeliveryFix } from '../../../packages/location/delivery-fix.mjs';
 /** Narrow transaction pilot. No generic service-role RPC forwarding. */
 import {validScope,UUID} from './contract.mjs';
 import {checkoutIntent} from '../../../packages/location/routed-checkout.mjs';
 export const BUSINESS_ROLE='greenplus_canonical_rpc';
-export const BUSINESS_OPS=Object.freeze({'shipping-quote':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_shipping'},checkout:{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_checkout'},'checkout-selected':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_checkout_selected'},'buy-now':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_buy_now'},'client-cart':{portal:'client',rpc:'gp_canonical_cart'},'shipper-availability':{portal:'shipper',rpc:'gp_canonical_availability'},'delivery-publish':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_publish_position'},'delivery-read':{portal:'client',permission:'customer.delivery.read',rpc:'gp_canonical_read_position'},'client-payment-history':{portal:'client',rpc:'gp_canonical_client_payment_history'},'client-payment-begin':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_begin_payment'},'client-order-note':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_client_order_note'},'client-order-cancel':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_client_order_cancel'},'client-orders':{portal:'client',rpc:'gp_canonical_client_orders'},'client-order-detail':{portal:'client',rpc:'gp_canonical_client_order_detail'},'shipper-deliveries':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_shipper_deliveries'},'delivery-status':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_delivery_status'},'shipper-delivery-detail':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_shipper_delivery_detail'},'admin-orders':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_orders'},'admin-order-detail':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_order_detail'},'admin-order-status':{portal:'admin',permission:'orders.update_status',rpc:'gp_canonical_admin_order_status'},'admin-deliveries':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_deliveries'},'admin-delivery-detail':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_delivery_detail'},'admin-delivery-shippers':{portal:'admin',permission:'orders.assign',rpc:'gp_canonical_admin_delivery_shippers'},'admin-delivery-assign':{portal:'admin',permission:'orders.assign',rpc:'gp_canonical_admin_delivery_assign'},'admin-delivery-status':{portal:'admin',permission:'orders.update_status',rpc:'gp_canonical_admin_delivery_status'}});
+export const BUSINESS_OPS=Object.freeze({'shipping-quote':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_shipping'},checkout:{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_checkout'},'checkout-selected':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_checkout_selected'},'buy-now':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_buy_now'},'client-cart':{portal:'client',rpc:'gp_canonical_cart'},'shipper-availability-read':{portal:'shipper',rpc:'gp_canonical_availability_read'},'shipper-availability':{portal:'shipper',rpc:'gp_canonical_availability'},'dispatch-publish':{portal:'shipper',rpc:'gp_canonical_dispatch_fix'},'delivery-publish':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_publish_position'},'delivery-read':{portal:'client',permission:'customer.delivery.read',rpc:'gp_canonical_read_position'},'client-payment-history':{portal:'client',rpc:'gp_canonical_client_payment_history'},'client-payment-begin':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_begin_payment'},'client-order-note':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_client_order_note'},'client-order-cancel':{portal:'client',permission:'customer.checkout',rpc:'gp_canonical_client_order_cancel'},'client-orders':{portal:'client',rpc:'gp_canonical_client_orders'},'client-complaint-submit':{portal:'client',permission:'customer.complaints',rpc:'gp_canonical_client_complaint_submit'},'client-complaints':{portal:'client',permission:'customer.complaints',rpc:'gp_canonical_client_complaints'},'client-order-detail':{portal:'client',rpc:'gp_canonical_client_order_detail'},'shipper-deliveries':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_shipper_deliveries'},'delivery-status':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_delivery_status'},'shipper-delivery-detail':{portal:'shipper',permission:'deliveries.view_assigned',rpc:'gp_canonical_shipper_delivery_detail'},'admin-orders':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_orders'},'admin-order-detail':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_order_detail'},'admin-order-status':{portal:'admin',permission:'orders.update_status',rpc:'gp_canonical_admin_order_status'},'admin-dispatch-candidates':{portal:'admin',permission:'orders.assign',rpc:'gp_canonical_dispatch_candidates'},'admin-delivery-fleet':{portal:'admin',permission:'orders.assign',rpc:'gp_canonical_delivery_fleet'},'admin-deliveries':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_deliveries'},'admin-delivery-detail':{portal:'admin',permission:'orders.read',rpc:'gp_canonical_admin_delivery_detail'},'admin-delivery-shippers':{portal:'admin',permission:'orders.assign',rpc:'gp_canonical_admin_delivery_shippers'},'admin-delivery-assign':{portal:'admin',permission:'orders.assign',rpc:'gp_canonical_admin_delivery_assign'},'admin-delivery-status':{portal:'admin',permission:'orders.update_status',rpc:'gp_canonical_admin_delivery_status'}});
 const lit=s=>`'${s.replaceAll("'","''")}'`;
-export function businessSql(databaseKey,schema){if(!validScope(databaseKey,schema))throw Error('Invalid business scope');const q=`"${schema}"`;const claims=`nullif(current_setting('request.jwt.claims',true),'')::jsonb`;const functions={gp_canonical_routed_checkout:'jsonb',gp_canonical_shipping:'',gp_canonical_checkout:'text,text,numeric,text,numeric,numeric',gp_canonical_checkout_selected:'text,text,numeric,text,numeric,numeric,uuid[]',gp_canonical_buy_now:'text,text,numeric,text,numeric,numeric,uuid,integer,text',gp_canonical_cart:'text,uuid,integer,uuid,text',gp_canonical_availability:'boolean',gp_canonical_publish_position:'uuid,double precision,double precision',gp_canonical_read_position:'uuid',gp_canonical_client_payment_history:'',gp_canonical_begin_payment:'uuid,text,text',gp_canonical_client_order_note:'uuid,text',gp_canonical_client_order_cancel:'uuid,text',gp_canonical_client_orders:'',gp_canonical_client_order_detail:'uuid',gp_canonical_shipper_deliveries:'',gp_canonical_delivery_status:'uuid,text,text',gp_canonical_shipper_delivery_detail:'uuid',gp_canonical_admin_orders:'text,date,date',gp_canonical_admin_order_detail:'uuid',gp_canonical_admin_order_status:'uuid,text,text,uuid',gp_canonical_admin_deliveries:'',gp_canonical_admin_delivery_detail:'uuid',gp_canonical_admin_delivery_shippers:'',gp_canonical_admin_delivery_assign:'uuid,uuid,text',gp_canonical_admin_delivery_status:'uuid,text,uuid,text',gp_canonical_sync_projection:'jsonb'};const readFunctions={gp_canonical_catalog_products:'text,uuid,text,numeric,numeric,text,integer,integer',gp_canonical_catalog_product:'uuid',gp_canonical_catalog_categories:'text'};
+export function businessSql(databaseKey,schema){if(!validScope(databaseKey,schema))throw Error('Invalid business scope');const q=`"${schema}"`;const claims=`nullif(current_setting('request.jwt.claims',true),'')::jsonb`;const functions={gp_canonical_routed_checkout:'jsonb',gp_canonical_shipping:'',gp_canonical_checkout:'text,text,numeric,text,numeric,numeric',gp_canonical_checkout_selected:'text,text,numeric,text,numeric,numeric,uuid[]',gp_canonical_buy_now:'text,text,numeric,text,numeric,numeric,uuid,integer,text',gp_canonical_cart:'text,uuid,integer,uuid,text',gp_canonical_availability_read:'',gp_canonical_availability:'boolean',gp_canonical_dispatch_fix:'double precision,double precision,double precision,timestamptz,boolean',gp_canonical_dispatch_candidates:'',gp_canonical_publish_position:'uuid,double precision,double precision,double precision,timestamptz,boolean',gp_canonical_read_position:'uuid',gp_canonical_client_payment_history:'',gp_canonical_begin_payment:'uuid,text,text',gp_canonical_client_order_note:'uuid,text',gp_canonical_client_order_cancel:'uuid,text',gp_canonical_client_orders:'',gp_canonical_client_complaint_submit:'uuid,text,text',gp_canonical_client_complaints:'',gp_canonical_client_order_detail:'uuid',gp_canonical_shipper_deliveries:'',gp_canonical_delivery_status:'uuid,text,text',gp_canonical_shipper_delivery_detail:'uuid',gp_canonical_admin_orders:'text,date,date',gp_canonical_admin_order_detail:'uuid',gp_canonical_admin_order_status:'uuid,text,text,uuid',gp_canonical_delivery_fleet:'',gp_canonical_admin_deliveries:'',gp_canonical_admin_delivery_detail:'uuid',gp_canonical_admin_delivery_shippers:'',gp_canonical_admin_delivery_assign:'uuid,uuid,text,uuid,text',gp_canonical_admin_delivery_status:'uuid,text,uuid,text',gp_canonical_sync_projection:'jsonb'};const readFunctions={gp_canonical_catalog_products:'text,uuid,text,numeric,numeric,text,integer,integer',gp_canonical_catalog_product:'uuid',gp_canonical_catalog_categories:'text'};
 return `CREATE OR REPLACE FUNCTION ${q}.gp_canonical_actor(p_portal text) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE c jsonb := ${claims};
 BEGIN
@@ -294,12 +295,27 @@ BEGIN
  RETURN jsonb_build_object('user_id',c->>'user_id','cart_id',v_cart,'items',v_items,'original_cart_total',v_original,
   'discount_total',greatest(0,round(v_original-v_total,2)),'cart_total',v_total);
 END $fn$;
+CREATE OR REPLACE FUNCTION ${q}.gp_canonical_availability_read() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE c jsonb := ${q}.gp_canonical_actor('shipper'); result jsonb;
+BEGIN
+ SELECT jsonb_build_object('available',a.available,'updated_at',a.updated_at) INTO result
+ FROM ${q}.gp_shipper_availability a
+ WHERE a.user_id=(c->>'user_id')::uuid AND a.store_id=(c->>'store_id')::uuid;
+ RETURN coalesce(result,jsonb_build_object('available',false,'updated_at',null));
+END $fn$;
 CREATE OR REPLACE FUNCTION ${q}.gp_canonical_availability(p_available boolean) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE c jsonb := ${q}.gp_canonical_actor('shipper');
 BEGIN RETURN ${q}.gp_set_shipper_availability((c->>'user_id')::uuid,(c->>'store_id')::uuid,p_available); END $fn$;
-CREATE OR REPLACE FUNCTION ${q}.gp_canonical_publish_position(p_order uuid,p_lat double precision,p_lon double precision) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
+CREATE OR REPLACE FUNCTION ${q}.gp_canonical_dispatch_fix(p_lat double precision,p_lon double precision,p_accuracy double precision,p_captured_at timestamptz,p_stop boolean) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE c jsonb := ${q}.gp_canonical_actor('shipper');
-BEGIN IF NOT EXISTS(SELECT 1 FROM ${q}.orders WHERE order_id=p_order AND store_id=(c->>'store_id')::uuid) THEN RAISE EXCEPTION 'Order outside tenant' USING ERRCODE='42501'; END IF; RETURN ${q}.gp_publish_delivery_position((c->>'user_id')::uuid,p_order,p_lat,p_lon); END $fn$;
+BEGIN RETURN ${q}.gp_write_dispatch_fix((c->>'user_id')::uuid,(c->>'store_id')::uuid,p_lat,p_lon,p_accuracy,p_captured_at,p_stop); END $fn$;
+CREATE OR REPLACE FUNCTION ${q}.gp_canonical_dispatch_candidates() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE c jsonb := ${q}.gp_canonical_actor('admin');
+BEGIN RETURN ${q}.gp_staff_dispatch_candidates((c->>'user_id')::uuid,(c->>'store_id')::uuid); END $fn$;
+DROP FUNCTION IF EXISTS ${q}.gp_canonical_publish_position(uuid,double precision,double precision);
+CREATE OR REPLACE FUNCTION ${q}.gp_canonical_publish_position(p_order uuid,p_lat double precision,p_lon double precision,p_accuracy double precision,p_captured_at timestamptz,p_stop boolean) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE c jsonb := ${q}.gp_canonical_actor('shipper');
+BEGIN IF NOT EXISTS(SELECT 1 FROM ${q}.orders WHERE order_id=p_order AND store_id=(c->>'store_id')::uuid) THEN RAISE EXCEPTION 'Order outside tenant' USING ERRCODE='42501'; END IF; RETURN ${q}.gp_write_delivery_fix((c->>'user_id')::uuid,p_order,p_lat,p_lon,p_accuracy,p_captured_at,p_stop); END $fn$;
 CREATE OR REPLACE FUNCTION ${q}.gp_canonical_read_position(p_order uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE c jsonb := ${q}.gp_canonical_actor('client');
 BEGIN IF NOT EXISTS(SELECT 1 FROM ${q}.orders WHERE order_id=p_order AND store_id=(c->>'store_id')::uuid AND user_id=(c->>'user_id')::uuid) THEN RAISE EXCEPTION 'Order outside tenant' USING ERRCODE='42501'; END IF; RETURN ${q}.gp_read_delivery_position((c->>'user_id')::uuid,p_order); END $fn$;
@@ -334,6 +350,12 @@ END $fn$;
 CREATE OR REPLACE FUNCTION ${q}.gp_canonical_client_order_cancel(p_order uuid,p_note text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE c jsonb := ${q}.gp_canonical_actor('client');
 BEGIN RETURN ${q}.gp_cancel_reserved_order(p_order,(c->>'store_id')::uuid,(c->>'user_id')::uuid,p_note,false); END $fn$;
+CREATE OR REPLACE FUNCTION ${q}.gp_canonical_client_complaint_submit(p_order uuid,p_type text,p_description text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE c jsonb := ${q}.gp_canonical_actor('client');
+BEGIN RETURN ${q}.gp_submit_complaint((c->>'store_id')::uuid,(c->>'user_id')::uuid,p_order,p_type,p_description); END $fn$;
+CREATE OR REPLACE FUNCTION ${q}.gp_canonical_client_complaints() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE c jsonb := ${q}.gp_canonical_actor('client');
+BEGIN RETURN ${q}.gp_list_complaints((c->>'store_id')::uuid,(c->>'user_id')::uuid); END $fn$;
 CREATE OR REPLACE FUNCTION ${q}.gp_canonical_client_orders() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE c jsonb := ${q}.gp_canonical_actor('client'); v jsonb;
 BEGIN
@@ -430,6 +452,9 @@ BEGIN
   'coordinateConflict',coordinate_conflict,'deliveryAddress',coalesce(o.delivery_address,''),
   'dropoffLatitude',o.delivery_latitude,'dropoffLongitude',o.delivery_longitude);
 END $fn$;
+CREATE OR REPLACE FUNCTION ${q}.gp_canonical_delivery_fleet() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE c jsonb := ${q}.gp_canonical_actor('admin');
+BEGIN RETURN ${q}.gp_staff_delivery_locations((c->>'user_id')::uuid,(c->>'store_id')::uuid); END $fn$;
 CREATE OR REPLACE FUNCTION ${q}.gp_canonical_admin_deliveries() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE c jsonb := ${q}.gp_canonical_actor('admin'); v jsonb;
 BEGIN
@@ -513,7 +538,7 @@ BEGIN
  RETURN v;
 END $fn$;
 CREATE OR REPLACE FUNCTION ${q}.gp_canonical_admin_order_status(p_order uuid,p_status text,p_note text,p_employee uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
-DECLARE c jsonb := ${q}.gp_canonical_actor('admin'); o ${q}.orders%ROWTYPE; line record; cancelled jsonb;
+DECLARE c jsonb := ${q}.gp_canonical_actor('admin'); o ${q}.orders%ROWTYPE; cancelled jsonb;
 BEGIN
  IF p_status IS NULL OR p_status NOT IN ('pending','confirmed','preparing','delivering','completed','cancelled') OR p_note IS NOT NULL AND length(p_note)>500 THEN
   RETURN jsonb_build_object('error','invalid_status');
@@ -533,62 +558,18 @@ BEGIN
   RETURN jsonb_build_object('error','invalid_transition');
  END IF;
  IF p_status='delivering' THEN
-  IF p_employee IS NOT NULL AND NOT EXISTS(SELECT 1 FROM ${q}.users u JOIN ${q}.roles r ON r.role_id=u.role_id
-   JOIN ${q}.store_members m ON m.user_id=u.user_id AND m.store_id=o.store_id AND m.status='active'
-   WHERE u.user_id=p_employee AND u.status='active' AND r.is_shipper IS TRUE) THEN
-   RETURN jsonb_build_object('error','shipper_unavailable');
-  END IF;
-  FOR line IN SELECT oi.batch_id,oi.quantity,i.inventory_id,i.quantity_reserved
-   FROM ${q}.order_items oi JOIN ${q}.inventory i ON i.batch_id=oi.batch_id AND i.store_id=o.store_id
-   WHERE oi.order_id=o.order_id AND oi.batch_id IS NOT NULL FOR UPDATE OF i
-  LOOP
-   IF coalesce(line.quantity_reserved,0)<line.quantity THEN
-    RAISE EXCEPTION 'Reserved inventory changed before delivery' USING ERRCODE='23514';
-   END IF;
-   UPDATE ${q}.inventory SET quantity_reserved=coalesce(quantity_reserved,0)-line.quantity,last_updated=now()
-    WHERE inventory_id=line.inventory_id AND store_id=o.store_id;
-   INSERT INTO ${q}.inventory_transactions(batch_id,store_id,type,quantity,note)
-    VALUES(line.batch_id,o.store_id,'stock_out',line.quantity,
-     left('Order '||o.order_id::text||': '||coalesce(nullif(trim(p_note),''),'delivery'),255));
-  END LOOP;
-  UPDATE ${q}.deliveries SET employee_id=coalesce(p_employee,employee_id),status='delivering',
-   pickup_time=coalesce(pickup_time,now()),note=coalesce(nullif(trim(p_note),''),note)
-   WHERE order_id=o.order_id AND store_id=o.store_id;
-  IF NOT FOUND THEN
-   INSERT INTO ${q}.deliveries(order_id,employee_id,status,pickup_time,note,store_id)
-    VALUES(o.order_id,p_employee,'delivering',now(),nullif(trim(coalesce(p_note,'')),''),o.store_id);
-  END IF;
+  PERFORM ${q}.gp_start_order_delivery((c->>'user_id')::uuid,(c->>'store_id')::uuid,p_order,p_employee,p_note);
  ELSE
-  UPDATE ${q}.orders SET status=p_status,note=coalesce(nullif(trim(p_note),''),note),updated_at=now()
-   WHERE order_id=o.order_id AND store_id=o.store_id;
- END IF;
- IF p_status='delivering' THEN
   UPDATE ${q}.orders SET status=p_status,note=coalesce(nullif(trim(p_note),''),note),updated_at=now()
    WHERE order_id=o.order_id AND store_id=o.store_id;
  END IF;
  RETURN ${q}.gp_canonical_admin_order_detail(p_order);
 END $fn$;
-CREATE OR REPLACE FUNCTION ${q}.gp_canonical_admin_delivery_assign(p_order uuid,p_employee uuid,p_note text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
-DECLARE c jsonb := ${q}.gp_canonical_actor('admin'); current_delivery ${q}.deliveries%ROWTYPE;
+DROP FUNCTION IF EXISTS ${q}.gp_canonical_admin_delivery_assign(uuid,uuid,text);
+CREATE OR REPLACE FUNCTION ${q}.gp_canonical_admin_delivery_assign(p_order uuid,p_employee uuid,p_note text,p_expected uuid,p_status text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
+DECLARE c jsonb := ${q}.gp_canonical_actor('admin');
 BEGIN
- IF p_note IS NOT NULL AND length(p_note)>500 THEN RAISE EXCEPTION 'Invalid delivery note' USING ERRCODE='22023'; END IF;
- PERFORM pg_advisory_xact_lock(hashtextextended(p_order::text,0));
- IF NOT EXISTS(SELECT 1 FROM ${q}.orders WHERE order_id=p_order AND store_id=(c->>'store_id')::uuid AND status IN ('preparing','delivering')) THEN
-  RETURN jsonb_build_object('error','not_found');
- END IF;
- IF NOT EXISTS(SELECT 1 FROM ${q}.users u JOIN ${q}.roles r ON r.role_id=u.role_id
-  JOIN ${q}.store_members m ON m.user_id=u.user_id AND m.store_id=(c->>'store_id')::uuid AND m.status='active'
-  WHERE u.user_id=p_employee AND u.status='active' AND r.is_shipper IS TRUE) THEN
-  RETURN jsonb_build_object('error','shipper_unavailable');
- END IF;
- SELECT * INTO current_delivery FROM ${q}.deliveries WHERE order_id=p_order AND store_id=(c->>'store_id')::uuid FOR UPDATE;
- IF FOUND THEN
-  UPDATE ${q}.deliveries SET employee_id=p_employee,note=nullif(trim(coalesce(p_note,'')),'')
-  WHERE delivery_id=current_delivery.delivery_id;
- ELSE
-  INSERT INTO ${q}.deliveries(order_id,employee_id,status,note,store_id)
-  VALUES(p_order,p_employee,'assigned',nullif(trim(coalesce(p_note,'')),''),(c->>'store_id')::uuid);
- END IF;
+ PERFORM ${q}.gp_assign_delivery((c->>'user_id')::uuid,(c->>'store_id')::uuid,p_order,p_employee,p_expected,p_status,p_note);
  RETURN ${q}.gp_canonical_admin_delivery_detail(p_order);
 END $fn$;
 CREATE OR REPLACE FUNCTION ${q}.gp_canonical_admin_delivery_status(p_order uuid,p_status text,p_employee uuid,p_note text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
@@ -603,15 +584,13 @@ BEGIN
  IF NOT ((d.status='assigned' AND p_status IN ('picked_up','delivering')) OR (d.status='picked_up' AND p_status IN ('delivering','delivered')) OR (d.status='delivering' AND p_status='delivered')) THEN
   RETURN jsonb_build_object('error','invalid_transition');
  END IF;
- IF p_employee IS NOT NULL AND NOT EXISTS(SELECT 1 FROM ${q}.users u JOIN ${q}.roles r ON r.role_id=u.role_id
-  JOIN ${q}.store_members m ON m.user_id=u.user_id AND m.store_id=(c->>'store_id')::uuid AND m.status='active'
-  WHERE u.user_id=p_employee AND u.status='active' AND r.is_shipper IS TRUE) THEN
-  RETURN jsonb_build_object('error','shipper_unavailable');
+ IF p_employee IS NOT NULL AND p_employee IS DISTINCT FROM d.employee_id THEN
+  RETURN jsonb_build_object('error','conflict');
  END IF;
  IF p_status='delivered' AND NOT EXISTS(SELECT 1 FROM ${q}.orders WHERE order_id=p_order AND store_id=(c->>'store_id')::uuid AND status='delivering') THEN
   RETURN jsonb_build_object('error','order_not_delivering');
  END IF;
- UPDATE ${q}.deliveries SET status=p_status,employee_id=coalesce(p_employee,employee_id),
+ UPDATE ${q}.deliveries SET status=p_status,
   note=nullif(trim(coalesce(p_note,'')),''),
   pickup_time=CASE WHEN p_status='picked_up' AND pickup_time IS NULL THEN now() ELSE pickup_time END,
   delivery_time=CASE WHEN p_status='delivered' AND delivery_time IS NULL THEN now() ELSE delivery_time END
@@ -803,13 +782,13 @@ export function businessPayload(op,body){
   'checkout-selected':['addressId','idempotencyKey','note','cartItemIds','expectedTotal'],
   'buy-now':['addressId','idempotencyKey','note','productId','quantity','itemNote','expectedTotal'],
   'client-cart':['action','productId','quantity','cartItemId','note'],
-  'shipper-availability':['available'],'delivery-publish':['orderId','latitude','longitude'],
-  'delivery-read':['orderId'],'client-payment-history':[],'client-payment-begin':['orderId','provider','requestKey'],'client-order-note':['orderId','note'],'client-order-cancel':['orderId','note'],'client-orders':[],'client-order-detail':['orderId'],
+  'shipper-availability-read':[],'shipper-availability':['available'],'dispatch-publish':['latitude','longitude','accuracy','capturedAt','stop'],'admin-dispatch-candidates':[],'delivery-publish':['orderId','latitude','longitude','accuracy','capturedAt','stop'],
+  'delivery-read':['orderId'],'client-payment-history':[],'client-payment-begin':['orderId','provider','requestKey'],'client-order-note':['orderId','note'],'client-order-cancel':['orderId','note'],'client-orders':[],'client-order-detail':['orderId'],'client-complaint-submit':['orderId','type','description'],'client-complaints':[],
   'shipper-deliveries':[],'delivery-status':['orderId','currentStatus','status'],
   'shipper-delivery-detail':['orderId'],'admin-orders':['status','fromDate','toDate'],
   'admin-order-detail':['orderId'],'admin-order-status':['orderId','status','note','employeeId'],
-  'admin-deliveries':[],'admin-delivery-detail':['orderId'],
-  'admin-delivery-shippers':[],'admin-delivery-assign':['orderId','employeeId','note'],
+  'admin-delivery-fleet':[],'admin-deliveries':[],'admin-delivery-detail':['orderId'],
+  'admin-delivery-shippers':[],'admin-delivery-assign':['orderId','employeeId','note','expectedEmployeeId','status'],
   'admin-delivery-status':['orderId','status','employeeId','note'],
  }[op];
  if(!allowed||Object.keys(body).some(k=>!allowed.includes(k)))throw Error('Unexpected business field');
@@ -838,6 +817,12 @@ export function businessPayload(op,body){
   if(!UUID.test(body.orderId??'')||!['momo','vnpay'].includes(body.provider)||typeof body.requestKey!=='string'||!/^[A-Za-z0-9._:-]{8,128}$/.test(body.requestKey))throw Error('Invalid payment request');
   return {p_order:body.orderId,p_provider:body.provider,p_request_key:body.requestKey};
  }
+ if(op==='shipper-availability-read'||op==='admin-dispatch-candidates')return {};
+ if(op==='dispatch-publish'){
+  const stop=body.stop===true;
+  if((body.stop!==undefined&&typeof body.stop!=='boolean')||(!stop&&!validDeliveryFix(body)))throw Error('Invalid dispatch fix');
+  return {p_lat:stop?null:body.latitude,p_lon:stop?null:body.longitude,p_accuracy:stop?null:body.accuracy,p_captured_at:stop?null:body.capturedAt,p_stop:stop};
+ }
  if(op==='shipper-availability'){if(typeof body.available!=='boolean')throw Error('Invalid availability');return {p_available:body.available};}
  if(op==='admin-orders'){
   const statuses=['pending','confirmed','preparing','delivering','completed','cancelled'];
@@ -846,7 +831,7 @@ export function businessPayload(op,body){
    body.fromDate!==undefined&&body.toDate!==undefined&&body.fromDate>body.toDate)throw Error('Invalid order filters');
   return {p_status:body.status??null,p_from:body.fromDate??null,p_to:body.toDate??null};
  }
- if(op==='shipper-deliveries'||op==='admin-deliveries'||op==='admin-delivery-shippers'||op==='client-orders'||op==='client-payment-history')return {};
+ if(op==='shipper-deliveries'||op==='admin-deliveries'||op==='admin-delivery-fleet'||op==='admin-delivery-shippers'||op==='client-orders'||op==='client-payment-history')return {};
  if(op==='admin-order-status'){
   if(!['pending','confirmed','preparing','delivering','completed','cancelled'].includes(body.status)||
    body.employeeId!==undefined&&body.employeeId!==null&&!UUID.test(body.employeeId)||
@@ -854,8 +839,17 @@ export function businessPayload(op,body){
   return {p_order:body.orderId,p_status:body.status,p_note:body.note??'',p_employee:body.employeeId??null};
  }
  if(op==='admin-delivery-assign'){
-  if(!UUID.test(body.orderId??'')||!UUID.test(body.employeeId??'')||body.note!==undefined&&(typeof body.note!=='string'||body.note.length>500))throw Error('Invalid assignment');
-  return {p_order:body.orderId,p_employee:body.employeeId,p_note:body.note??''};
+  if(!UUID.test(body.orderId??'')||!UUID.test(body.employeeId??'')||
+   body.expectedEmployeeId!=null&&!UUID.test(body.expectedEmployeeId)||
+   body.status!=null&&!['assigned','picked_up','delivering','delivered'].includes(body.status)||
+   body.note!==undefined&&(typeof body.note!=='string'||body.note.length>500))throw Error('Invalid assignment');
+  return {p_order:body.orderId,p_employee:body.employeeId,p_note:body.note??null,p_expected:body.expectedEmployeeId??null,p_status:body.status??null};
+ }
+ if(op==='client-complaints')return {};
+ if(op==='client-complaint-submit'){
+  if(!UUID.test(body.orderId??'')||!['quality','damaged','missing_items','wrong_item','late_delivery','other'].includes(body.type)||
+    typeof body.description!=='string'||body.description.trim().length<10||body.description.trim().length>3000)throw Error('Invalid complaint');
+  return {p_order:body.orderId,p_type:body.type,p_description:body.description.trim()};
  }
  if(!UUID.test(body.orderId??''))throw Error('Invalid order');
  if(op==='client-order-note'){
@@ -878,7 +872,7 @@ export function businessPayload(op,body){
  }
  if(op==='delivery-read'||op==='shipper-delivery-detail'||op==='admin-delivery-detail'||
   op==='admin-order-detail'||op==='client-order-detail')return {p_order:body.orderId};
- if(typeof body.latitude!=='number'||!Number.isFinite(body.latitude)||typeof body.longitude!=='number'||
-  !Number.isFinite(body.longitude)||Math.abs(body.latitude)>90||Math.abs(body.longitude)>180)throw Error('Invalid position');
- return {p_order:body.orderId,p_lat:body.latitude,p_lon:body.longitude};
+ if(body.stop===true)return {p_order:body.orderId,p_lat:null,p_lon:null,p_accuracy:null,p_captured_at:null,p_stop:true};
+ if(!validDeliveryFix(body))throw Error('Invalid position');
+ return {p_order:body.orderId,p_lat:body.latitude,p_lon:body.longitude,p_accuracy:body.accuracy,p_captured_at:body.capturedAt,p_stop:false};
 }

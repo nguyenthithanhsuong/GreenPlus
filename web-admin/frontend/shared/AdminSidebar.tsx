@@ -119,6 +119,11 @@ const groups: {
         icon: Truck,
       },
       {
+        href: "/fleet",
+        label: "Vị trí giao hàng",
+        icon: Truck,
+      },
+      {
         href: "/complaints",
         label: "Khiếu nại",
         icon: AlertCircle,

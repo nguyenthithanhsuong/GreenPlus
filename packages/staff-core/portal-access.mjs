@@ -37,6 +37,7 @@ export const ROLE_PAGES = {
     "/prices",
     "/orders",
     "/shippers",
+    "/fleet",
     "/complaints",
     "/customers",
     "/greencreators",
@@ -54,6 +55,7 @@ export const ROLE_PAGES = {
   ],
   employee: [
     "/dashboard",
+    "/fleet",
     "/suppliers",
     "/products",
     "/categories",
@@ -81,6 +83,7 @@ export function canAccessPage(role, pathname) {
 }
 /** API deny-by-default for privileged admin routes; shipper API performs its own authentication. */
 export function canAccessApi(role, path, method) {
+  if (path === "/api/deliveries/live") return ["GET", "POST"].includes(method) && (role === "manager" || role === "employee");
   const domain = "/" + path.replace(/^\/api\//, "").split("/")[0];
   if (domain === "/permissions" || domain === "/health") return true;
   if (domain === "/shipper") return false;

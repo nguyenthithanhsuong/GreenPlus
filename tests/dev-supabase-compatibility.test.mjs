@@ -21,12 +21,12 @@ test('Remote is NOT reported up-to-date when SQL 0019 is pending manual approval
   const state = inspectRemoteMigrations(rows, listing(18));
   assert.equal(state.applied, 18);
   assert.equal(state.upToDate, false);
-  assert.deepEqual(state.pending, ['0019_rbac_audit_foundation.sql','0020_ai_knowledge_review_workflow.sql','0021_ai_knowledge_restore_archived.sql','0022_support_inquiries_and_throttling.sql','0023_restrict_privileged_ai_rpcs.sql','0024_account_and_loyalty_security.sql','0025_delivery_addresses_guest_security.sql','0026_atomic_checkout_coordinates.sql','0027_atomic_order_cancellation.sql','0028_routed_checkout.sql','0029_online_payment_lifecycle.sql']);
-  assert.equal(state.pendingManual.length, 11);
+  assert.deepEqual(state.pending, ['0019_rbac_audit_foundation.sql','0020_ai_knowledge_review_workflow.sql','0021_ai_knowledge_restore_archived.sql','0022_support_inquiries_and_throttling.sql','0023_restrict_privileged_ai_rpcs.sql','0024_account_and_loyalty_security.sql','0025_delivery_addresses_guest_security.sql','0026_atomic_checkout_coordinates.sql','0027_atomic_order_cancellation.sql','0028_routed_checkout.sql','0029_online_payment_lifecycle.sql','0030_live_delivery_fixes.sql','0031_dispatch_location_consent.sql','0032_atomic_delivery_assignment.sql','0033_atomic_ai_promotion_approval.sql','0034_durable_ai_maintenance.sql']);
+  assert.equal(state.pendingManual.length, 16);
   assert.throws(() => planRemoteMigrations(rows, listing(18)), /manual deployment/);
   assert.equal(inspectRemoteMigrations(rows, listing(21)).upToDate, false);
   assert.equal(inspectRemoteMigrations(rows, listing(26)).upToDate, false);
-  assert.equal(inspectRemoteMigrations(rows, listing(29)).upToDate, true);
+  assert.equal(inspectRemoteMigrations(rows, listing(34)).upToDate, true);
   assert.throws(() => inspectRemoteMigrations(rows, 'LOCAL | REMOTE\n0001 | 9999'), /diverges/);
 });
 test('Supabase CLI --report fixture stays read-only and --require-up-to-date blocks missing migration', () => {

@@ -9,6 +9,6 @@ export type AiForecast = {
   alerts: string[];
 };
 export type AiSnapshot = {
-  store_id: string; source: string; partial: boolean;
+  store_id: string; as_of: string; source: string; partial: boolean;
   items: { product_id: string; batch_id: string | null; name: string; available: number; expires_at: string | null; history: { day: string; quantity: number }[] }[];
 };

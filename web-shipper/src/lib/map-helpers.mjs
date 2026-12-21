@@ -1,7 +1,7 @@
 /** Transport-neutral helpers, testable with Node without map or browser. */
 export function validPoint(value) {
   if (!value || typeof value !== 'object' || typeof value.lat !== 'number' || typeof value.lng !== 'number') return false;
-  return Number.isFinite(value.lat) && Number.isFinite(value.lng) && Math.abs(value.lat) <= 90 && Math.abs(value.lng) <= 180;
+  return Number.isFinite(value.lat) && Number.isFinite(value.lng) && Math.abs(value.lat) <= 90 && Math.abs(value.lng) <= 180 && !(value.lat === 0 && value.lng === 0);
 }
 /** DB numeric columns may be serialized as strings. Missing coordinates are never guessed. */
 export function databasePoint(latitude, longitude) {

@@ -1,5 +1,13 @@
 # GREENPLUS V2.0 — BẢN ĐỒ HỆ THỐNG NGUỒN SỰ THẬT (`FILE_SYSTEM_MAP.md`)
 
+## GPS/AI durable maintenance continuation (2026-12-20)
+
+- `supabase/migrations/0034_durable_ai_maintenance.sql`: service-only job table/RPCs, atomic complaint queueing, GPS cleanup; Canonical source manifest now 34 migrations / 58 tables.
+- `packages/ai-core/maintenance-worker.mjs`: validate job identity, lease, and AI output before persistence.
+- `packages/supabase-shared/src/canonical-maintenance.mjs` → Canonical gateway exact maintenance control route; no browser-facing credential.
+- `web-admin/backend/modules/ai-assist/cron.ts` → scheduled per-store work and cleanup; `web-client/src/app/api/complaints/route.ts` → tenant-scoped complaint RPC or Canonical business action.
+- `tests/ai-durable-maintenance.test.mjs`, `tests/e2e/cutover-postgres-fixture.mjs`: contract and disposable SQL fixture respectively; the latter awaits owner execution for 0034.
+
 ## Batch 5 — Cổng hiện hành (2026-12-19)
 
 | Workspace | Dev | Docker host | Vai trò |
@@ -14,6 +22,12 @@
 Các bảng cổng và kết quả kiểm thử lịch sử bên dưới thuộc các bản trước Batch 5.
 
 ## Current routing and storage checkpoint — 2026-12-19
+
+GPS follow-up (2026-12-20) uses [0030](supabase/migrations/0030_live_delivery_fixes.sql), [shared fix validation](packages/location/delivery-fix.mjs), the Shipper [sharing hook](web-shipper/src/frontend/map/useDeliverySharing.ts), [position handler](web-shipper/src/app/api/shipper/deliveries/%5BorderId%5D/position/route.ts) and [multi-stop navigation](web-shipper/src/app/api/shipper/navigation/route.ts). The [Manager fleet page](web-manager/src/app/fleet/page.tsx) reads the scoped [live-delivery API](web-manager/src/app/api/deliveries/live/route.ts). [Customer tracking](web-client/frontend/orders/components/LiveDeliveryPosition.tsx) polls the Customer-owned order position. The [road adapter](packages/location/road-routing.mjs) keeps checkout distance and route geometry independently supported.
+
+On-duty dispatch uses [0031](supabase/migrations/0031_dispatch_location_consent.sql), [availability settings](web-shipper/src/frontend/profile/AvailabilitySettings.tsx) and the [position API](web-shipper/src/app/api/shipper/availability/position/route.ts). The [ranking helper](packages/location/dispatch-ranking.mjs) revalidates advisory road ETA results after routing. [0032](supabase/migrations/0032_atomic_delivery_assignment.sql) serializes assignment and delivery start for both providers, with five active deliveries per shipper per store and explicit reassignment. [0033](supabase/migrations/0033_atomic_ai_promotion_approval.sql) checks live stock and expiry at approval. The isolated PG17 fixture verified these migrations on all three physical layouts. [The model probe](tests/e2e/ai-live-model-probe.mjs) requires explicit authorization and uses one synthetic FAQ without portal or database writes.
+
+The [AI client](packages/ai-core/ai-client.mjs) uses independent server runtime selection and an operation-specific [response contract](packages/ai-core/ai-response-contract.mjs). [Chat runtime](packages/ai-core/chat-runtime.mjs) reports effective mode and can degrade to approved FAQ retrieval. Model-assisted answers select approved FAQ text and publish its matching source ID. [FastAPI](services/ai-assist/app/main.py) serves forecast, promotion, complaint, recipe and chat operations. [Admin health](web-admin/src/app/api/ai/health/route.ts) checks platform membership, rules and data access and marks model readiness unverified. Historical AI PASS notes below belong to earlier candidates.
 
 | Layer | Current implementation and verification |
 |---|---|

@@ -48,11 +48,6 @@ type OrderDbRow = {
   order_items?: OrderItemJoin;
 };
 
-type DeliveryDbRow = {
-  delivery_id: string;
-  pickup_time: string | null;
-};
-
 export class OrderTrackingRepository {
   private readonly supabase = createServiceRoleSupabaseClient();
 
@@ -186,56 +181,24 @@ export class OrderTrackingRepository {
     }
   }
 
-  async ensureDeliveryForOrder(input: {
-    orderId: string;
-    note?: string;
-    employeeId?: string;
-  }): Promise<void> {
-    const { data: existing, error: existingError } = await this.supabase
-      .from("deliveries")
-      .select("delivery_id,pickup_time")
-      .eq("order_id", input.orderId)
-      .limit(1)
-      .maybeSingle();
-
-    if (existingError) {
-      throw new Error(existingError.message);
-    }
-
-    const now = new Date().toISOString();
-
-    if (!existing) {
-      const { error: insertError } = await this.supabase
-        .from("deliveries")
-        .insert({
-          order_id: input.orderId,
-          employee_id: input.employeeId || null,
-          status: "delivering",
-          pickup_time: now,
-          note: input.note?.trim() || null,
-        });
-
-      if (insertError) {
-        throw new Error(insertError.message);
-      }
-
-      return;
-    }
-
-    const delivery = existing as DeliveryDbRow;
-    const { error: updateError } = await this.supabase
-      .from("deliveries")
-      .update({
-        employee_id: input.employeeId || null,
-        status: "delivering",
-        pickup_time: delivery.pickup_time ?? now,
-        note: input.note?.trim() || null,
-      })
-      .eq("delivery_id", delivery.delivery_id);
-
-    if (updateError) {
-      throw new Error(updateError.message);
-    }
+  async startDelivery(input: { orderId: string; employeeId?: string; note?: string }): Promise<OrderDetailRow> {
+    const scope = activeTenantScope();
+    const store = scope?.storeIds[0];
+    if (!scope || !store) throw new AppError("Store delivery permission required", 403);
+    await requireStorePermissionForUser(scope.userId, store, "orders.update_status");
+    if (input.employeeId) await requireStorePermissionForUser(scope.userId, store, "orders.assign");
+    const { error } = await this.supabase.rpc("gp_start_order_delivery", {
+      p_actor:scope.userId, p_store:store, p_order:input.orderId, p_shipper:input.employeeId ?? null, p_note:input.note ?? null,
+    });
+    if (error?.code === "P0002") throw new AppError("Order not found",404);
+    if (error?.code === "42501") throw new AppError("Delivery denied",403);
+    if (error && ["23514","23505","40001","40P01"].includes(error.code))
+      throw new AppError("Order, assignment or reservation changed. Refresh and retry.",409);
+    if (error && ["22023","22P02"].includes(error.code)) throw new AppError("Invalid delivery request",400);
+    if (error) throw new AppError("Delivery unavailable",503);
+    const result = await this.findOrderById(input.orderId);
+    if (!result) throw new AppError("Could not read the updated order",503);
+    return result;
   }
 
   private toOrderListRow(row: OrderDbRow): OrderListRow {

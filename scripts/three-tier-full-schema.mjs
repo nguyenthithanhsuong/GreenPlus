@@ -33,10 +33,10 @@ export const canonicalTableNames = Object.freeze([...new Set(observed.flatMap(m 
 // tenant-scoped support tables. The checksum-pinned migration manifest remains
 // the authority; this explicit inventory guard catches an unreviewed change
 // BEFORE any Docker schema writes.
-const requiredSupportTables = Object.freeze(['support_inquiries', 'support_inquiry_messages', 'gp_customer_addresses', 'gp_shipper_availability', 'gp_delivery_positions', 'gp_guest_quota', 'gp_payment_attempts', 'gp_payment_events', 'gp_payment_refunds']);
+const requiredSupportTables = Object.freeze(['support_inquiries', 'support_inquiry_messages', 'gp_customer_addresses', 'gp_shipper_availability', 'gp_delivery_positions', 'gp_guest_quota', 'gp_payment_attempts', 'gp_payment_events', 'gp_payment_refunds', 'gp_ai_jobs']);
 function assertCanonicalTableInventory() {
-  if (canonicalTableNames.length !== 57 || requiredSupportTables.some(t => !canonicalTableNames.includes(t))) {
-    throw Error('Expected canonical table inventory changed (57 tables incl. account, payment lifecycle and business security); update verifier deliberately.');
+  if (canonicalTableNames.length !== 58 || requiredSupportTables.some(t => !canonicalTableNames.includes(t))) {
+    throw Error('Expected canonical table inventory changed (58 tables incl. account, payment lifecycle and business security); update verifier deliberately.');
   }
 }
 const mode = process.argv.includes('--check') ? 'check' : process.argv.includes('--plan') ? 'plan' : 'apply';
@@ -49,8 +49,8 @@ function assertManifest() {
       throw Error(`Supabase migration history drift at ${m.name}: expected ${expected.name}/${expected.sha256}. Auto-apply blocked.`);
     }
   }
-  if (observed.length !== 29 || fileNames[0] !== '0001_baseline_greenplus.sql' || !fileNames.at(-1).startsWith('0029_')) {
-    throw Error('This release mirrors only 0001–0029; review new migrations and test DB behavior before deploying.');
+  if (observed.length !== 34 || fileNames[0] !== '0001_baseline_greenplus.sql' || !fileNames.at(-1).startsWith('0034_')) {
+    throw Error('This release mirrors only 0001–0034; review new migrations and test DB behavior before deploying.');
   }
   assertCanonicalTableInventory();
 }
@@ -156,6 +156,9 @@ export function buildCanonicalVerificationSql(schema) {
       AND EXISTS (SELECT 1 FROM pg_class WHERE oid=to_regclass(${escaped(`${schema}.support_inquiry_messages`)}) AND relrowsecurity)
       ${requiredSupportTables.slice(2).map(name=>`AND EXISTS (SELECT 1 FROM pg_class WHERE oid=to_regclass(${escaped(schema+'.'+name)}) AND relrowsecurity)`).join('\n      ')}
       AND to_regprocedure(${escaped(`${schema}.gp_read_delivery_position(uuid,uuid)`)}) IS NOT NULL
+      AND to_regprocedure(${escaped(`${schema}.gp_claim_ai_job(uuid)`)}) IS NOT NULL
+      AND to_regprocedure(${escaped(`${schema}.gp_finish_ai_job(uuid,uuid,uuid,jsonb,boolean)`)}) IS NOT NULL
+      AND to_regprocedure(${escaped(`${schema}.gp_submit_complaint(uuid,uuid,uuid,text,text)`)}) IS NOT NULL
       THEN 'PASS' ELSE 'FAIL' END;`;
 }
 // psql -q only silences command tags: plain SELECT output still contains a
@@ -184,6 +187,9 @@ export function buildCanonicalFailureDiagnosticsCopySql(schema) {
     'gp_begin_online_payment(uuid,uuid,uuid,text,text)',
     'gp_lookup_payment_attempt(text,text)',
     'gp_apply_payment_notification(text,text,text,numeric,boolean,text)',
+    'gp_claim_ai_job(uuid)',
+    'gp_finish_ai_job(uuid,uuid,uuid,jsonb,boolean)',
+    'gp_submit_complaint(uuid,uuid,uuid,text,text)',
     'gp_routed_shipping_fee(jsonb,numeric,numeric)',
     'gp_cancel_reserved_order(uuid,uuid,uuid,text,boolean)',
     'gp_consume_submission_quota(uuid,uuid,text,integer)',

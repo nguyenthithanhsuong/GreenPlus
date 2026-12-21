@@ -52,12 +52,12 @@ export async function askStoreChat(db, actor, message, prior, level = "low", loc
   const response=orderInsight ?? await runChat(payload);
   const answer = safeText(response.answer,6000);
   if (!answer || !Array.isArray(response.sources)) throw new ChatError("AI trả dữ liệu không hợp lệ",503);
-  const sources=response.sources.filter((id)=>typeof id==="string" && knowledge.some((entry)=>entry.id===id));
+  const sources=response.sources;
   result(await db.from("ai_messages").insert({store_id:actor.storeId,conversation_id:conversationId,
     actor_id:actor.userId,question,answer,answer_mode:String(response.mode??"retrieval").slice(0,50),
     confidence:Math.min(1,Math.max(0,Number(response.confidence)||0)),source_ids:sources,
     handoff:response.handoff===true}).select("id").single());
-  return {conversationId,answer,mode:response.mode,level:preferences.level,confidence:response.confidence,sources,sourceDetails:knowledge.filter(row=>sources.includes(row.id)).map(row=>({id:row.id,question:row.question})),handoff:response.handoff,degraded:response.degraded===true};
+  return {conversationId,answer,mode:response.mode,level:preferences.level,runtime:response.runtime ?? "local",effectiveLevel:response.effectiveLevel ?? "low",confidence:response.confidence,sources,sourceDetails:knowledge.filter(row=>sources.includes(row.id)).map(row=>({id:row.id,question:row.question})),handoff:response.handoff,degraded:response.degraded===true};
 }
 export async function readStoreChat(db,actor,id) {
   if (!validUuid(id)) throw new ChatError("Mã hội thoại không hợp lệ",400);

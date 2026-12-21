@@ -70,6 +70,8 @@ export async function staffMiddleware(request: NextRequest, surface: StaffSurfac
   const forwarded = staffRequestHeaders(request.headers, surface);
   const pass = () => NextResponse.next({ request: { headers: forwarded } });
   const pathname = request.nextUrl.pathname;
+  if (surface === "admin" && pathname === "/api/ai/cron" && request.method === "POST")
+    return pass(); // independent server-to-server Bearer secret, validated by the handler
   if (pathname.startsWith("/register"))
     return NextResponse.redirect(new URL("/login", request.url));
   if (PUBLIC.some((p) => pathname === p || pathname.startsWith(p + "/")))

@@ -1,6 +1,9 @@
 import { createServiceRoleSupabaseClient } from "../../core/supabase";
 import { activeTenantScope } from "../../core/tenant-store";
+import { AppError } from "../../core/errors";
+import { requireStorePermissionForUser } from "../../core/authorization";
 import {
+  AssignShipperInput,
   DeliveryShipperOption,
   DeliveryStatus,
   DeliveryTrackingFilterInput,
@@ -93,56 +96,36 @@ export class DeliveryTrackingRepository {
     return data ? this.toDeliveryTrackingRow(data as DeliveryDbRow) : null;
   }
 
-  async createDelivery(input: {
-    orderId: string;
-    employeeId: string;
-    status?: DeliveryStatus;
-    note?: string;
-  }): Promise<void> {
-    const { error } = await this.supabase.from("deliveries").insert({
-      order_id: input.orderId,
-      employee_id: input.employeeId,
-      status: input.status ?? "assigned",
-      note: input.note?.trim() || null,
+  async assignDelivery(input: AssignShipperInput): Promise<void> {
+    const scope = activeTenantScope();
+    const store = scope?.storeIds[0];
+    if (!scope || !store) throw new AppError("Store assignment permission required", 403);
+    await requireStorePermissionForUser(scope.userId, store, "orders.assign");
+    if (input.status && input.status !== "assigned")
+      await requireStorePermissionForUser(scope.userId, store, "orders.update_status");
+    const { error } = await this.supabase.rpc("gp_assign_delivery", {
+      p_actor: scope.userId, p_store: store, p_order: input.orderId, p_shipper: input.employeeId,
+      p_expected_shipper: input.expectedEmployeeId ?? null, p_status: input.status ?? null, p_note: input.note ?? null,
     });
-
-    if (error) {
-      throw new Error(error.message);
-    }
-  }
-
-  async updateDeliveryAssignment(input: {
-    orderId: string;
-    employeeId: string;
-    note?: string;
-  }): Promise<void> {
-    const { error } = await this.supabase
-      .from("deliveries")
-      .update({
-        employee_id: input.employeeId,
-        note: input.note?.trim() || null,
-      })
-      .eq("order_id", input.orderId);
-
-    if (error) {
-      throw new Error(error.message);
-    }
+    if (!error) return;
+    if (error.code === "42501") throw new AppError("Assignment denied", 403);
+    if (error.code === "P0002") throw new AppError("Order not found in the selected store", 404);
+    if (["23514", "23505", "40001", "40P01"].includes(error.code))
+      throw new AppError("Order or shipper availability changed. Refresh and retry.", 409);
+    if (["22023", "22P02"].includes(error.code)) throw new AppError("Invalid assignment", 400);
+    throw new AppError("Assignment unavailable", 503);
   }
 
   async updateDeliveryStatus(input: {
     deliveryId: string;
+    expectedStatus: DeliveryStatus;
     status: DeliveryStatus;
-    employeeId?: string;
     note?: string;
   }): Promise<void> {
     const updateData: Partial<DeliveryDbRow> = {
       status: input.status,
       note: input.note?.trim() || null,
     };
-
-    if (input.employeeId) {
-      updateData.employee_id = input.employeeId;
-    }
 
     if (input.status === "picked_up") {
       updateData.pickup_time = new Date().toISOString();
@@ -152,14 +135,16 @@ export class DeliveryTrackingRepository {
       updateData.delivery_time = new Date().toISOString();
     }
 
-    const { error } = await this.supabase
+    const { data, error } = await this.supabase
       .from("deliveries")
       .update(updateData)
-      .eq("delivery_id", input.deliveryId);
+      .eq("delivery_id", input.deliveryId).eq("status", input.expectedStatus)
+      .select("delivery_id").maybeSingle();
 
     if (error) {
       throw new Error(error.message);
     }
+    if (!data) throw new AppError("Delivery changed. Refresh and retry.", 409);
   }
 
   async orderExistsInScope(orderId: string): Promise<boolean> {

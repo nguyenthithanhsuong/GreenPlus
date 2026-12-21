@@ -13,10 +13,15 @@ test('online high never invents or leaks unapproved price/URL',async()=>{
  const old={AI_LLM_URL:process.env.AI_LLM_URL,AI_LLM_KEY:process.env.AI_LLM_KEY,AI_LLM_MODEL:process.env.AI_LLM_MODEL};
  try{
  process.env.AI_LLM_URL='https://api.example.test/v1/chat/completions';process.env.AI_LLM_KEY='fake-key';process.env.AI_LLM_MODEL='fake';
- const fake=async()=>({ok:true,json:async()=>({choices:[{message:{content:'Khách trả phí 2000 đồng.'}}]})});
+ const completion=(content,finish_reason='stop')=>Response.json({choices:[{message:{content},finish_reason}]});
+ const fake=async()=>completion('Khách trả phí 2000 đồng.');
  const denied=await serverlessChat({...base,level:'high'},{fetchImpl:fake});assert.equal(denied.degraded,true);assert.equal(denied.answer,base.knowledge[0].answer);
- const ok=await serverlessChat({...base,level:'high'},{fetchImpl:async()=>({ok:true,json:async()=>({choices:[{message:{content:'Bạn có thể liên hệ cửa hàng trong vòng 7 ngày.'}}]})})});
+ const unsupported=await serverlessChat({...base,level:'high'},{fetchImpl:async()=>completion('Đổi trả luôn miễn phí.')});
+ assert.equal(unsupported.degraded,true);assert.equal(unsupported.answer,base.knowledge[0].answer);
+ const ok=await serverlessChat({...base,level:'high'},{fetchImpl:async()=>completion(base.knowledge[0].answer)});
  assert.equal(ok.degraded,false);assert.equal(ok.mode,'hybrid_rag_llm');
+ const truncated=await serverlessChat({...base,level:'high'},{fetchImpl:async()=>completion(base.knowledge[0].answer, 'length')});
+ assert.equal(truncated.mode,'retrieval');assert.equal(truncated.degraded,true);
  } finally {for(const [k,v] of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v;}
 });
 test('chat provider environment is not needed in Vercel serverless mode',async()=>{

@@ -9,19 +9,19 @@ export class RoadRoutingError extends Error {
 function coordinate(point) {
   const { latitude, longitude } = point ?? {};
   if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
-      !Number.isFinite(longitude) || Math.abs(longitude) > 180) {
+      !Number.isFinite(longitude) || Math.abs(longitude) > 180 || (latitude === 0 && longitude === 0)) {
     throw new RoadRoutingError('Tọa độ giao hàng không hợp lệ', 422);
   }
   return `${longitude.toFixed(6)},${latitude.toFixed(6)}`;
 }
 
-export async function roadDistanceMeters(origin, destination, {
+async function requestRoadRoute(points, geometry, {
   endpoint = process.env.GREENPLUS_ROAD_ROUTING_URL,
   fetcher = fetch,
   timeoutMs = 5_000,
 } = {}) {
-  if (!origin) throw new RoadRoutingError('Cửa hàng chưa cấu hình tọa độ giao hàng');
-  const coordinates = [coordinate(origin), coordinate(destination)].join(';');
+  if (points.length < 2 || points.length > 12) throw new RoadRoutingError('Số điểm định tuyến không hợp lệ', 422);
+  const coordinates = points.map(coordinate).join(';');
   let url;
   try {
     url = new URL(endpoint);
@@ -34,9 +34,10 @@ export async function roadDistanceMeters(origin, destination, {
   }
 
   url.pathname = `${url.pathname.replace(/\/$/, '')}/route/v1/driving/${coordinates}`;
-  url.searchParams.set('overview', 'false');
+  url.searchParams.set('overview', geometry ? 'full' : 'false');
+  if (geometry) url.searchParams.set('geometries', 'geojson');
   url.searchParams.set('steps', 'false');
-  url.searchParams.set('radiuses', '100;100');
+  url.searchParams.set('radiuses', points.map(() => '100').join(';'));
   let response;
   let payload;
   try {
@@ -59,5 +60,32 @@ export async function roadDistanceMeters(origin, destination, {
   if (!response.ok || payload?.code !== 'Ok' || !Number.isFinite(meters) || meters < 0) {
     throw new RoadRoutingError('Dữ liệu định tuyến giao hàng không hợp lệ');
   }
-  return meters;
+  return payload.routes[0];
+}
+
+export async function roadDistanceMeters(origin, destination, options) {
+  if (!origin) throw new RoadRoutingError('Cửa hàng chưa cấu hình tọa độ giao hàng');
+  return (await requestRoadRoute([origin, destination], false, options)).distance;
+}
+
+export async function roadTripMetrics(origin, destination, options) {
+  const { distance, duration } = await requestRoadRoute([origin, destination], false, options);
+  if (!Number.isFinite(duration) || duration < 0) throw new RoadRoutingError('Thời gian định tuyến không hợp lệ');
+  return { meters: distance, seconds: duration };
+}
+
+export async function roadRoute(points, options) {
+  const { distance, duration, geometry } = await requestRoadRoute(points, true, options);
+  const coordinates = geometry?.coordinates;
+  if (!Number.isFinite(duration) || duration < 0 || geometry?.type !== 'LineString'
+    || !Array.isArray(coordinates) || coordinates.length < 2 || coordinates.length > 15_000
+    || coordinates.some(point => !Array.isArray(point) || point.length !== 2
+      || !Number.isFinite(point[0]) || Math.abs(point[0]) > 180
+      || !Number.isFinite(point[1]) || Math.abs(point[1]) > 90)) {
+    throw new RoadRoutingError('Hình học tuyến đường không hợp lệ');
+  }
+  return {
+    meters: distance, seconds: duration,
+    points: coordinates.map(([lng, lat]) => ({ lat, lng })),
+  };
 }

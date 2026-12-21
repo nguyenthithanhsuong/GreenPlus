@@ -105,7 +105,9 @@ GRANT INSERT,UPDATE,DELETE ON ${relation} TO greenplus_canonical_write;`:''}`;
     }).join('\n')}
 ${realtimeSql(databaseKey,schema)}
 ${businessSql(databaseKey,schema)}
-${portalSql(databaseKey,schema)}`;
+${portalSql(databaseKey,schema)}
+GRANT EXECUTE ON FUNCTION ${q}.gp_cleanup_live_positions(uuid),${q}.gp_seed_ai_jobs(uuid),
+ ${q}.gp_claim_ai_job(uuid),${q}.gp_finish_ai_job(uuid,uuid,uuid,jsonb,boolean),${q}.gp_retry_ai_job(uuid,uuid) TO greenplus_canonical_write;`;
   }).join('\n')}
 NOTIFY pgrst, 'reload schema';
 COMMIT;`;

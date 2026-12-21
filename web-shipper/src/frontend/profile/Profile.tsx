@@ -54,6 +54,10 @@ export default function ProfileScreen() {
   const verification = useRef<AbortController | null>(null);
   const savingRef = useRef(false);
   const logoutRef = useRef(false);
+  const stopDispatchRef = useRef<(() => Promise<boolean>) | null>(null);
+  const registerDispatchStop = useCallback((stop: (() => Promise<boolean>) | null) => {
+    stopDispatchRef.current = stop;
+  }, []);
   const [user, setUser] = useState<Profile | null>(null);
   const [imageFailed, setImageFailed] = useState(false);
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
@@ -253,7 +257,8 @@ export default function ProfileScreen() {
     logoutRef.current = true;
     setSigningOut(true);
     try {
-      const response = await fetch("/api/auth/sign-out", { method: "POST" });
+      await stopDispatchRef.current?.();
+      const response = await fetch("/api/auth/sign-out", { method: "POST", signal: AbortSignal.timeout(8000) });
       if (!response.ok)
         throw new Error("Không thể đăng xuất. Vui lòng thử lại.");
       router.replace("/login");
@@ -395,7 +400,7 @@ export default function ProfileScreen() {
               Trong tối đa 100 đơn được tải gần nhất.
             </p>
           </section>
-          {user?.role_name === "shipper" && <AvailabilitySettings />}
+          {user?.role_name === "shipper" && <AvailabilitySettings registerStop={registerDispatchStop} />}
           <section className={styles.card} aria-label="Thông tin cá nhân">
             <h2 className={styles.sectionTitle}>
               <UserRound size={19} aria-hidden="true" /> Thông tin cá nhân

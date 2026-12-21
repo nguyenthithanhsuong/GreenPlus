@@ -1,5 +1,7 @@
 "use client";
 
+import LiveDeliveryPosition from "./LiveDeliveryPosition";
+
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -478,6 +480,7 @@ export default function OrderDetail() {
                       Nhân viên giao hàng của cửa hàng sẽ liên hệ qua số điện
                       thoại của bạn khi tới điểm nhận.
                     </p>
+                    {storeId && <LiveDeliveryPosition key={`${storeId}/${detail.order_id}`} orderId={detail.order_id} storeId={storeId} />}
                   </div>
                 </section>
               ) : detail.order_status === "cancelled" ? (
