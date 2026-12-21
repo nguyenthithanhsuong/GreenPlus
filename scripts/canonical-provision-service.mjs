@@ -10,6 +10,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { rootEnv } from './local-core.mjs';
+import { createControlOperator } from './control-plane-operator.mjs';
 import { canonicalInfrastructure } from './canonical-infrastructure.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -88,9 +89,11 @@ export function createProvisionServer({
   childEnv = process.env,
 } = {}) {
   const inflight = new Map();
+  const controlOperator = createControlOperator({identityKey,env:childEnv});
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+      if (url.pathname === '/v1/operator/inventory' || url.pathname === '/v1/operator/action') return controlOperator(req,res,url);
       if (req.method === 'GET' && url.pathname === '/health') {
         return json(res, 200, { status: 'live', service: 'canonical-provision-orchestrator' });
       }

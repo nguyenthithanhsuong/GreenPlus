@@ -271,7 +271,7 @@ async function main() {
     verifyHistory(readHistory(t), t, true);
     verifyCanonicalObjects(t);
   }
-  console.log('Canonical 0001–0028 SQL migrations applied/verified in all five new PG17 scopes. Legacy PG16 volumes unchanged.');
+  console.log(`Canonical ${observed.length} SQL migrations applied/verified in all five PG17 scopes. Legacy PG16 volumes unchanged.`);
   console.log('NOT FULL SERVICE PARITY: Supabase Auth, Realtime, Storage and application API routing remain separate. Do not cut over production.');
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

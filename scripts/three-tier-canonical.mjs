@@ -60,7 +60,17 @@ async function main(){const [action='plan',...args]=process.argv.slice(2);
  if(action==='cutover-check'){throw Error('Full application swap BLOCKED: full identity projection, transactional business integration, object migration, browser realtime and three-portal E2E not certified. Do not change production provider.');}
  safety();secrets=ensureCanonicalSecrets(file,action==='up');
  if(action==='up'){
-  full('apply');docker(['up','-d','--wait','--wait-timeout','180','catalog-db'],{timeout:900000});
+  full('apply');
+  // Avoid re-entering Compose's wait loop for an already owned healthy Catalog.
+  let existingCatalog;
+  try{existingCatalog=JSON.parse(run('docker',['inspect','--format','{"Config":{"Labels":{{json .Config.Labels}}},"State":{{json .State}}}','greenplus-three-tier-catalog-db-1'],{capture:true,timeout:10000}));}catch{}
+  if(existingCatalog&&(existingCatalog.Config?.Labels?.['com.docker.compose.project']!=='greenplus-three-tier'||existingCatalog.Config?.Labels?.['com.docker.compose.service']!=='catalog-db'))throw Error('Unexpected Catalog container ownership');
+  if(existingCatalog?.State?.Running&&existingCatalog.State.Health?.Status==='healthy'){
+    if(psql(catalog,'SELECT 1;',{capture:true})!=='1')throw Error('Catalog SQL readiness failed');
+    console.log('PASS: Reusing healthy Catalog database');
+  }else{
+    docker(['up','-d','--wait','--wait-timeout','180','catalog-db'],{timeout:240000});
+  }
   psql(catalog,catalogSql(),{password:true,capture:true});for(const [key,target] of Object.entries(TARGETS))psql(target,dataSql(key),{password:true,capture:true});
   smoke();docker(['up','-d','--build','--wait','--wait-timeout','180',...services],{timeout:900000});await ready();await httpProbe();console.log('Canonical data-plane staging ready. Full application parity is NOT certified.');
  }else if(action==='check'){full('check');smoke();await ready();await httpProbe();console.log('PASS staging checks only; production cutover remains blocked.');}

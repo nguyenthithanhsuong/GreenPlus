@@ -53,6 +53,9 @@ export function resolveBridgeUpstream(pathname, method, {
   if (/^\/gateway\/v1\/(?:identity|portal|app|public|control)\//.test(pathname)) {
     return { target: gateway, upstreamPath: pathname.slice('/gateway'.length), requireBridgeToken: true };
   }
+  if ((pathname === '/orchestrator/v1/operator/inventory' && method === 'GET') || (pathname === '/orchestrator/v1/operator/action' && method === 'POST')) {
+    return { target: orchestrator, upstreamPath: pathname.slice('/orchestrator'.length), requireBridgeToken: true };
+  }
   if (pathname === '/orchestrator/v1/provision' && method === 'POST') {
     return { target: orchestrator, upstreamPath: '/v1/provision', requireBridgeToken: true };
   }
@@ -106,6 +109,7 @@ export function createRemoteBridge({
         if (HOP_HEADERS.has(lower) || nominated.has(lower) ||
             ['host', 'content-length', 'x-greenplus-bridge-token', 'x-greenplus-canonical-key',
               'cf-access-client-id', 'cf-access-client-secret', 'cf-access-jwt-assertion'].includes(lower)) continue;
+        if (lower === 'x-greenplus-control-token' && !route.upstreamPath.startsWith('/v1/operator/')) continue;
         headers.set(k, Array.isArray(v) ? v.join(', ') : v);
       }
       const hasBody = !['GET', 'HEAD', 'OPTIONS'].includes(req.method ?? 'GET');

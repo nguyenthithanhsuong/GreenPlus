@@ -17,7 +17,7 @@ export function controlConfig(env = process.env) {
   return {base, key};
 }
 export async function controlRpc(name, body = {}, env = process.env, fetcher = fetch) {
-  if (!['gp_cp_acquire','gp_cp_release','gp_cp_status','gp_cp_change'].includes(name)) throw Error('Invalid control operation');
+  if (!['gp_cp_acquire','gp_cp_release','gp_cp_status','gp_cp_change','gp_cp_maintenance_begin','gp_cp_maintenance_finish'].includes(name)) throw Error('Invalid control operation');
   const routing = name==='gp_cp_acquire' || name==='gp_cp_release';
   let base,key;
   if (routing) {

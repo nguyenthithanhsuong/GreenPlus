@@ -352,3 +352,11 @@ node tests/e2e/admin-docker-probe.mjs enterprise
 
 ### Shared environment policy (2026-12-21)
 Root app config: .env only; scripts/lib/root-env.mjs reads it with process env priority, scripts/unify-web-env.mjs plans/archives legacy copies, npm run env:check / npm run env:merge. Generated Docker database secrets in docker/three-tier/.env remain independent. See docs/ENV_CONFIGURATION.md.
+
+### Independent Preview provider operator (incremental)
+- `web-admin/src/app/control/page.tsx`: responsive Supabase store list and Docker tenant inventory, service states, maintenance audit, routing, local pgAdmin/business portal shortcuts.
+- `web-admin/src/app/api/control-plane/route.ts`: same-origin writes, independent online list and authenticated host operator proxy.
+- `scripts/control-plane-operator.mjs`: local-only context and container ownership checks, read-only bounded metric queries, dynamic lifecycle allowlist; no arbitrary SQL/shell endpoint.
+- `scripts/canonical-provision-service.mjs`: operator paths on 4210; `scripts/canonical-remote-bridge.mjs`: exact token-protected routes on 4280.
+- `control-plane/maintenance.sql`: additive maintenance ledger and routing lease fence, dedicated hosted control project only.
+- `npm run docker:check`: Canonical + identity; `npm run docker:legacy-check`: existing legacy sandbox verification, used by its CI job.
