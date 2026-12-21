@@ -144,7 +144,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
 
     try {
       if (isLogin) {
-        logger.info("Login attempt", { email });
+        logger.info("Login attempt");
         const start = Date.now();
 
         const signInResponse = await fetch("/api/auth/sign-in", {
@@ -174,12 +174,12 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           ) {
             const status = (signInData as { status?: string }).status;
             if (status === "banned") {
-              logger.warn("Login blocked: account banned", { email });
+              logger.warn("Login blocked: account banned");
               setBannedDialogOpen(true);
               return;
             } else if (status === "inactive" || status === "suspended") {
               logger.warn("Login blocked: account inactive/suspended", {
-                email,
+
                 status,
               });
               setUnlockDialogOpen(true);
@@ -188,21 +188,19 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           }
 
           if (message.includes("banned")) {
-            logger.warn("Login blocked: banned (message)", { email });
+            logger.warn("Login blocked: banned (message)");
             setBannedDialogOpen(true);
             return;
           }
 
           if (message.includes("account is not active")) {
-            logger.warn("Login blocked: account not active (message)", {
-              email,
-            });
+            logger.warn("Login blocked: account not active (message)");
             setUnlockDialogOpen(true);
             return;
           }
 
           logger.error("Login failed", {
-            email,
+
             message,
             status: signInResponse.status,
             duration_ms,
@@ -210,13 +208,13 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           throw new Error(loginFeedback(signInResponse.status, message));
         }
 
-        logger.info("Login success", { email, duration_ms });
+        logger.info("Login success", { duration_ms });
         setSuccess("Đăng nhập thành công.");
         applyLoginResponse(signInData);
         return;
       }
 
-      logger.info("Register attempt", { email, name });
+      logger.info("Register attempt");
       const start = Date.now();
 
       const response = await fetch("/api/auth/register", {
@@ -234,7 +232,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             ? String((data as { error: string }).error)
             : "Không thể đăng ký.";
         logger.error("Register failed", {
-          email,
+
           message,
           status: response.status,
           duration_ms,
@@ -242,7 +240,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
         throw new Error(message);
       }
 
-      logger.info("Register success", { email, duration_ms });
+      logger.info("Register success", { duration_ms });
       setSuccess("Tài khoản đã được tạo thành công.");
     } catch (submitError) {
       if (!(
@@ -255,7 +253,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
               ? submitError.message
               : String(submitError),
           mode,
-          email,
+
         });
       }
       setSuccess(null);
@@ -276,7 +274,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
     setSuccess(null);
 
     try {
-      logger.info("Unlock attempt", { email });
+      logger.info("Unlock attempt");
 
       const unlockResponse = await fetch("/api/auth/unlock", {
         method: "POST",
@@ -295,14 +293,14 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             ? String((unlockData as { error: string }).error)
             : "Không thể mở khóa tài khoản.";
         logger.error("Unlock failed", {
-          email,
+
           message: unlockMessage,
           status: unlockResponse.status,
         });
         throw new Error(unlockMessage);
       }
 
-      logger.info("Unlock success, retrying login", { email });
+      logger.info("Unlock success, retrying login");
 
       const retryResponse = await fetch("/api/auth/sign-in", {
         method: "POST",
@@ -321,19 +319,19 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             ? String((retryData as { error: string }).error)
             : "Không thể đăng nhập.";
         logger.error("Login after unlock failed", {
-          email,
+
           message: retryMessage,
         });
         throw new Error(retryMessage);
       }
 
-      logger.info("Login after unlock success", { email });
+      logger.info("Login after unlock success");
       setSuccess("Tài khoản đã được mở khóa và đăng nhập thành công.");
       applyLoginResponse(retryData);
     } catch (e) {
       logger.error("Unlock flow error", {
         error: e instanceof Error ? e.message : String(e),
-        email,
+
       });
       setError(
         e instanceof Error ? e.message : "Đã xảy ra lỗi không mong muốn.",

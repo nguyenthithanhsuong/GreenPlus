@@ -97,9 +97,9 @@ export function AuthScreen({ mode }: AuthScreenProps) {
       const start = Date.now();
 
       if (isLogin) {
-        logger.info("Admin login attempt", { email });
+        logger.info("Admin login attempt");
       } else {
-        logger.info("Admin register attempt", { email, name });
+        logger.info("Admin register attempt");
       }
 
       const response = await fetch(
@@ -127,7 +127,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
               : "Không thể đăng ký.";
         if (isLogin && needsOtp(response.status, message)) setOtpRequired(true);
         logger.error(isLogin ? "Admin login failed" : "Admin register failed", {
-          email,
+
           message,
           status: response.status,
           duration_ms,
@@ -167,7 +167,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
 
         if (!allowedRoles.includes(roleName)) {
           logger.warn("Admin login blocked: insufficient role", {
-            email,
+
             roleName,
             duration_ms,
           });
@@ -178,7 +178,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
 
         if (!session || !user) {
           logger.error("Admin login failed: missing session data", {
-            email,
+
             hasSession: !!session,
             hasUser: !!user,
             duration_ms,
@@ -186,7 +186,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           throw new Error("Phản hồi đăng nhập thiếu dữ liệu phiên.");
         }
 
-        logger.info("Admin login success", { email, roleName, duration_ms });
+        logger.info("Admin login success", { roleName, duration_ms });
 
         setAuth(
           { ...session, role_name: roleName },
@@ -206,7 +206,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
         return;
       }
 
-      logger.info("Admin register success", { email, duration_ms });
+      logger.info("Admin register success", { duration_ms });
       setSuccess(
         isLogin ? "Đăng nhập thành công." : "Tài khoản đã được tạo thành công.",
       );
@@ -217,7 +217,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
             ? submitError.message
             : String(submitError),
         mode,
-        email,
+
       });
       setSuccess(null);
       setError(

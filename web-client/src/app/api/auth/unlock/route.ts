@@ -12,7 +12,7 @@ export const POST = withSentry(async (request: Request) => {
 
   const email = body.email ?? "";
 
-  logger.info("Unlock account attempt", { email });
+  logger.info("Unlock account attempt");
 
   const start = Date.now();
 
@@ -23,7 +23,7 @@ export const POST = withSentry(async (request: Request) => {
     });
 
     logger.info("Unlock account success", {
-      email,
+
       duration_ms: Date.now() - start,
     });
 
@@ -34,7 +34,7 @@ export const POST = withSentry(async (request: Request) => {
     }
 
     logger.error("Unlock account failed", {
-      email,
+
       message: error.message,
       status: error.statusCode,
     });

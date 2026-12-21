@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     title: "GreenPlus Customer",
   },
-  icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },
+  icons: { apple: "/icons/icon-192.png" },
   title: "GreenPlus - Web Client",
   description: "GreenPlus - Grocery shopping and organic produce",
 };

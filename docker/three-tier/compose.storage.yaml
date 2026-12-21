@@ -30,6 +30,8 @@ services:
     mem_limit: 384m
     restart: unless-stopped
     depends_on: [storage]
+    environment:
+      GREENPLUS_STORAGE_ALLOWED_ORIGINS: ${GREENPLUS_STORAGE_ALLOWED_ORIGINS:-}
     volumes:
       - type: bind
         source: ${GP_STORAGE_HTTP_CONFIG:?Prepare storage HTTP credentials via npm run update}

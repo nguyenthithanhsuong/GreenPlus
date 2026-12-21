@@ -5,6 +5,8 @@
  * raw PostgREST, Docker socket, pgAdmin, Studio, SeaweedFS S3 8333, or raw /v1/tenants/ operator paths.
  */
 import { createServer } from 'node:http';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { timingSafeEqual } from 'node:crypto';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -18,6 +20,12 @@ function eqToken(supplied, expected) {
     /^[a-f0-9]{64}$/.test(expected) &&
     timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))
   );
+}
+
+const HOP_HEADERS = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade']);
+
+function connectionHeaders(value) {
+  return new Set(String(value ?? '').toLowerCase().split(',').map(part => part.trim()));
 }
 
 function sendJson(res, status, body) {
@@ -91,10 +99,13 @@ export function createRemoteBridge({
         return sendJson(res, 401, { error: 'Unauthorized bridge request' });
       }
       const headers = new Headers();
+      const nominated = connectionHeaders(req.headers.connection);
       for (const [k, v] of Object.entries(req.headers)) {
         if (v === undefined) continue;
         const lower = k.toLowerCase();
-        if (['host', 'connection', 'content-length', 'x-greenplus-bridge-token', 'x-greenplus-canonical-key'].includes(lower)) continue;
+        if (HOP_HEADERS.has(lower) || nominated.has(lower) ||
+            ['host', 'content-length', 'x-greenplus-bridge-token', 'x-greenplus-canonical-key',
+              'cf-access-client-id', 'cf-access-client-secret', 'cf-access-jwt-assertion'].includes(lower)) continue;
         headers.set(k, Array.isArray(v) ? v.join(', ') : v);
       }
       const hasBody = !['GET', 'HEAD', 'OPTIONS'].includes(req.method ?? 'GET');
@@ -118,19 +129,25 @@ export function createRemoteBridge({
         signal: AbortSignal.timeout(120000),
       });
       const outHeaders = { 'X-Content-Type-Options': 'nosniff' };
+      const upstreamNominated = connectionHeaders(upstream.headers.get('connection'));
       upstream.headers.forEach((v, k) => {
-        if (!['transfer-encoding', 'connection'].includes(k.toLowerCase())) outHeaders[k] = v;
+        const lower = k.toLowerCase();
+        // Fetch decodes compressed bodies; the original representation length is no longer valid.
+        if (!HOP_HEADERS.has(lower) && !upstreamNominated.has(lower) &&
+            !['content-encoding', 'content-length', 'set-cookie'].includes(lower)) {
+          outHeaders[k] = v;
+        }
       });
-      const resBytes = req.method === 'HEAD' || upstream.status === 204
-        ? Buffer.alloc(0)
-        : Buffer.from(await upstream.arrayBuffer());
+      const cookies = upstream.headers.getSetCookie();
+      if (cookies.length && !upstreamNominated.has('set-cookie')) outHeaders['set-cookie'] = cookies;
       res.writeHead(upstream.status, outHeaders);
-      return res.end(resBytes);
-    } catch (error) {
-      if (!res.headersSent) {
-        return sendJson(res, 503, { error: error instanceof Error ? error.message : 'Bridge upstream unavailable' });
+      if (req.method === 'HEAD' || !upstream.body) return res.end();
+      await pipeline(Readable.fromWeb(upstream.body), res);
+    } catch {
+      if (!res.headersSent && !res.destroyed) {
+        return sendJson(res, 503, { error: 'Bridge upstream unavailable' });
       }
-      res.end();
+      if (!res.destroyed) res.destroy();
     }
   });
 }
