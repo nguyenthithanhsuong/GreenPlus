@@ -86,20 +86,13 @@ participate in registry leases.
    pause -> lease count zero -> select Docker -> activate. Then reload the
    other portals, clear business sessions and sign in with accounts belonging
    to the selected provider. Global Admin remains independent.
-5. Verify /api/ready and actual read results on each portal. Try a blocked
-   business POST; expect 409. Verify denied wrong role/tenant access.
+5. Verify /api/ready and actual read results on each portal. With disposable fixtures, create/edit a product, update inventory, submit a COD order and update its delivery status. Verify persisted results in the selected provider, unchanged data in the other provider, denied wrong role/tenant access, and 409 on payment callbacks or unknown mutations.
 6. Return to Online by pause/drain/activate; never delete leases manually
    while any possible requests remain. Routing changes do not migrate data.
 
 ## Limits / local mode / rollback
 
-The runtime demo deliberately keeps business mutation restrictions (except
-sign-in/sign-out), blocked payment/cron/stream/known multi-request paths,
-authentication, membership, leases, compare-and-swap and target readiness.
-Some legacy GET operations can have side effects; use disposable fixtures only.
-For the full CRUD showcase use the local fixed-mode demo separately and
-stop its writers before any lifecycle maintenance. Do not use this patch for
-real customer data or call it production compatible.
+The runtime demo admits an explicit allowlist of existing business mutation route families in both providers. It retains authentication, membership, tenant checks, leases, compare-and-swap and target readiness. Online payment/cron/stream/signed-upload and known cross-request operations remain blocked; physical tenant provisioning remains under the existing operator flow. Use disposable fixtures only. Stop fixed-mode writers before lifecycle maintenance. Do not use this patch for real customer data or claim production compatibility.
 
 Local npm launchers and Compose still use GREENPLUS_DOCKER from the root .env
 (false Online, true Docker). Legacy local routing rehearsal remains optional

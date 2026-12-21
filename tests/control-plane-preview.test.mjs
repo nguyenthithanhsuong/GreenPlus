@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { withProviderRoute,controlConfig,previewBlockedPath } from '../packages/supabase-shared/src/control-plane.mjs';
+import { withProviderRoute,controlConfig,previewBlockedPath,previewMutationAllowed } from '../packages/supabase-shared/src/control-plane.mjs';
 import { runWithProvider, currentProvider, runtimeProviderEnabled } from '../packages/supabase-shared/src/provider-context.mjs';
 import { selectBackend } from '../packages/supabase-shared/src/backend-provider.mjs';
 const env={VERCEL:'1',VERCEL_ENV:'production'};
@@ -46,11 +46,38 @@ test('unreachable control, paused state and malformed snapshot fail closed on ho
  }
  assert.equal(called,0);
 });
-test('hosted demo rejects business writes, payment, cron and stream',async()=>{
+test('hosted demo permits supported writes under a pinned lease on both providers',async()=>{
+ for(const provider of ['supabase-online','docker-multitenant']){
+  const calls=[];
+  const handler=withProviderRoute(request=>{
+   calls.push('handler:'+currentProvider().provider+':'+request.method);
+   return Response.json({accepted:true});
+  },{env,rpc:async(name)=>{calls.push(name);return name==='gp_cp_acquire'?snapshot(provider):null;}});
+  for(const [path,method] of [['/api/products','POST'],['/api/products/00000000-0000-4000-8000-000000000002','PUT'],['/api/cart','DELETE'],['/api/orders/checkout-selected','POST'],['/api/shipper/deliveries/00000000-0000-4000-8000-000000000002/status','PATCH']]){
+   calls.length=0;
+   const response=await handler(req(path,method));
+   assert.equal(response.status,200);
+   assert.deepEqual(calls,['gp_cp_acquire','handler:'+provider+':'+method,'gp_cp_release']);
+   assert.equal(response.headers.get('x-greenplus-provider'),provider);
+  }
+ }
+});
+test('unknown mutations and uncertified cross-request paths remain denied',async()=>{
  const h=withProviderRoute(()=>{throw Error('unexpected');},{env,rpc:()=>{throw Error('unexpected');}});
- assert.equal((await h(req('/api/products','POST'))).status,409);
  for(const path of ['/api/payments/session','/api/ai/cron','/api/activity/stream','/api/storage/signed-upload'])assert.equal((await h(req(path))).status,409);
+ for(const path of ['/api/stores','/api/stores/123/provision','/api/group-purchases','/api/account-security/reset-complete','/api/unknown-write','/api/products/future-action'])assert.equal((await h(req(path,'POST'))).status,409);
  assert.equal(previewBlockedPath('/api/products'),false);
+ assert.equal(previewMutationAllowed('/api/products','POST'),true);
+ assert.equal(previewMutationAllowed('/api/products','TRACE'),false);
+});
+test('foreign-origin writes rejected; paused and malformed routing still fail closed before writes',async()=>{
+ const h=withProviderRoute(()=>{throw Error('unexpected');},{env,rpc:()=>{throw Error('unexpected');}});
+ assert.equal((await h(new Request('https://preview.example.test/api/products',{method:'POST',headers:{origin:'https://foreign.example'}}))).status,403);
+ assert.equal((await h(new Request('https://preview.example.test/api/products',{method:'POST',headers:{'sec-fetch-site':'cross-site'}}))).status,403);
+ for(const state of [{paused:true},{provider:'invalid',version:2,lease:snapshot('supabase-online').lease}]){
+  const blocked=withProviderRoute(()=>{throw Error('unexpected');},{env,rpc:async()=>state});
+  assert.equal((await blocked(req('/api/products','POST'))).status,503);
+ }
 });
 test('lease released on handler error',async()=>{
  let released=false;
@@ -95,7 +122,7 @@ test('missing control credentials cannot silently use an otherwise available bus
  assert.equal(response.status,503);
  assert.deepEqual(await response.json(),{error:'Control plane unavailable'});
 });
-test('mock hosted login and readiness share registry; mutations remain denied',async()=>{
+test('mock hosted login, readiness and supported mutations share registry',async()=>{
  let provider='supabase-online', acquisitions=0, releases=0;
  const handler=withProviderRoute(()=>Response.json({provider:currentProvider().provider}),{
   env,rpc:async(name)=>{if(name==='gp_cp_acquire'){acquisitions++;return snapshot(provider);}releases++;}
@@ -109,10 +136,10 @@ test('mock hosted login and readiness share registry; mutations remain denied',a
  provider='docker-multitenant';
  const response=await handler(req('/api/ready'));
  assert.equal(response.headers.get('x-greenplus-provider'),'docker-multitenant');
- assert.equal((await handler(req('/api/orders','POST'))).status,409);
+ assert.equal((await handler(req('/api/orders','POST'))).status,200);
  assert.equal((await handler(req('/api/payments/session','GET'))).status,409);
- assert.equal(acquisitions,5);
- assert.equal(releases,5);
+ assert.equal(acquisitions,6);
+ assert.equal(releases,6);
 });
 
 test('all four real portal entry points use the shared provider wrapper',()=>{

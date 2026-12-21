@@ -41,6 +41,29 @@ export function previewBlockedPath(path) {
   return /\/(?:payments?|confirm-payment|cron|stream|tenant-demo|signed-upload|oauth|webhook|subscriptions|group-buy)(?:\/|$)/i.test(path)
     || /\/api\/account-security\/(?:google|oauth)/i.test(path);
 }
+// Owner-approved disposable business write demo. Paths are explicit; handlers
+// still enforce authentication, RBAC, tenant scope and provider-specific rules.
+// Only the existing business route families are admitted; physical provisioning and callback flows stay closed.
+const businessMutationPaths = [
+  /^\/api\/(?:auth(?:\/(?:sign-in|sign-out|register|sync|unlock|change-password|me))?|shipper\/auth\/sign-in)$/,
+  /^\/api\/(?:products|categories|batches|inventory|prices|suppliers|users|roles)(?:\/[0-9a-fA-F-]{36})?$/,
+  /^\/api\/(?:products\/image|categories\/image|users\/(?:avatar|me))$/,
+  /^\/api\/batches\/[0-9a-fA-F-]{36}\/integrity$/,
+  /^\/api\/platform\/suppliers\/[0-9a-fA-F-]{36}\/review$/,
+  /^\/api\/(?:cart(?:\/note)?|shipping\/quote|orders(?:\/(?:[0-9a-fA-F-]{36}|buy-now|checkout-selected))?|orders\/[0-9a-fA-F-]{36}\/cancel)$/,
+  /^\/api\/deliveries(?:\/(?:[0-9a-fA-F-]{36}|live))?$/,
+  /^\/api\/shipper\/(?:availability(?:\/position)?|navigation|deliveries\/[0-9a-fA-F-]{36}\/(?:status|position))$/,
+  /^\/api\/account\/(?:addresses|change-password|profile(?:\/avatar)?|status)$/,
+  /^\/api\/(?:reviews|complaints(?:\/[0-9a-fA-F-]{36})?|greencreators(?:\/(?:[0-9a-fA-F-]{36}|attachment))?|community\/posts(?:\/(?:attachment|interactions))?)$/,
+  /^\/api\/support\/(?:inquiries|threads)(?:\/[0-9a-fA-F-]{36}(?:\/(?:messages|escalate))?)?$/,
+  /^\/api\/ai\/(?:chat|guest-chat|recipes|forecast|alerts|knowledge(?:\/(?:[0-9a-fA-F-]{36}|bulk))?|promotions(?:\/image)?|suggestions(?:\/[0-9a-fA-F-]{36}\/decision)?|triage)$/,
+  /^\/api\/(?:traceability\/scan|loyalty\/award|settings\/shipping)$/,
+  /^\/api\/account-security\/revoke$/,
+];
+export function previewMutationAllowed(path, method) {
+  return ['POST','PUT','PATCH','DELETE'].includes(method) &&
+    !previewBlockedPath(path) && businessMutationPaths.some(pattern=>pattern.test(path));
+}
 const unavailable = (message, status=503) => Response.json({error:message},{status,headers:{'Cache-Control':'no-store'}});
 export function withProviderRoute(handler, { env = process.env, rpc = controlRpc } = {}) {
   return async function (...args) {
@@ -52,9 +75,16 @@ export function withProviderRoute(handler, { env = process.env, rpc = controlRpc
       const path = new URL(request.url).pathname;
       if (previewBlockedPath(path)) return unavailable('Operation not certified for runtime provider demo',409);
       const method = request.method ?? 'GET';
-      // Hosted demo is read-only for business data; only existing business login/logout may write.
-      if (!['GET','HEAD','OPTIONS'].includes(method) && !/\/api\/(?:shipper\/)?auth\/(?:sign-in|sign-out)$/.test(path))
-        return unavailable('Business mutations are disabled in provider demo',409);
+      if (!['GET','HEAD','OPTIONS'].includes(method)) {
+        if (!previewMutationAllowed(path,method))
+          return unavailable('Business operation not enabled for runtime provider demo',409);
+        // Prevent cross-origin browser writes while leaving existing non-browser
+        // authenticated API clients and handler-level validation intact.
+        const origin=request.headers?.get('origin');
+        if ((origin && origin!==new URL(request.url).origin) ||
+            request.headers?.get('sec-fetch-site')==='cross-site')
+          return unavailable('Forbidden origin',403);
+      }
     }
     let snapshot;
     try { snapshot = await rpc('gp_cp_acquire',{},env); } catch { return unavailable('Control plane unavailable'); }
