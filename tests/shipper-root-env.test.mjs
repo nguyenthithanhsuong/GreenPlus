@@ -5,8 +5,8 @@ import { readFileSync, existsSync } from 'node:fs';
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
 
 test('Shipper loads the same root environment file as Admin and Client', () => {
-  for (const app of ['web-admin','web-client','web-shipper']) {
-    assert.match(read(`../${app}/next.config.ts`), /loadEnv\(\{ path: resolve\(process\.cwd\(\), "\.\.\/\.env"\) \}\)/);
+  for (const app of ['web-admin','web-manager','web-client','web-shipper']) {
+    assert.match(read(`../${app}/next.config.ts`), /readRootEnv\(resolve\(process\.cwd\(\), "\.\."\)\)/);
   }
 });
 

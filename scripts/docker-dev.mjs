@@ -349,7 +349,7 @@ export function onlineDockerWebEnv(base) {
     !base.SUPABASE_SERVICE_ROLE_KEY
   ) {
     throw new Error(
-      'Configure the Supabase Online URL, anon key, and service-role key in .env or .env.local.'
+      'Configure the Supabase Online URL, anon key, and service-role key in .env.'
     );
   }
 

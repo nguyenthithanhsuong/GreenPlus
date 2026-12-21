@@ -49,7 +49,7 @@ test('Shared env merge preserves unrelated settings, overwrites stale local key,
 test('Connect & check work with shared root env file, do not touch Docker .env or unrelated config', async () => {
   const root = sandbox();
   try {
-    const adminPath = resolve(root,'.env.local');
+    const adminPath = resolve(root,'.env');
     writeFileSync(adminPath, 'AUTH_HANDOFF_SECRET=keep_me\n');
     const originalDocker = readFileSync(resolve(root,'docker/three-tier/.env'),'utf8');
     const linked = await connectLocalAdmin({ root, fetcher: fakeReady });
@@ -67,7 +67,7 @@ test('Connect & check work with shared root env file, do not touch Docker .env o
 test('Authentication 401 prevents env writes and preserves existing admin secrets', async () => {
   const root = sandbox();
   try {
-    const admin = resolve(root,'.env.local');
+    const admin = resolve(root,'.env');
     writeFileSync(admin,'AUTH_HANDOFF_SECRET=UNCHANGED\n');
     await assert.rejects(connectLocalAdmin({root,fetcher: async url => new URL(url).pathname === '/ready'
       ? new Response(JSON.stringify({status:'ready'}))
@@ -79,7 +79,7 @@ test('Authentication 401 prevents env writes and preserves existing admin secret
 test('Existing remote gateway config is never silently overwritten with localhost', async () => {
   const root = sandbox();
   try {
-    const admin = resolve(root,'.env.local');
+    const admin = resolve(root,'.env');
     const remote = 'GREENPLUS_DOCKER_GATEWAY_URL=https://staging.example.org\nAUTH_HANDOFF_SECRET=KEEP\n';
     writeFileSync(admin,remote);
     await assert.rejects(connectLocalAdmin({root,fetcher:fakeReady}), /refusing to overwrite/);

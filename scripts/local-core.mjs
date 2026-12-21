@@ -2,6 +2,7 @@
 import {spawnSync} from 'node:child_process';
 import {existsSync,readFileSync,writeFileSync,renameSync,mkdirSync} from 'node:fs';
 import {resolve,dirname,isAbsolute} from 'node:path';
+import {readRootEnv} from './lib/root-env.mjs';
 import {parseEnv} from 'node:util';
 import {randomBytes} from 'node:crypto';
 import {homedir} from 'node:os';
@@ -10,7 +11,7 @@ import {docker} from './docker-ops.mjs';
 const root=resolve(import.meta.dirname,'..');
 const projectId=/^project_id\s*=\s*"([A-Za-z0-9_-]+)"/m.exec(readFileSync(resolve(root,'supabase/config.toml'),'utf8'))?.[1];
 if(!projectId)throw Error('Invalid local Supabase project ID');
-export function rootEnv(base=process.env){const file=name=>existsSync(resolve(root,name))?parseEnv(readFileSync(resolve(root,name),'utf8')):{};return {...file('.env'),...file('.env.local'),...base};}
+export function rootEnv(base=process.env){return readRootEnv(root,base);}
 export function localRequested(env=rootEnv()){return env.GREENPLUS_BACKEND?.trim()==='supabase-local'&&env.GREENPLUS_DOCKER!=='true';}
 const localUrl='http://127.0.0.1:54321';
 const capture={encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:30000};

@@ -8,7 +8,7 @@ This is an **actual Docker/PostgreSQL data isolation experiment within the Green
 2. Run `node scripts/three-tier-docker.mjs init` from the repository root. This creates `docker/three-tier/.env` on a fresh sandbox or adds **only** `DEMO_POSTGREST_PASSWORD` to an existing .env; it does not rotate pre-existing DB/gateway keys. The gateway publishes _only_ on `127.0.0.1:4100`, and PostgREST/PostgreSQL are internal to Docker.
 3. From the repository root, run `npm run docker:tier` followed by `npm run docker:check`. This prepares only the three-tier Docker data services; it does not start Supabase Local. The wrapper validates that Compose passes the full shell script as a **single** argument to each auth initializer before startup, then enforces low-privilege role checks and tenant smoke checks.
 4. Verify `curl http://127.0.0.1:4100/health` (PowerShell: `Invoke-RestMethod http://127.0.0.1:4100/health`).
-5. Keep Supabase Online credentials in the root `.env`. Configure the shared **root `.env.local`** with the Docker demo settings below; the gateway key stays local and is never sent to Supabase.
+5. Keep Supabase Online credentials and the Docker demo settings below in the shared **root .env**; the gateway key stays local and is never sent to Supabase.
 
 ```dotenv
 GREENPLUS_TENANCY_DEMO=true

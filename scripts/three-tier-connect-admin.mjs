@@ -1,17 +1,18 @@
 /**
  * Connect the local Web Admin workspace to the existing three-tier gateway.
- * This writes only the ignored root .env.local shared by all three web apps, not Docker
- * volumes, remote databases, .env, or any production deployment.
+ * This writes only the ignored root .env shared by all four web apps, not Docker
+ * volumes, remote databases, or any production deployment.
  */
 import { readFileSync, existsSync, writeFileSync, renameSync, unlinkSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
+import { assertSingleRootEnv } from './lib/root-env.mjs';
 import { dockerGatewayConfiguration, dockerGatewayReadiness } from '../web-admin/backend/core/docker-gateway.mjs';
 
 export const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const DOCKER_ENV_PATH = 'docker/three-tier/.env';
-export const ADMIN_ENV_PATH = '.env.local';
+export const ADMIN_ENV_PATH = '.env';
 const GATEWAY_URL = 'http://127.0.0.1:4100';
 const OWNED_KEYS = ['GREENPLUS_TENANCY_DEMO', 'GREENPLUS_DOCKER_GATEWAY_URL', 'GREENPLUS_DOCKER_GATEWAY_KEY'];
 
@@ -71,10 +72,11 @@ async function assertGatewayLive(settings, fetcher) {
 }
 
 /**
- * Connect: write the shared root .env.local once gateway is authenticated.
- * Check: verify the shared root .env.local and gateway with zero writes.
+ * Connect: write the shared root .env once gateway is authenticated.
+ * Check: verify the shared root .env and gateway with zero writes.
  */
 export async function connectLocalAdmin({ root = projectRoot, checkOnly = false, forceLocal = false, fetcher = fetch } = {}) {
+  assertSingleRootEnv(root);
   const dockerFile = resolve(root, DOCKER_ENV_PATH);
   const adminFile = resolve(root, ADMIN_ENV_PATH);
   if (!existsSync(dockerFile)) throw new Error('Missing local Docker .env. Run node scripts/three-tier-docker.mjs init first.');
@@ -83,7 +85,7 @@ export async function connectLocalAdmin({ root = projectRoot, checkOnly = false,
   if (checkOnly) {
     const admin = parseEnv(existing);
     if (OWNED_KEYS.some(key => admin[key] !== settings[key]))
-      throw new Error('Shared root .env.local gateway settings are missing/outdated. Run npm run update then restart the web apps.');
+      throw new Error('Shared root .env gateway settings are missing/outdated. Run npm run update then restart the web apps.');
   } else {
     // Check for remote configuration before any remote/local credential operation.
     mergeAdminEnv(existing, settings, { forceLocal });
@@ -117,7 +119,7 @@ if (invokedDirectly()) {
     try {
       const state = await connectLocalAdmin({ checkOnly: command === 'check', forceLocal: process.argv.includes('--force-local') });
       console.log(state.changed
-        ? 'PASS: local Docker gateway settings synced to root .env.local. Restart the web apps; no credentials printed.'
+        ? 'PASS: local Docker gateway settings synced to root .env. Restart the web apps; no credentials printed.'
         : 'PASS: Admin Docker Local settings and authenticated gateway are ready.');
     } catch (error) {
       console.error(`FAIL Admin Docker connection: ${error instanceof Error ? error.message : 'Unknown error'}`);

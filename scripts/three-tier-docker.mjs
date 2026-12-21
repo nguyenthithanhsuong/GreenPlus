@@ -148,12 +148,12 @@ try {
     catalogBusinessRls(true);
     await smoke();
     recordCatalogVersions();
-    // Keep the shared root .env.local in sync with the Docker gateway.
+    // Keep the shared root .env in sync with the Docker gateway.
     // Never overwrite an intentionally configured remote endpoint.
     try {
       const linked = await connectLocalAdmin();
       console.log(linked.changed
-        ? 'Shared root .env.local updated with local Docker settings. Restart web apps to load them.'
+        ? 'Shared root .env updated with local Docker settings. Restart web apps to load them.'
         : 'Admin Docker Local settings already match the authenticated gateway.');
     } catch (error) {
       console.warn(`Admin Docker switch is not linked: ${error.message}`);

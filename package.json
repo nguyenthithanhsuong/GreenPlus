@@ -10,6 +10,8 @@
     "packages/*"
   ],
   "scripts": {
+    "env:check": "node scripts/unify-web-env.mjs",
+    "env:merge": "node scripts/unify-web-env.mjs --apply",
     "dev": "node scripts/docker-dev.mjs",
     "dev:workspace": "node scripts/dev-with-docker.mjs",
     "dev:supabase": "cross-env GREENPLUS_DOCKER=false npm run dev",
@@ -48,7 +50,7 @@
     "supabase:migrations:check": "node scripts/ci/supabase-migration-gate.mjs --static",
     "supabase:migrations:status": "npm exec --yes --package=supabase@3.2.0 -- node scripts/ci/supabase-migration-gate.mjs --report",
     "supabase:storage:check": "node scripts/ci/check-storage.mjs",
-    "start": "turbo start",
+    "start": "turbo start --env-mode=loose",
     "ci:quality-report": "node scripts/ci/quality-report.mjs",
     "ci:post-apply": "node scripts/ci/post-apply.mjs",
     "security:next:apply": "node scripts/ci/upgrade-next-security.mjs --apply",

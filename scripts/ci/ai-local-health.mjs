@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Local-only diagnosis. Does not print secrets or write to AI/Supabase.
 import { aiServiceEndpoint } from "../../packages/ai-core/ai-client.mjs";
+import { readRootEnv } from "../lib/root-env.mjs";
+Object.assign(process.env, readRootEnv());
 const fail = (text) => { console.error(`[GreenPlus AI] ${text}`); process.exitCode = 1; };
 let endpoint;
 try { endpoint = aiServiceEndpoint(); }
-catch { fail("CONFIG: Set GREENPLUS_AI_SERVICE_URL and 32+ byte GREENPLUS_AI_SERVICE_KEY in root .env.local."); process.exit(1); }
+catch { fail("CONFIG: Set GREENPLUS_AI_SERVICE_URL and 32+ byte GREENPLUS_AI_SERVICE_KEY in root .env."); process.exit(1); }
 if (!["localhost","127.0.0.1"].includes(endpoint.base.hostname)) {
   fail("This diagnostic only probes a local AI service; production deployments are excluded."); process.exit(1);
 }

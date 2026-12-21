@@ -1,3 +1,4 @@
+import { readRootEnv } from './lib/root-env.mjs';
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync, rmSync } from "node:fs";
 import { access, readdir } from "node:fs/promises";
@@ -641,7 +642,7 @@ export async function runPrewarm({
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
-  runPrewarm().then(({summary})=>{if(summary.FAIL||summary.UNAVAILABLE)process.exitCode=1;}).catch((error) => {
+  Promise.resolve().then(()=>runPrewarm({env:readRootEnv()})).then(({summary})=>{if(summary.FAIL||summary.UNAVAILABLE)process.exitCode=1;}).catch((error) => {
     console.error("[PREWARM ERROR]", error);
     process.exitCode = 1;
   });

@@ -24,3 +24,8 @@ backups/
 artifacts
 logs
 **/*.tsbuildinfo
+
+# Never send nested portal or machine-generated dotenv secrets/backups to BuildKit.
+**/.env
+**/.env.*
+**/.env*

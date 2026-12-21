@@ -22,7 +22,7 @@ test('buildComposeArgs includes only existing env files', () => {
   );
   assert.deepEqual(
     buildComposeArgs({ projectRoot: '/repo', exists: () => true }),
-    ['compose', '--env-file', '.env', '--env-file', '.env.local', '-f', 'docker-compose.yml'],
+    ['compose', '--env-file', '.env', '-f', 'docker-compose.yml'],
   );
   assert.deepEqual(
     buildComposeArgs({ projectRoot: '/repo', exists: () => false }),

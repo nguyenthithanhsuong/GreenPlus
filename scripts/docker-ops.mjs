@@ -3,13 +3,14 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { resolve, isAbsolute } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import {homedir} from 'node:os';
-import {parseEnv} from 'node:util';
+import {readRootEnv} from './lib/root-env.mjs';
 const root=resolve(import.meta.dirname,'..'), lab=resolve(root,'docker/three-tier');
 export function runNode(script,args=[]){const r=spawnSync(process.execPath,[resolve(root,script),...args],{cwd:root,stdio:'inherit',timeout:1800000,windowsHide:true});if(r.error||r.status!==0)throw Error(`${script} failed (${r.status??r.error?.code})`);}
 export function docker(args,options={}){const r=spawnSync('docker',args,{cwd:root,stdio:'inherit',timeout:900000,windowsHide:true,...options});if(r.error||r.status!==0)throw Error('Docker command failed: '+args[0]);return r.stdout??'';}
 const token=()=>randomBytes(32).toString('hex');
 export function localServiceEnv({create=true}={}){
- const configured=process.env.GREENPLUS_LOCAL_DATA_DIR || (process.platform==='win32'?'F:/GreenPlusData':resolve(homedir(),'GreenPlusData'));
+ const base=readRootEnv(root);
+ const configured=base.GREENPLUS_LOCAL_DATA_DIR || (process.platform==='win32'?'F:/GreenPlusData':resolve(homedir(),'GreenPlusData'));
  if(!isAbsolute(configured)||configured.includes('\n')||configured.includes('\r'))throw Error('Use an absolute GREENPLUS_LOCAL_DATA_DIR');
  // Refuse to create storage on a missing drive or silently fall back to C:.
  if(process.platform==='win32'&&!existsSync(configured.slice(0,3)))throw Error('Configured data drive is unavailable');
@@ -21,7 +22,7 @@ export function localServiceEnv({create=true}={}){
  const s3=resolve(secrets,'s3.json');
  const expected={identities:[{name:'greenplus-local',credentials:[{accessKey:c.access,secretKey:c.secret}],actions:['Admin','Read','Write','List','Tagging']}]};if(create&&!existsSync(s3))writeFileSync(s3,JSON.stringify(expected,null,2),{mode:0o600,flag:'wx'});else if(JSON.stringify(JSON.parse(readFileSync(s3,'utf8')))!==JSON.stringify(expected))throw Error('S3 config differs from managed credentials; review manually');
  const http=resolve(secrets,'storage-http.json');if(create&&!existsSync(http))writeFileSync(http,JSON.stringify({access:c.access,secret:c.secret,key:token()},null,2),{mode:0o600,flag:'wx'});if(!existsSync(http))throw Error('Storage HTTP gateway not prepared; run npm run update');const h=JSON.parse(readFileSync(http,'utf8'));if(h.access!==c.access||h.secret!==c.secret||! /^[a-f0-9]{64}$/.test(h.key??'')||[c.access,c.secret].includes(h.key))throw Error('Storage HTTP credential drift');
- return {...process.env,GP_DB_ADMIN_EMAIL:c.email,GP_DB_ADMIN_PASSWORD:c.pgadmin,GP_STORAGE_DIR:storage,GP_STORAGE_CONFIG:s3,GP_STORAGE_HTTP_CONFIG:http};
+ return {...base,GP_DB_ADMIN_EMAIL:c.email,GP_DB_ADMIN_PASSWORD:c.pgadmin,GP_STORAGE_DIR:storage,GP_STORAGE_CONFIG:s3,GP_STORAGE_HTTP_CONFIG:http};
 }
 export const labArgs=['compose','--project-directory',lab,'-f',resolve(lab,'compose.yaml')];
 export const extrasArgs=['compose','--project-name','greenplus-services','--project-directory',lab,'-f',resolve(lab,'compose.db-admin.yaml'),'-f',resolve(lab,'compose.storage.yaml'),'--profile','db-admin','--profile','storage'];
@@ -37,8 +38,7 @@ function aiSourceHash(){
  return hash.digest('hex');
 }
 export function aiComposeEnvironment(){
- const file=existsSync(resolve(root,'.env.local'))?parseEnv(readFileSync(resolve(root,'.env.local'),'utf8')):{};
- return {...file,...process.env,GREENPLUS_AI_SOURCE_HASH:aiSourceHash()};
+ return {...readRootEnv(root),GREENPLUS_AI_SOURCE_HASH:aiSourceHash()};
 }
 const AI_CONTAINER_ENV=[
  ['AI_SERVICE_KEY','GREENPLUS_AI_SERVICE_KEY'],
@@ -69,7 +69,7 @@ export function startExtras(){const env=localServiceEnv();retireLegacyServices([
 
 const fullArgs=[...labArgs,'-f',resolve(lab,'compose.full-schema.yaml'),'--profile','full-schema'];
 export const canonicalArgs=[...fullArgs,'-f',resolve(lab,'compose.canonical.yaml'),'--profile','canonical','--profile','identity'];
-export const aiArgs=['compose','--project-name','greenplus-services','--env-file','.env.local','-f','docker-compose.ai.yml'];
+export const aiArgs=['compose','--project-name','greenplus-services','--env-file','.env','-f','docker-compose.ai.yml'];
 const baseStages=[
  ['catalog-db','shared-db','enterprise-a-db','enterprise-b-db','full-shared-db','full-enterprise-a-db','full-enterprise-b-db'],
  ['catalog-rest','shared-rest','enterprise-a-rest','enterprise-b-rest'],
@@ -116,11 +116,11 @@ export async function startExisting({runDocker=docker,withAI=aiConfigured(),with
  }
  console.log('[GreenPlus] Existing Docker services running (no further build, pull or migration).');
 }
-export function prepareAI(){if(!aiConfigured())throw Error('AI Docker not configured; check .env.local');retireLegacyServices(['ai-assist']);docker([...aiArgs,'up','-d','--build','ai-assist'],{env:aiComposeEnvironment()});}
-export function startAI(){if(!aiConfigured())throw Error('AI Docker not configured; check .env.local and run npm run update.');docker([...aiArgs,'start','ai-assist'],{env:aiComposeEnvironment(),timeout:90000});}
+export function prepareAI(){if(!aiConfigured())throw Error('AI Docker not configured; check .env');retireLegacyServices(['ai-assist']);docker([...aiArgs,'up','-d','--build','ai-assist'],{env:aiComposeEnvironment()});}
+export function startAI(){if(!aiConfigured())throw Error('AI Docker not configured; check .env and run npm run update.');docker([...aiArgs,'start','ai-assist'],{env:aiComposeEnvironment(),timeout:90000});}
 export function ensureAI({runDocker=docker,prepare=prepareAI,environment=aiComposeEnvironment()}={}){
  const key=environment.GREENPLUS_AI_SERVICE_KEY;
- if(!key||Buffer.byteLength(key)<32||environment.GREENPLUS_AI_RUNTIME==='serverless')throw Error('AI Docker not configured; set GREENPLUS_AI_SERVICE_KEY in .env.local.');
+ if(!key||Buffer.byteLength(key)<32||environment.GREENPLUS_AI_RUNTIME==='serverless')throw Error('AI Docker not configured; set GREENPLUS_AI_SERVICE_KEY in .env.');
  const capture={encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:30000};
  const composeOptions={...capture,env:environment};
  const lines=String(runDocker([...aiArgs,'ps','--all','--format','json','ai-assist'],composeOptions)??'').trim();

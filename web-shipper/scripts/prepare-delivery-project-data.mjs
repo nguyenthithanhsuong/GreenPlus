@@ -2,12 +2,12 @@
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {parseEnv} from 'node:util';
+import {readRootEnv} from '../../scripts/lib/root-env.mjs';
 import {hashPassword,verifyPassword} from '../../packages/supabase-shared/src/identity-crypto.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const args=new Set(process.argv.slice(2));
 if(!args.has('--local')||[...args].some(x=>!['--local','--apply'].includes(x))||process.env.CI==='true'||process.env.NODE_ENV==='production'||process.env.VERCEL==='1')throw Error('Use --local [--apply] only in local development');
-const env=parseEnv(readFileSync(resolve(root,'web-shipper/.env.local'),'utf8'));
+const env=readRootEnv(root);
 const api=new URL(env.SUPABASE_URL||env.NEXT_PUBLIC_SUPABASE_URL);
 if(api.href!=='http://127.0.0.1:54321/')throw Error('Refusing any database other than the known loopback Supabase');
 const driver=resolve(root,'.cache/multi-store-tools/node_modules/pg/lib/index.js');
@@ -19,7 +19,7 @@ const sid='f3000000-0000-4000-8000-000000000001';
 const id=(family,n)=>`${family}0000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const userId=n=>id('f310',n+1);
 const ident=s=>{if(!/^[a-z][a-z0-9_]*$/.test(s))throw Error('Invalid identifier');return '"'+s+'"';};
-const db=new pg.Client({host:'127.0.0.1',port:54322,database:'postgres',user:'postgres',password:process.env.GREENPLUS_LOCAL_DB_PASSWORD||'postgres',connectionTimeoutMillis:5000,query_timeout:60000,application_name:'greenplus-shipper-project-data-v1'});
+const db=new pg.Client({host:'127.0.0.1',port:54322,database:'postgres',user:'postgres',password:env.GREENPLUS_LOCAL_DB_PASSWORD||'postgres',connectionTimeoutMillis:5000,query_timeout:60000,application_name:'greenplus-shipper-project-data-v1'});
 const one=async(sql,params)=>(await db.query(sql,params)).rows[0];
 const establishedAt=new Date(Date.now()-3*86400000).toISOString();
 const insert=async(table,row)=>{if(['users','stores','products','suppliers','carts'].includes(table))row={created_at:establishedAt,...row};const keys=Object.keys(row);await db.query(`INSERT INTO public.${ident(table)} (${keys.map(ident).join(',')}) VALUES (${keys.map((_,i)=>'$'+(i+1)).join(',')})`,Object.values(row));};
@@ -36,7 +36,7 @@ try{
   if(manifest.version!==data.version||manifest.storeId!==sid)throw Error('Dataset identity mismatch');
   const current=await summary();await db.query('ROLLBACK');console.log(JSON.stringify({mode:'already-present',message:'Preserved current data, including manual delivery progress',...current}));
  }else{
-  const password=process.env.GREENPLUS_PROJECT_PASSWORD;
+  const password=env.GREENPLUS_PROJECT_PASSWORD;
   if(!password||password.length<12||password.length>128||!/[A-Z]/.test(password)||!/[a-z]/.test(password)||!/[0-9]/.test(password)||!/[\W_]/.test(password))throw Error('Set GREENPLUS_PROJECT_PASSWORD: 12–128 characters, upper/lower/digit/symbol');
   const hash=await hashPassword(password);if(!await verifyPassword(password,hash))throw Error('Password hash verification failed');
   const roles=(await db.query('SELECT * FROM public.roles')).rows;

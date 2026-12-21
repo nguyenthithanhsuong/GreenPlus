@@ -11,7 +11,7 @@ function fixture({rootKey=KEY,dockerKey=KEY, legacyKey=STALE_KEY} = {}) {
   const dir=mkdtempSync(resolve(tmpdir(),'greenplus-env-gateway-'));
   for (const app of ['web-admin', 'web-client', 'web-shipper']) mkdirSync(resolve(dir, app));
   mkdirSync(resolve(dir, 'docker/three-tier'), {recursive:true});
-  if (rootKey !== null) writeFileSync(resolve(dir, '.env.local'), `GREENPLUS_DOCKER_GATEWAY_KEY=${rootKey}\nGREENPLUS_AI_SERVICE_URL=http://127.0.0.1:8100\n`);
+  if (rootKey !== null) writeFileSync(resolve(dir, '.env'), `GREENPLUS_DOCKER_GATEWAY_KEY=${rootKey}\nGREENPLUS_AI_SERVICE_URL=http://127.0.0.1:8100\n`);
   if (dockerKey !== null) writeFileSync(resolve(dir, 'docker/three-tier/.env'), `DEMO_GATEWAY_KEY=${dockerKey}\n`);
   writeFileSync(resolve(dir, 'web-admin/.env.local'), `GREENPLUS_DOCKER_GATEWAY_KEY=${legacyKey}\nAUTH_HANDOFF_SECRET=${'a'.repeat(64)}\n`);
   return dir;
@@ -23,9 +23,9 @@ test('a stale workspace gateway key is archived only when root matches Docker ga
     const before=planUnification(dir);
     assert.deepEqual(before.conflicts, []);
     assert.deepEqual(before.obsoleteGatewayCopies, ['web-admin/.env.local']);
-    assert.equal(readFileSync(resolve(dir,'.env.local'),'utf8').includes(KEY),true);
+    assert.equal(readFileSync(resolve(dir,'.env'),'utf8').includes(KEY),true);
     assert.deepEqual(applyUnification(dir), {moved:1, added:1});
-    const root=readAssignments(readFileSync(resolve(dir,'.env.local'),'utf8'),'.env.local');
+    const root=readAssignments(readFileSync(resolve(dir,'.env'),'utf8'),'.env');
     assert.equal(root.get('GREENPLUS_DOCKER_GATEWAY_KEY').value,KEY);
     assert.equal(root.get('AUTH_HANDOFF_SECRET').value,'a'.repeat(64));
     assert.equal(existsSync(resolve(dir,'web-admin/.env.local')),false);
@@ -61,7 +61,7 @@ test('missing Docker gateway source or root key never auto-resolves secret confl
 test('other conflicting secrets still block as before',()=>{
   const dir=fixture();
   try {
-    writeFileSync(resolve(dir,'.env.local'), `GREENPLUS_DOCKER_GATEWAY_KEY=${KEY}\nAUTH_HANDOFF_SECRET=${'b'.repeat(64)}\n`);
+    writeFileSync(resolve(dir,'.env'), `GREENPLUS_DOCKER_GATEWAY_KEY=${KEY}\nAUTH_HANDOFF_SECRET=${'b'.repeat(64)}\n`);
     assert.deepEqual(planUnification(dir).conflicts,['AUTH_HANDOFF_SECRET']);
     assert.throws(()=>applyUnification(dir),/Conflicting key names/);
   } finally { rmSync(dir,{recursive:true,force:true}); }

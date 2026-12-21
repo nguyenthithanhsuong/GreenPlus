@@ -254,8 +254,8 @@ flowchart LR
 | Nhóm / Tên biến | Phạm vi | D1 (Local Online) | D2 (Local Docker) | D3 (Vercel Online) | D4 (Vercel + Docker Bridge) | Ghi chú |
 |---|---|---|---|---|---|---|
 | `GREENPLUS_DOCKER` | Server (`true`/`false`) | `false` | `true` | `false` | `true` | Cổng công tắc chọn backend tại runtime |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Portal env (`.env`, `.env.local`, Vercel) | Bắt buộc | Vẫn giữ (chặn sử dụng dữ liệu bởi `assertSupabaseOnlineBackend`) | Bắt buộc | Giữ cấu hình nếu cần, bị chặn truy cập business | Không dùng chung dữ liệu giữa hai chế độ |
-| `GREENPLUS_CANONICAL_GATEWAY_URL`, `GREENPLUS_CANONICAL_GATEWAY_KEY`, `GREENPLUS_CANONICAL_IDENTITY_KEY` | Server-only (`.env.local`, `docker/three-tier/.env`, Vercel Server Env) | Không dùng | Tự bơm bởi `docker-dev.mjs` (`http://127.0.0.1:4200`) | Không dùng | Bắt buộc HTTPS trỏ `<tunnel>/gateway` | Vercel D4 cấm URL loopback/HTTP (`canonicalGatewayBase` fail-closed) |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Portal env (root .env, Vercel) | Bắt buộc | Vẫn giữ (chặn sử dụng dữ liệu bởi `assertSupabaseOnlineBackend`) | Bắt buộc | Giữ cấu hình nếu cần, bị chặn truy cập business | Không dùng chung dữ liệu giữa hai chế độ |
+| `GREENPLUS_CANONICAL_GATEWAY_URL`, `GREENPLUS_CANONICAL_GATEWAY_KEY`, `GREENPLUS_CANONICAL_IDENTITY_KEY` | Server-only (root .env, `docker/three-tier/.env`, Vercel Server Env) | Không dùng | Tự bơm bởi `docker-dev.mjs` (`http://127.0.0.1:4200`) | Không dùng | Bắt buộc HTTPS trỏ `<tunnel>/gateway` | Vercel D4 cấm URL loopback/HTTP (`canonicalGatewayBase` fail-closed) |
 | `GREENPLUS_BRIDGE_TOKEN` | Server-only (D4 Bridge & Vercel Server Env) | Không dùng | Không dùng | Không dùng | Bắt buộc (64-char hex, header `x-greenplus-bridge-token`) | Khớp giữa `docker/three-tier/remote-bridge.example.env` và Vercel D4 |
 | `GREENPLUS_PROVISIONER_URL` | Web Admin server-only | Không dùng | Mặc định `http://127.0.0.1:4210/v1/provision` | Không dùng | Bắt buộc HTTPS `<tunnel>/orchestrator/v1/provision` | Tạo Pro/Enterprise qua Orchestrator |
 | `GREENPLUS_STORAGE_INTERNAL_URL`, `GREENPLUS_STORAGE_PUBLIC_ORIGIN`, `GREENPLUS_STORAGE_HTTP_KEY`, `GREENPLUS_STORAGE_ALLOWED_ORIGINS` | Server (`_KEY`, `_INTERNAL_URL`), Browser-safe (`_PUBLIC_ORIGIN`) | Không dùng | Bơm tự động (`127.0.0.1:8340` / `localhost:8340`) | Không dùng | `<tunnel>/storage` (HTTPS) + `ALLOWED_ORIGINS` chứa URL Vercel | Không bao giờ gửi `_HTTP_KEY` ra trình duyệt |
@@ -348,3 +348,7 @@ node tests/e2e/admin-docker-probe.mjs enterprise
 
 - Kiểm tra tự động bằng PowerShell (`Test-Path` cho mọi đường dẫn tương đối và đối chiếu script trong [package.json](file:///f:/2026-2027/GreenPlus/GreenPlus/package.json)): **0 đường dẫn sai / thiếu** (ghi nhận chi tiết kết quả chạy tại bước xác minh cuối cùng và trong `CUTOVER_PROGRESS.md`).
 - Tất cả cổng (`3000`, `3001`, `3002`, `4200`, `4210`, `4280`, `8100`, `8333`, `8340`, `5055`, `54323`, `4100`), tên bảng/RPC, và UUID demo đã được đối chiếu trực tiếp từ mã nguồn và PostgreSQL thực tế trong phiên này.
+
+
+### Shared environment policy (2026-12-21)
+Root app config: .env only; scripts/lib/root-env.mjs reads it with process env priority, scripts/unify-web-env.mjs plans/archives legacy copies, npm run env:check / npm run env:merge. Generated Docker database secrets in docker/three-tier/.env remain independent. See docs/ENV_CONFIGURATION.md.

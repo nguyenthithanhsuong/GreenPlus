@@ -3,6 +3,22 @@
 **Ngày cập nhật**: 2026-12-20
 **Trạng thái tổng thể hiện tại: NO GO / CHƯA FULL CUTOVER VERIFIED.** Các PASS bên dưới trước checkpoint này là lịch sử, không phải bằng chứng revision hiện tại.
 
+## Environment consolidation — 2026-12-21 (source ZIP candidate)
+
+- All four portal configs, host launcher, AI Docker, web Compose, gateway writer,
+  direct Shipper fixture and prewarm now share root .env; OS/CI/Vercel env wins.
+- Added strict opt-in env migration dry-run / apply, identical duplicate cleanup,
+  backup/rollback, conflict and unsafe public alias checks. Generated Docker
+  credentials and DB volumes unchanged. Added explicit Compose feature env allowlists.
+- Static inventory: 207 variable names with source paths, no values. Source-level
+  verification: 15 sequential Node test files, 86 assertions passed; 4 Next config
+  development imports via Node passed (not a Next build); CI static, security audit
+  (0 critical / 21 advisory) and immutable 34 migration gate passed.
+- Actual user .env values unavailable, no Docker daemon or node_modules. Real Windows
+  merge/portal start, Compose runtime, full Next build, D1–D4 and device checks remain
+  NOT TESTED; no acceptance cells promoted. Next owner step: npm run env:check,
+  resolve conflicts locally, npm run env:merge, npm run dev and smoke both providers.
+
 ## ZIP-only continuation — 2026-12-20 (migration 0034)
 
 - Based on owner's latest source ZIP with 0032/0033 and reported passing PG17 fixture; working copy has no Git metadata, Docker or installed workspace dependencies.
@@ -18,7 +34,7 @@
 - The initial four-way TypeScript run exhausted its 110-second outer budget while competing with the cold PostgreSQL fixture. It supplied no complete typecheck verdict. Rerun cached affected workspaces sequentially or in pairs after the current implementation.
 - `node tests/e2e/cutover-postgres-fixture.mjs` then exited 0 through 0033 in all three layouts. The assignment fixture verified that only one concurrent writer could take the fifth slot, a replacement required the expected current assignee, old GPS was fenced, foreign staff/off-duty Shipper were denied, and delivery start consumed reserved stock once without reducing saleable stock again. Promotion approval rejected foreign managers, zero stock and windows beyond expiry, and concurrent identical decisions produced one promotion and one audit record.
 - The Manager workspace typecheck exited 0 with the new assignment and delivery handlers. The first combined contract run found an assertion that still inspected the retired inline Canonical assignment guard. The test now checks the shared SQL guard, signed tenant arguments, conflict mapping and extra permission on a combined assignment/status request.
-- A bounded synthetic High chat call through `.env.local` reached the configured model with HTTP 200 and returned `hybrid_rag_llm`, exact approved source text and no degradation. A preceding attempt degraded before HTTP. The separate FastAPI Docker probe exited 1 without producing a model result. The successful Node probe used synthetic public FAQ text and made no portal/database writes. Reproduce with `node --env-file=.env.local tests/e2e/ai-live-model-probe.mjs --allow-live-synthetic`.
+- A bounded synthetic High chat call through `.env.local` reached the configured model with HTTP 200 and returned `hybrid_rag_llm`, exact approved source text and no degradation. A preceding attempt degraded before HTTP. The separate FastAPI Docker probe exited 1 without producing a model result. The successful Node probe used synthetic public FAQ text and made no portal/database writes. Reproduce on current config with `node --env-file=.env tests/e2e/ai-live-model-probe.mjs --allow-live-synthetic`.
 - Runtime work includes one dispatch/active-delivery watch, bounded best-effort GPS stop on route exit and explicit stop before profile sign-out. Still open are server expiry/physical retention, central identity revocation at read time, actual phone and two authenticated sessions for both providers, scheduled lease/retry and complaint recovery, and other release gates. No live release cells promoted.
 
 ## Active checkpoint — 2026-12-20 — resume after usage interruption

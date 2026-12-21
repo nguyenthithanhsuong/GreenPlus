@@ -26,10 +26,10 @@ export function resolveWebTargets(target = 'all') {
   throw new Error(`Invalid target "${target}". Use admin, manager, shipper, client, or all.`);
 }
 
-/** Build Compose CLI arguments with existing root `.env` / `.env.local` files. */
+/** Build Compose CLI arguments with the single root `.env` file. */
 export function buildComposeArgs({ projectRoot = root, exists = existsSync, provider = 'supabase-online' } = {}) {
   const args = ['compose'];
-  for (const envFile of ['.env', '.env.local']) {
+  for (const envFile of ['.env']) {
     const full = resolve(projectRoot, envFile);
     if (exists(full)) args.push('--env-file', envFile);
   }

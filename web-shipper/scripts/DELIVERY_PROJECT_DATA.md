@@ -22,7 +22,7 @@ Trên máy khác, cache này không có trong Git. Nếu cần dùng script, chu
 npm install --prefix .cache/multi-store-tools --no-save --ignore-scripts pg@8.23.1
 ```
 
-Lệnh trên chỉ chuẩn bị công cụ `pg` cho script, không cài dependency vào các ứng dụng. Cần có `web-shipper/.env.local` của máy đó và Supabase local đúng cổng/schema trước khi chạy. Không sao chép `.env.local` hoặc thư mục `artifacts/shipper-project-data/` của người khác. Git chỉ cung cấp định nghĩa/script, không chuyển dữ liệu PostgreSQL đã nhập trên máy tác giả. Đây là hướng dẫn cho người cần tái lập; không tự chạy script khi kéo code về.
+Lệnh trên chỉ chuẩn bị công cụ `pg` cho script, không cài dependency vào các ứng dụng. Cần có `.env` của máy đó và Supabase local đúng cổng/schema trước khi chạy. Không sao chép `.env` hoặc thư mục `artifacts/shipper-project-data/` của người khác. Git chỉ cung cấp định nghĩa/script, không chuyển dữ liệu PostgreSQL đã nhập trên máy tác giả. Đây là hướng dẫn cho người cần tái lập; không tự chạy script khi kéo code về.
 
 Đặt biến môi trường `GREENPLUS_PROJECT_PASSWORD` trước khi chạy (12–128 ký tự, có chữ hoa, chữ thường, số và ký hiệu). Có thể dùng cùng mật khẩu tài khoản local đã được người dùng chọn; không đưa mật khẩu vào lệnh lưu lịch sử hoặc commit.
 

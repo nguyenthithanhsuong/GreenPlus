@@ -100,7 +100,7 @@ export function canonicalDockerUpdateSteps(){
   ];
 }
 
-function runStep({ script, args }, index, total, local = false) {
+function runStep({ script, args }, index, total, local = false, env = rootEnv()) {
   console.log(`[GreenPlus] Update ${index + 1}/${total}: ${script} ${args.join(' ')}`);
   if (script === 'scripts/three-tier-docker.mjs' || script === 'scripts/three-tier-full-schema.mjs') {
     // Check before Docker bootstrap generates any local secrets or changes volumes.
@@ -111,7 +111,7 @@ function runStep({ script, args }, index, total, local = false) {
   const timeout = script === 'scripts/three-tier-canonical.mjs' ? 1800000 : (script === 'scripts/three-tier-docker.mjs' && args[0] === 'up') || (script === 'scripts/three-tier-full-schema.mjs' && !args.includes('--check')) ? 1500000 : 240000;
   const result = spawnSync(process.execPath, [resolve(projectRoot, script), ...args], {
     cwd: projectRoot, stdio: 'inherit', timeout, windowsHide: true,
-    env: local ? {...process.env,GREENPLUS_DEV_SUPABASE_REMOTE_CHECK:"off",GREENPLUS_DEV_SUPABASE_STORAGE_LIVE:"false"} : process.env,
+    env: local ? {...env,GREENPLUS_DEV_SUPABASE_REMOTE_CHECK:"off",GREENPLUS_DEV_SUPABASE_STORAGE_LIVE:"false"} : env,
   });
   if (result.error || result.status !== 0)
     throw Error(`${script} ${args.join(' ')} failed: ${result.error?.message || `exit ${result.status}`}. No Docker volumes were removed.`);
