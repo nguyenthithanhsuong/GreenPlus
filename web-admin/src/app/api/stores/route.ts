@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { logger } from "@/lib/logger";
@@ -18,7 +19,7 @@ import {
   resolveSelectedStoreAddress,
 } from "../../../../../packages/location/index.mjs";
 
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   logger.info("List stores attempt");
 
   try {
@@ -58,7 +59,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   try {
     const actor = await portalActor(request);
     if (actor.role !== "admin")
@@ -281,3 +282,8 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

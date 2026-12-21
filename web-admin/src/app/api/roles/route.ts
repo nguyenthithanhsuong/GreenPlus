@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { portalActor } from "../../../../backend/core/manager-scope";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
@@ -5,7 +6,7 @@ import { roleManagementFacade } from "../../../../backend/modules/roles/facades/
 import { syncCanonicalControl } from "../../../../backend/core/canonical-control-sync";
 import { logger } from "@/lib/logger";
 
-export const GET = withSentry(async (request: Request) => {
+const handlerGET = withSentry(async (request: Request) => {
   const actor = await portalActor(request);
   logger.info("List roles attempt");
 
@@ -29,7 +30,7 @@ export const GET = withSentry(async (request: Request) => {
   );
 });
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const actor = await portalActor(request);
   if (actor.role !== "admin")
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -69,3 +70,8 @@ export const POST = withSentry(async (request: Request) => {
     status: 201,
   });
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

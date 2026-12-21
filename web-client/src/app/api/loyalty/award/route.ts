@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { requireCustomerIdentity } from "../../../../../backend/core/request-auth";
 import { resolveStoreContext } from "../../../../../backend/core/store-context";
 import { withSentry } from "@/lib/with-sentry";
@@ -10,7 +11,7 @@ type AwardBody = {
   order_id?: string;
 };
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const identity=await requireCustomerIdentity(request);
   const body = (await request.json()) as AwardBody;
 
@@ -25,3 +26,7 @@ export const POST = withSentry(async (request: Request) => {
 
   return NextResponse.json(result, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

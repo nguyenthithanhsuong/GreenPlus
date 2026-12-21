@@ -1,7 +1,8 @@
+import { withProviderRead } from "../../../packages/supabase-shared/src/control-plane.mjs";
 import { redirect } from "next/navigation";
 import { requireShipper, ShipperError } from "./shipper-auth";
 
-export async function requireShipperPage(): Promise<void> {
+async function checkPageSession(): Promise<void> {
   try {
     await requireShipper();
   } catch (error) {
@@ -10,4 +11,8 @@ export async function requireShipperPage(): Promise<void> {
     }
     throw error;
   }
+}
+
+export async function requireShipperPage(): Promise<void> {
+  await withProviderRead(checkPageSession);
 }

@@ -1,10 +1,11 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { requireAiActor } from "../../../../../backend/modules/ai-assist/actor";
 import { aiDb, resultOrFail } from "../../../../../backend/modules/ai-assist/db";
 import { aiErrorResponse } from "../../../../../backend/modules/ai-assist/errors";
 
 export const runtime = "nodejs";
 
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   try {
     const storeId = new URL(request.url).searchParams.get("storeId");
     const actor = await requireAiActor(request, "promotion.decide", storeId);
@@ -34,3 +35,7 @@ export async function GET(request: Request) {
     return aiErrorResponse(error);
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

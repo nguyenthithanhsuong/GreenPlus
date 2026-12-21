@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
@@ -10,7 +11,7 @@ import { getSupabaseServer } from "../../../../../backend/core/supabase";
 
 type Attempt = { reference: string; amount: number; provider: "momo" | "vnpay"; status: string; expires_at?: string };
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   try {
     if (Number(request.headers.get("content-length") ?? "0") > 4096) {
       return NextResponse.json({ error: "Yêu cầu quá lớn" }, { status: 413 });
@@ -57,3 +58,7 @@ export const POST = withSentry(async (request: Request) => {
     throw error;
   }
 });
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

@@ -1,10 +1,11 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { storageFor } from "../../../../../../packages/supabase-shared/src/storage-provider.mjs";
 import { requireAiActor } from "../../../../../backend/modules/ai-assist/actor";
 import { aiErrorResponse, checkOrigin, AiError } from "../../../../../backend/modules/ai-assist/errors";
 import { aiDb, resultOrFail } from "../../../../../backend/modules/ai-assist/db";
 import { validUuid } from "../../../../../../packages/ai-core/policy.mjs";
 export const runtime = "nodejs";
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   try {
     const actor = await requireAiActor(request, "promotion.read", new URL(request.url).searchParams.get("storeId"));
     const { data, error } = await aiDb().from("promotions")
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request:Request){
+async function handlerPOST(request:Request){
  try{
   checkOrigin(request);
   const body=await request.json() as {storeId?:string;productId?:string;batchId?:string;discount?:number;startAt?:string;endAt?:string;imageUrl?:string};
@@ -46,3 +47,8 @@ export async function POST(request:Request){
   return Response.json(created,{status:201});
  }catch(error){return aiErrorResponse(error);}
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

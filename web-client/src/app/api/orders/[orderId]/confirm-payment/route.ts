@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { orderFacade } from "../../../../../../backend/modules/orders/facades/order.facade";
@@ -20,7 +21,7 @@ type ConfirmPaymentBody = {
   storeId?: string;
 };
 
-export const PUT = withSentry(async (request: Request, context: Context) => {
+const handlerPUT = withSentry(async (request: Request, context: Context) => {
   const identity = await requireCustomerIdentity(request);
   const { orderId } = await context.params;
 
@@ -57,3 +58,7 @@ export const PUT = withSentry(async (request: Request, context: Context) => {
 
   return NextResponse.json(result, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const PUT = withProviderRoute(handlerPUT);

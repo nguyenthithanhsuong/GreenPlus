@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { requireShipper, shipperApiError } from "../../../server/shipper-auth";
 import {
@@ -6,7 +7,7 @@ import {
 } from "../../../../../packages/location/index.mjs";
 
 export const runtime = "nodejs";
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   try {
     await requireShipper();
     const q = new URL(request.url).searchParams.get("q") ?? "";
@@ -35,3 +36,7 @@ export async function GET(request: Request) {
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

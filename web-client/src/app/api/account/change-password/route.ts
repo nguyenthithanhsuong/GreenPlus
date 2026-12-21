@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { authFacade } from "../../../../../backend/modules/customer-auth/facades/auth.facade";
@@ -7,7 +8,7 @@ import {
 } from "../../../../../backend/core/request-auth";
 import { logger } from "@/lib/logger";
 
-export const PUT = withSentry(async (request: Request) => {
+const handlerPUT = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   const body = (await request.json()) as {
     userId?: string;
@@ -35,3 +36,7 @@ export const PUT = withSentry(async (request: Request) => {
 
   return NextResponse.json(data, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const PUT = withProviderRoute(handlerPUT);

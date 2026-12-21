@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { resolveTenantScope } from "../../../../../backend/core/tenant-request";
 import { createServiceRoleSupabaseClient } from "../../../../../backend/core/supabase";
@@ -22,7 +23,7 @@ const count = async (
   if (result.error) throw new Error(`Failed ${table} count`);
   return result.count ?? 0;
 };
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   try {
     // A null tenant scope is reserved for an authenticated platform admin.
     const scope = await resolveTenantScope(request);
@@ -297,3 +298,7 @@ export async function GET(request: Request) {
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

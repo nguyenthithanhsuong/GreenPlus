@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { databaseReady } from "../../../../../../packages/supabase-shared/src/readiness.mjs";
@@ -15,6 +16,7 @@ async function authorized(request: Request) {
 }
 
 export async function GET(request: Request) {
+  return withProviderRoute(async(request: Request) => {
   try {
     if (!(await authorized(request))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     const provider = selectBackend();
@@ -23,9 +25,11 @@ export async function GET(request: Request) {
       provider, ready, checkedAt: new Date().toISOString(),
     }, { status: ready ? 200 : 503, headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { const status=error instanceof AppError ? error.statusCode : 503; return NextResponse.json({ error: status === 401 ? "Phiên đăng nhập không hợp lệ" : status === 403 ? "Không có quyền" : "Không kiểm tra được kết nối Docker" }, { status }); }
+  })(request);
 }
 
 export async function POST(request: Request) {
+  return withProviderRoute(async(request: Request) => {
   try {
     if (process.env.GREENPLUS_TENANCY_DEMO !== "true" || selectBackend() !== "supabase-online")
       return NextResponse.json({ error: "Catalog lab is disabled" }, { status: 404 });
@@ -58,4 +62,7 @@ export async function POST(request: Request) {
     });
     return response;
   } catch (error) { const status=error instanceof AppError ? error.statusCode : 503; return NextResponse.json({ error: status === 401 ? "Phiên đăng nhập không hợp lệ" : status === 403 ? "Không có quyền" : "Không thể cập nhật chế độ Catalog demo" }, { status }); }
+  })(request);
 }
+
+export const dynamic = "force-dynamic";

@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { logger } from "../../../../lib/logger";
 import { NextResponse } from "next/server";
 import {
@@ -6,7 +7,7 @@ import {
 } from "../../../../server/shipper-auth";
 import { listShipperDeliveries } from "../../../../server/shipper-deliveries";
 export const runtime = "nodejs";
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   try {
     const user = await requireShipper();
     const items = await listShipperDeliveries(user, request);
@@ -26,3 +27,7 @@ export async function GET(request: Request) {
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

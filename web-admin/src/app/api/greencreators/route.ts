@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AppError } from "../../../../backend/core/errors";
@@ -40,7 +41,7 @@ function ensureAdminOrManager(role: string): void {
   throw new AppError("Forbidden", 403);
 }
 
-export const GET = withSentry(async () => {
+const handlerGET = withSentry(async () => {
   logger.info("List GreenCreator posts attempt");
 
   const start = Date.now();
@@ -73,7 +74,7 @@ export const GET = withSentry(async () => {
   );
 });
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const accessToken = readAccessToken(request);
 
   if (!accessToken) {
@@ -110,3 +111,8 @@ export const POST = withSentry(async (request: Request) => {
 
   return NextResponse.json(created, { status: 201 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

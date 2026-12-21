@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { portalActor, managerStoreIds } from "../../../../backend/core/manager-scope";
 import { createServiceRoleSupabaseClient } from "../../../../backend/core/supabase";
@@ -17,7 +18,7 @@ function redact(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   return Object.fromEntries(Object.entries(value).filter(([key]) => allowedFields.has(key)));
 }
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   try {
     const actor = await portalActor(request);
     if (!(await hasPermissionForUser(actor.id, "audit.read"))) {
@@ -157,3 +158,5 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Không có quyền hoặc không thể xác minh phiên" }, { status: 403, headers });
   }
 }
+
+export const GET = withProviderRoute(handlerGET);

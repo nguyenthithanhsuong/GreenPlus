@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import {
   requireShipper,
@@ -12,7 +13,7 @@ export const runtime = "nodejs";
 
 // Development-only best-effort throttle, in-process only. Never use public demo routing for production.
 const requestTimes = new Map<string, number[]>();
-export async function POST(
+async function handlerPOST(
   request: Request,
   ctx: { params: Promise<{ orderId: string }> },
 ) {
@@ -104,3 +105,7 @@ export async function POST(
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

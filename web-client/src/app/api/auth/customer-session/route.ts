@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { canUseClientPortal } from "../../../../../../packages/supabase-shared/src/client-portal-policy.mjs";
 import { requireCustomerIdentity } from "../../../../../backend/core/request-auth";
 import { identityDb as supabaseServer } from "../../../../../backend/core/identity-db";
@@ -6,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 /** Status API for login-screen navigation. Never trust persisted localStorage as a session. */
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   let id: string;
   try { id = (await requireCustomerIdentity(request)).userId; }
   catch (error) { return Response.json({ authenticated: false }, { status: error instanceof AppError && error.statusCode === 500 ? 503 : 401, headers }); }
@@ -19,3 +20,5 @@ export async function GET(request: Request) {
     return Response.json({ authenticated:true, userId:id, role }, { headers });
   } catch { return Response.json({ authenticated:false }, { status:503, headers }); }
 }
+
+export const GET = withProviderRoute(handlerGET);

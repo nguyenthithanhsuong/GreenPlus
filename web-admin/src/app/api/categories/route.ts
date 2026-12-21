@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { canonicalCatalogRoute } from "../../../../../packages/supabase-shared/src/canonical-catalog.mjs";
 import { businessResponse } from "../../../../../packages/supabase-shared/src/business-api.mjs";
@@ -53,12 +54,17 @@ async function dockerCatalog(request: Request) {
   }
 }
 
-export async function GET(request: Request, context: { params: Promise<Record<string, string>> }) {
+async function handlerGET(request: Request, context: { params: Promise<Record<string, string>> }) {
   if (selectBackend() === "docker-multitenant") return dockerCatalog(request);
   return legacyGET(request, context);
 }
 
-export async function POST(request: Request, context: { params: Promise<Record<string, string>> }) {
+async function handlerPOST(request: Request, context: { params: Promise<Record<string, string>> }) {
   if (selectBackend() === "docker-multitenant") return dockerCatalog(request);
   return legacyPOST(request, context);
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

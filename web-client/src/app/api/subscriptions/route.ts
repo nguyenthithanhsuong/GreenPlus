@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import {AppError} from "../../../../backend/core/errors";
@@ -22,7 +23,7 @@ type SubscriptionBody = {
   subscription_id?: string;
 };
 
-export const GET = withSentry(async (request: Request) => {
+const handlerGET = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   const start = Date.now();
   let userId = "";
@@ -75,7 +76,7 @@ export const GET = withSentry(async (request: Request) => {
   }
 });
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   const start = Date.now();
 
@@ -135,7 +136,7 @@ export const POST = withSentry(async (request: Request) => {
   }
 });
 
-export const DELETE = withSentry(async (request: Request) => {
+const handlerDELETE = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   const start = Date.now();
 
@@ -193,7 +194,7 @@ export const DELETE = withSentry(async (request: Request) => {
   }
 });
 
-export const PATCH = withSentry(async (request: Request) => {
+const handlerPATCH = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   const start = Date.now();
 
@@ -262,3 +263,10 @@ export const PATCH = withSentry(async (request: Request) => {
     throw error;
   }
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);
+export const DELETE = withProviderRoute(handlerDELETE);
+export const PATCH = withProviderRoute(handlerPATCH);

@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AppError } from "../../../../../backend/core/errors";
@@ -10,7 +11,7 @@ type Context = {
   }>;
 };
 
-export const PUT = withSentry(async (request: Request, context: unknown) => {
+const handlerPUT = withSentry(async (request: Request, context: unknown) => {
   const start = Date.now();
   const { batchId } = await (context as Context).params;
 
@@ -67,7 +68,7 @@ export const PUT = withSentry(async (request: Request, context: unknown) => {
   }
 });
 
-export const PATCH = withSentry(async (request: Request, context: unknown) => {
+const handlerPATCH = withSentry(async (request: Request, context: unknown) => {
   const start = Date.now();
   const { batchId } = await (context as Context).params;
 
@@ -114,7 +115,7 @@ export const PATCH = withSentry(async (request: Request, context: unknown) => {
   }
 });
 
-export const DELETE = withSentry(async (request: Request, context: unknown) => {
+const handlerDELETE = withSentry(async (request: Request, context: unknown) => {
   const start = Date.now();
   const { batchId } = await (context as Context).params;
 
@@ -151,3 +152,9 @@ export const DELETE = withSentry(async (request: Request, context: unknown) => {
     throw error;
   }
 });
+
+export const dynamic = "force-dynamic";
+
+export const PUT = withProviderRoute(handlerPUT);
+export const PATCH = withProviderRoute(handlerPATCH);
+export const DELETE = withProviderRoute(handlerDELETE);

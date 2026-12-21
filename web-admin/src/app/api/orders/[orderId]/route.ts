@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AppError, toErrorMessage } from "../../../../../backend/core/errors";
@@ -133,12 +134,17 @@ async function handlePATCH(request: Request, context: Context) {
 const onlineGET = withSentry(handleGET);
 const onlinePATCH = withSentry(handlePATCH);
 
-export const GET = (request: Request, context: Context) =>
+const handlerGET = (request: Request, context: Context) =>
   selectBackend() === "docker-multitenant"
     ? handleGET(request, context)
     : onlineGET(request, context);
 
-export const PATCH = (request: Request, context: Context) =>
+const handlerPATCH = (request: Request, context: Context) =>
   selectBackend() === "docker-multitenant"
     ? handlePATCH(request, context)
     : onlinePATCH(request, context);
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const PATCH = withProviderRoute(handlerPATCH);

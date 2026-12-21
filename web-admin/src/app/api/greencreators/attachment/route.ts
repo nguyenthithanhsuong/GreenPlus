@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 
 import { NextResponse } from "next/server";
@@ -33,7 +34,7 @@ function ensureAdminOrManager(role: string): void {
   throw new AppError("Forbidden", 403);
 }
 
-export const POST = withSentry(async (request) => {
+const handlerPOST = withSentry(async (request) => {
   const accessToken = readAccessToken(request);
 
   if (!accessToken) {
@@ -106,3 +107,7 @@ export const POST = withSentry(async (request) => {
     { status: 201 },
   );
 });
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

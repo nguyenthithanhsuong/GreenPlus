@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { storageFor, dockerSignedUploadUrl } from "../../../../../../packages/supabase-shared/src/storage-provider.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
@@ -30,7 +31,7 @@ function readAccessToken(request: Request): string {
   return match ? decodeURIComponent(match[1]).trim() : "";
 }
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const accessToken = readAccessToken(request);
   const verifiedUser = accessToken
     ? await new AuthService().verifySession(accessToken)
@@ -114,3 +115,7 @@ export const POST = withSentry(async (request: Request) => {
     { status: 200 },
   );
 });
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

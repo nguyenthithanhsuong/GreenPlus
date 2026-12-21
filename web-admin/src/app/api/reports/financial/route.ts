@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { supabaseServer } from "../../../../../backend/core/supabase";
@@ -69,7 +70,7 @@ const emptyTrend = (): MonthlyTrend[] =>
     profit: 0,
   }));
 
-export const GET = withSentry(async () => {
+const handlerGET = withSentry(async () => {
   logger.info("Get financial report attempt");
 
   const start = Date.now();
@@ -223,3 +224,7 @@ export const GET = withSentry(async () => {
     { status: 200 },
   );
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

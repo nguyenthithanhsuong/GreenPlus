@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { storageFor } from "../../../../../../packages/supabase-shared/src/storage-provider.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { randomUUID } from "node:crypto";
@@ -21,7 +22,7 @@ function extensionFromMime(mime: string): string {
   return "bin";
 }
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const formData = await request.formData();
   const file = formData.get("file");
 
@@ -79,3 +80,7 @@ export const POST = withSentry(async (request: Request) => {
     { status: 200 },
   );
 });
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

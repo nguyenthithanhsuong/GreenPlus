@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { AppError, toErrorMessage } from "../../../../../backend/core/errors";
 import { authFacade } from "../../../../../backend/modules/customer-auth/facades/auth.facade";
@@ -7,7 +8,7 @@ import {
   requireCustomerIdentity,
 } from "../../../../../backend/core/request-auth";
 
-export async function PUT(request: Request) {
+async function handlerPUT(request: Request) {
   const identity = await requireCustomerIdentity(request);
   let userId = "";
 
@@ -77,3 +78,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const PUT = withProviderRoute(handlerPUT);

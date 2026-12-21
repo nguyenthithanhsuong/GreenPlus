@@ -1,11 +1,12 @@
+import { selectBackend } from '../supabase-shared/src/backend-provider.mjs';
 import { signMomo,verifyMomo } from './signatures.mjs';
 
 const DEFAULT_ENDPOINT='https://test-payment.momo.vn/v2/gateway/api/create';
 function config(env) {
-  const ipnUrl=env.GREENPLUS_DOCKER==='true'?env.MOMO_CANONICAL_IPN_URL:env.MOMO_IPN_URL;
+  const ipnUrl=selectBackend(env)==='docker-multitenant'?env.MOMO_CANONICAL_IPN_URL:env.MOMO_IPN_URL;
   const required=['MOMO_PARTNER_CODE','MOMO_ACCESS_KEY','MOMO_SECRET_KEY','MOMO_REDIRECT_URL'];
   const missing=required.filter(key=>!env[key]);
-  if(!ipnUrl)missing.push(env.GREENPLUS_DOCKER==='true'?'MOMO_CANONICAL_IPN_URL':'MOMO_IPN_URL');
+  if(!ipnUrl)missing.push(selectBackend(env)==='docker-multitenant'?'MOMO_CANONICAL_IPN_URL':'MOMO_IPN_URL');
   if(missing.length)throw Object.assign(new Error('MoMo payment is not configured'),{code:'PAYMENT_PROVIDER_NOT_CONFIGURED',missing});
   const endpoint=env.MOMO_ENDPOINT||DEFAULT_ENDPOINT;
   const url=new URL(endpoint);

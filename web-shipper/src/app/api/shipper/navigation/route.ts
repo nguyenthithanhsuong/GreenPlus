@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { businessBody, businessResponse, failure, ok, uuid } from "../../../../../../packages/supabase-shared/src/business-api.mjs";
 import { roadRoute } from "../../../../../../packages/location/road-routing.mjs";
 import { validDeliveryFix } from "../../../../../../packages/location/delivery-fix.mjs";
@@ -6,7 +7,7 @@ import { getShipperMapDetails } from "../../../../server/shipper-deliveries";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   try {
     if (request.headers.get("origin") !== new URL(request.url).origin) throw failure("FORBIDDEN", 403);
     const user = await requireShipper();
@@ -37,3 +38,7 @@ export async function POST(request: Request) {
     return businessResponse(request, error);
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

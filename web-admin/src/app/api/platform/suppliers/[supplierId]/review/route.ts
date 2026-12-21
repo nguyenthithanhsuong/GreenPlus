@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { resolveTenantScope } from "../../../../../../../backend/core/tenant-request";
 import { createServiceRoleSupabaseClient } from "../../../../../../../backend/core/supabase";
@@ -5,7 +6,7 @@ import { activeControlStores, extractAdminToken, portalTenantDb } from "../../..
 import { AppError } from "../../../../../../../backend/core/errors";
 import { selectBackend } from "../../../../../../../../packages/supabase-shared/src/backend-provider.mjs";
 export const runtime = "nodejs";
-export async function PATCH(
+async function handlerPATCH(
   request: Request,
   context: { params: Promise<{ supplierId: string }> },
 ) {
@@ -67,3 +68,7 @@ export async function PATCH(
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const PATCH = withProviderRoute(handlerPATCH);

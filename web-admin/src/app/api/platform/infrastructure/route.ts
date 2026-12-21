@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { backendReadiness } from "../../../../../../packages/supabase-shared/src/readiness.mjs";
 import { canonicalBridgeHeaders } from "../../../../../../packages/supabase-shared/src/canonical-client.mjs";
 import { AppError } from "../../../../../backend/core/errors";
@@ -32,7 +33,7 @@ async function inspectInfrastructure(request: Request): Promise<unknown[] | null
   }
 }
 
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   try {
     const actor = await portalActor(request);
     if (actor.role !== "admin") throw new AppError("Forbidden", 403);
@@ -57,3 +58,5 @@ export async function GET(request: Request) {
     return Response.json({ error: "Không thể xem trạng thái hạ tầng." }, { status, headers });
   }
 }
+
+export const GET = withProviderRoute(handlerGET);

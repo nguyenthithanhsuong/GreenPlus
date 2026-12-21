@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { AppError, toErrorMessage } from "../../../../../backend/core/errors";
 import { blogFacade } from "../../../../../backend/modules/blogs/facades/blog.facade";
@@ -9,7 +10,7 @@ type Context = {
   }>;
 };
 
-export async function GET(_: Request, context: Context) {
+async function handlerGET(_: Request, context: Context) {
   let postId = "";
 
   try {
@@ -50,3 +51,7 @@ export async function GET(_: Request, context: Context) {
     return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

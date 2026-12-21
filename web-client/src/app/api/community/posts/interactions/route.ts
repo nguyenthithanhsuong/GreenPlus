@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import {
   AppError,
@@ -37,7 +38,7 @@ type DeleteInteractionBody = {
   type?: string;
 };
 
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   let postId = "";
 
   try {
@@ -95,7 +96,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   const identity = await requireCustomerIdentity(request);
   let postId = "";
   let userId = "";
@@ -171,7 +172,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function PATCH(request: Request) {
+async function handlerPATCH(request: Request) {
   const identity = await requireCustomerIdentity(request);
   let interactionId = "";
   let userId = "";
@@ -240,7 +241,7 @@ export async function PATCH(request: Request) {
   }
 }
 
-export async function DELETE(request: Request) {
+async function handlerDELETE(request: Request) {
   const identity = await requireCustomerIdentity(request);
   let userId = "";
   let interactionId = "";
@@ -360,3 +361,10 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);
+export const PATCH = withProviderRoute(handlerPATCH);
+export const DELETE = withProviderRoute(handlerDELETE);

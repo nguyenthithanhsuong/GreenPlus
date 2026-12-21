@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { groupPurchaseFacade } from "../../../../backend/modules/group-purchases/facades/group-purchase.facade";
@@ -25,7 +26,7 @@ type JoinBody = {
   deadline?: string;
 };
 
-export const GET = withSentry(async () => {
+const handlerGET = withSentry(async () => {
   logger.info("List group purchases attempt");
 
   const start = Date.now();
@@ -40,7 +41,7 @@ export const GET = withSentry(async () => {
   return NextResponse.json({ items }, { status: 200 });
 });
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   const body = (await request.json()) as JoinBody;
 
@@ -135,3 +136,8 @@ export const POST = withSentry(async (request: Request) => {
 
   return NextResponse.json(result, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

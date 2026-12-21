@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { orderTrackingFacade } from "../../../../backend/modules/orders/facades/order-tracking.facade";
@@ -63,10 +64,14 @@ const onlineGet = withSentry(async (request: Request) => {
   );
 });
 
-export const GET = (
+const handlerGET = (
   request: Request,
   context: { params: Promise<Record<string, string>> },
 ) =>
   selectBackend() === "docker-multitenant"
     ? dockerGet(request, context)
     : onlineGet(request, context);
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

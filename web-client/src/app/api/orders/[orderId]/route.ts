@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
@@ -29,7 +30,7 @@ type UpdateOrderBody = {
   storeId?: string;
 };
 
-export const GET = withSentry(async (request: Request, context: Context) => {
+const handlerGET = withSentry(async (request: Request, context: Context) => {
   const identity = await requireCustomerIdentity(request);
   let userId = "";
   let orderId = "";
@@ -105,7 +106,7 @@ export const GET = withSentry(async (request: Request, context: Context) => {
   }
 });
 
-export const PUT = withSentry(async (request: Request, context: Context) => {
+const handlerPUT = withSentry(async (request: Request, context: Context) => {
   const identity = await requireCustomerIdentity(request);
   let userId = "";
   let orderId = "";
@@ -187,3 +188,8 @@ export const PUT = withSentry(async (request: Request, context: Context) => {
     throw error;
   }
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const PUT = withProviderRoute(handlerPUT);

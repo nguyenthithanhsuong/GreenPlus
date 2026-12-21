@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { AppError, toErrorMessage } from "../../../../../backend/core/errors";
 import { communityPostFacade } from "../../../../../backend/modules/community-posts/facades/community-post.facade";
@@ -47,7 +48,7 @@ type DeleteCommunityPostBody = {
 /* =========================
    CREATE POST
 ========================= */
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   const identity = await requireCustomerIdentity(request);
   let userId = "";
 
@@ -126,7 +127,7 @@ export async function POST(request: Request) {
 /* =========================
    GET POSTS
 ========================= */
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   let userId = "";
 
   try {
@@ -204,7 +205,7 @@ export async function GET(request: Request) {
 /* =========================
    UPDATE POST
 ========================= */
-export async function PUT(request: Request) {
+async function handlerPUT(request: Request) {
   const identity = await requireCustomerIdentity(request);
   let userId = "";
   let postId = "";
@@ -289,7 +290,7 @@ export async function PUT(request: Request) {
 /* =========================
    DELETE POST
 ========================= */
-export async function DELETE(request: Request) {
+async function handlerDELETE(request: Request) {
   const identity = await requireCustomerIdentity(request);
   let userId = "";
   let postId = "";
@@ -352,3 +353,10 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);
+export const GET = withProviderRoute(handlerGET);
+export const PUT = withProviderRoute(handlerPUT);
+export const DELETE = withProviderRoute(handlerDELETE);

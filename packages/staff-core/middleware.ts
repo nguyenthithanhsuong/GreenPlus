@@ -70,6 +70,7 @@ export async function staffMiddleware(request: NextRequest, surface: StaffSurfac
   const pathname = request.nextUrl.pathname;
   const forwarded = staffRequestHeaders(request.headers, surface, pathname);
   const pass = () => NextResponse.next({ request: { headers: forwarded } });
+  if (surface === "admin" && (pathname === "/control" || pathname === "/api/control-plane")) return pass(); // Independent control Auth is enforced by its own API.
   if (surface === "admin" && pathname === "/api/ai/cron" && request.method === "POST")
     return pass(); // independent server-to-server Bearer secret, validated by the handler
   if (pathname.startsWith("/register"))

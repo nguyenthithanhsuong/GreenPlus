@@ -1,9 +1,10 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { requireAiActor } from "../../../../../../backend/modules/ai-assist/actor";
 import { aiErrorResponse, checkOrigin } from "../../../../../../backend/modules/ai-assist/errors";
 import { bulkKnowledge } from "../../../../../../backend/modules/ai-assist/knowledge";
 
 export const runtime = "nodejs";
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   try {
     checkOrigin(request);
     const raw = await request.text();
@@ -13,3 +14,7 @@ export async function POST(request: Request) {
     return Response.json(await bulkKnowledge(actor, input), { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return aiErrorResponse(error); }
 }
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

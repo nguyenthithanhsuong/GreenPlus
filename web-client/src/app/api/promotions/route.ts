@@ -1,8 +1,9 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { resolveStoreContext } from "../../../../backend/core/store-context";
 import { supabaseServer } from "../../../../backend/core/supabase";
 import { apiFailure } from "../../../../../packages/ai-core/response.mjs";
 export const runtime="nodejs";
-export async function GET(request:Request){
+async function handlerGET(request:Request){
  try{
   const store=await resolveStoreContext(new URL(request.url).searchParams.get("storeId"));
   const current=new Date().toISOString();
@@ -20,3 +21,7 @@ export async function GET(request:Request){
   return Response.json({items:list.filter(row=>products.has(row.product_id)).map(row=>({...row,product_name:products.get(row.product_id)?.name,image_url:row.image_url || products.get(row.product_id)?.image_url || null}))},{headers:{"Cache-Control":"no-store"}});
  }catch(e){return apiFailure(e);}
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

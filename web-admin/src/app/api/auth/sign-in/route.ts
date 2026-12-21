@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { isStaffRole, staffCookieName } from "@/lib/staff-surface";
 import { readBoundedJson } from "../../../../../../packages/ai-core/response.mjs";
 import { withSentry } from "@/lib/with-sentry";
@@ -9,7 +10,7 @@ import { logger } from "@/lib/logger";
 
 
 
-export const POST = withSentry(
+const handlerPOST = withSentry(
   async (request) => {
     const origin = request.headers.get("origin");
     if (origin && origin !== new URL(request.url).origin) return NextResponse.json({error:"Invalid origin"},{status:403});
@@ -88,3 +89,7 @@ export const POST = withSentry(
   },
   { publicRoute: true },
 );
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

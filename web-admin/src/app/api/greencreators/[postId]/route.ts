@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AppError } from "../../../../../backend/core/errors";
@@ -58,7 +59,7 @@ type Context = {
   }>;
 };
 
-export const PATCH = withSentry(async (request: Request, context: Context) => {
+const handlerPATCH = withSentry(async (request: Request, context: Context) => {
   const { postId } = await context.params;
 
   const accessToken = readAccessToken(request);
@@ -100,7 +101,7 @@ export const PATCH = withSentry(async (request: Request, context: Context) => {
   return NextResponse.json(updated, { status: 200 });
 });
 
-export const DELETE = withSentry(async (request: Request, context: Context) => {
+const handlerDELETE = withSentry(async (request: Request, context: Context) => {
   const { postId } = await context.params;
 
   const accessToken = readAccessToken(request);
@@ -138,3 +139,8 @@ export const DELETE = withSentry(async (request: Request, context: Context) => {
 
   return NextResponse.json({ deleted: true }, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const PATCH = withProviderRoute(handlerPATCH);
+export const DELETE = withProviderRoute(handlerDELETE);

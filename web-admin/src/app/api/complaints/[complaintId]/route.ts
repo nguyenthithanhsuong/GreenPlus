@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { complaintManagementFacade } from "../../../../../backend/modules/complaints/facade/complaint-management.facade";
@@ -32,4 +33,8 @@ const handler = async (
   return NextResponse.json(updated, { status: 200 });
 };
 
-export const PATCH = withSentry(handler as Parameters<typeof withSentry>[0]);
+const handlerPATCH = withSentry(handler as Parameters<typeof withSentry>[0]);
+
+export const dynamic = "force-dynamic";
+
+export const PATCH = withProviderRoute(handlerPATCH);

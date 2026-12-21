@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { selectBackend } from "../../../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { canonicalAction } from "../../../../../../../packages/supabase-shared/src/canonical-request.mjs";
 import { businessBody, businessResponse, failure, ok, rpcResult, uuid } from "../../../../../../../packages/supabase-shared/src/business-api.mjs";
@@ -7,7 +8,7 @@ import { shipperDb } from "../../../../../server/shipper-db";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   try {
     if (request.headers.get("origin") !== new URL(request.url).origin) throw failure("FORBIDDEN", 403);
     const actor = await requireShipper();
@@ -29,3 +30,7 @@ export async function POST(request: Request) {
     return businessResponse(request, error);
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

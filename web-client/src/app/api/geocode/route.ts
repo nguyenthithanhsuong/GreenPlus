@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import {
   geocodeAddress,
@@ -5,7 +6,7 @@ import {
 } from "../../../../../packages/location/index.mjs";
 
 export const runtime = "nodejs";
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   try {
     const items = await geocodeAddress(
       new URL(request.url).searchParams.get("q"),
@@ -24,3 +25,7 @@ export async function GET(request: Request) {
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

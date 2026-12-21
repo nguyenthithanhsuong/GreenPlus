@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { selectBackend } from "../../../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { AppError, toErrorMessage } from "../../../../../../backend/core/errors";
@@ -13,7 +14,7 @@ type Context = {
   params: Promise<{ storeId: string }>;
 };
 
-export async function POST(request: Request, context: Context) {
+async function handlerPOST(request: Request, context: Context) {
   try {
     const actor = await portalActor(request);
     if (actor.role !== "admin") {
@@ -70,3 +71,7 @@ export async function POST(request: Request, context: Context) {
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

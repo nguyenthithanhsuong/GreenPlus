@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { portalActor } from "../../../../../backend/core/manager-scope";
@@ -13,8 +14,8 @@ async function guard(request: Request) {
   if((await cookies()).get("greenplus_admin_storage_view")?.value!=="docker") throw new AppError("Select Docker first",409);
 }
 function failed(error: unknown){const status=error instanceof AppError?error.statusCode:503;return reply({error:status===503?"Docker unavailable":"Request denied"},status);}
-export async function GET(request: Request){try{await guard(request);const results=await Promise.all([fetchDockerGateway("/catalog/operations"),fetchDockerGateway("/catalog/tenants"),fetchDockerGateway("/catalog/versions")]);if(results.some(r=>!r.ok))return reply({error:"Docker unavailable"},503);return reply({operations:results[0].data,tenants:results[1].data,versions:results[2].data});}catch(error){return failed(error);}}
-export async function POST(request: Request){try{await guard(request);if(request.headers.get("origin")!==new URL(request.url).origin)return reply({error:"Forbidden origin"},403);
+async function handlerGET(request: Request){try{await guard(request);const results=await Promise.all([fetchDockerGateway("/catalog/operations"),fetchDockerGateway("/catalog/tenants"),fetchDockerGateway("/catalog/versions")]);if(results.some(r=>!r.ok))return reply({error:"Docker unavailable"},503);return reply({operations:results[0].data,tenants:results[1].data,versions:results[2].data});}catch(error){return failed(error);}}
+async function handlerPOST(request: Request){try{await guard(request);if(request.headers.get("origin")!==new URL(request.url).origin)return reply({error:"Forbidden origin"},403);
  const input=await readBoundedJson(request,{maxBytes:1024}) as Record<string,unknown>;
  let path:string, body:unknown;
  if(input.kind==="service"&&Object.keys(input).length===3&&["db-admin","storage"].includes(String(input.service))&&["start","stop"].includes(String(input.action))){path="/catalog/operations";body={service:input.service,action:input.action};}
@@ -22,3 +23,8 @@ export async function POST(request: Request){try{await guard(request);if(request
  else return reply({error:"Invalid action"},400);
  const response=await fetchDockerGateway(path,{method:"POST",body});return reply(response.data,response.status);
  }catch(error){return failed(error);}}
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

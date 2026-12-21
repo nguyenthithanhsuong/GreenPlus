@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { getSupabaseServer } from "../../../../../../backend/core/supabase";
 import { parseVnpayNotification } from "../../../../../../../packages/payment-gateways/vnpay.mjs";
@@ -9,7 +10,7 @@ function answer(code: string, message: string, status = 200) {
   return NextResponse.json({ RspCode: code, Message: message }, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   try {
     const url = new URL(request.url);
     if (url.search.length > 8192) return answer("99", "Invalid request", 400);
@@ -34,3 +35,5 @@ export async function GET(request: Request) {
     return answer("97", "Invalid signature", 200);
   }
 }
+
+export const GET = withProviderRoute(handlerGET);

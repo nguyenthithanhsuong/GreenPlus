@@ -1,9 +1,10 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { inventoryManagementFacade } from "../../../../backend/modules/inventory/facades/inventory-management.facade";
 import { logger } from "@/lib/logger";
 
-export const GET = withSentry(async () => {
+const handlerGET = withSentry(async () => {
   logger.info("List inventories attempt");
 
   const start = Date.now();
@@ -23,3 +24,7 @@ export const GET = withSentry(async () => {
     { status: 200 },
   );
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

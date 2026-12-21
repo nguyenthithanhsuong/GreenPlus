@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { canonicalAction } from "../../../../../packages/supabase-shared/src/canonical-request.mjs";
 import { businessResponse } from "../../../../../packages/supabase-shared/src/business-api.mjs";
@@ -33,7 +34,7 @@ type CreateOrderBody = {
   expectedTotal?: number;
 };
 
-export const GET = withSentry(async (request: Request) => {
+const handlerGET = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   let userId = "";
 
@@ -99,7 +100,7 @@ export const GET = withSentry(async (request: Request) => {
   }
 });
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   let userId = "";
 
@@ -184,3 +185,8 @@ export const POST = withSentry(async (request: Request) => {
     throw error;
   }
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

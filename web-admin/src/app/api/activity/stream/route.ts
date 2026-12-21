@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { canonicalSession } from "../../../../../../packages/supabase-shared/src/canonical-request.mjs";
 import { createCanonicalAdminClient } from "../../../../../../packages/supabase-shared/src/canonical-client.mjs";
@@ -76,7 +77,7 @@ function idleStream(request: Request) {
   return new Response(stream, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "private, no-cache, no-transform", "X-Accel-Buffering": "no" } });
 }
 
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   if (selectBackend() === "docker-multitenant") return dockerStream(request);
   const token = request.headers.get("cookie")?.match(/(?:^|;\s*)gp_admin_auth=([^;]+)/)?.[1];
   if (!token) return new Response(null, { status: 401 });
@@ -139,3 +140,5 @@ export async function GET(request: Request) {
     } });
   } catch { return new Response(null, { status: 401 }); }
 }
+
+export const GET = withProviderRoute(handlerGET);

@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import {AppError} from "../../../../../backend/core/errors";
@@ -8,7 +9,7 @@ type ScanBody = {
   qrCode?: string;
 };
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const start = Date.now();
   let qrCode = "";
 
@@ -53,3 +54,7 @@ export const POST = withSentry(async (request: Request) => {
     throw error;
   }
 });
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

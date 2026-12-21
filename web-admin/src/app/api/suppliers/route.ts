@@ -1,9 +1,10 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { supplierManagementFacade } from "../../../../backend/modules/suppliers/facades/supplier-management.facade";
 import { logger } from "@/lib/logger";
 
-export const GET = withSentry(async () => {
+const handlerGET = withSentry(async () => {
   logger.info("List suppliers attempt");
 
   const start = Date.now();
@@ -24,7 +25,7 @@ export const GET = withSentry(async () => {
   );
 });
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const body = (await request.json()) as {
     name?: string;
     address?: string;
@@ -56,3 +57,8 @@ export const POST = withSentry(async (request: Request) => {
     status: 201,
   });
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

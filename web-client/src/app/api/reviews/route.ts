@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import {AppError} from "../../../../backend/core/errors";
@@ -17,7 +18,7 @@ type ReviewBody = {
   comment?: string;
 };
 
-export const GET = withSentry(async (request: Request) => {
+const handlerGET = withSentry(async (request: Request) => {
   const { searchParams } = new URL(request.url);
   const productId = (searchParams.get("productId") ?? "").trim();
   const limit = Number(searchParams.get("limit") ?? "20");
@@ -65,7 +66,7 @@ export const GET = withSentry(async (request: Request) => {
   }
 });
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   let userId = "";
   let productId = "";
@@ -121,3 +122,8 @@ export const POST = withSentry(async (request: Request) => {
     throw error;
   }
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

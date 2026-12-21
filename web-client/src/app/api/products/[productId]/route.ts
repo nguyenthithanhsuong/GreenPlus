@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AppError } from "../../../../../backend/core/errors";
@@ -12,7 +13,7 @@ type Context = {
   }>;
 };
 
-export const GET = withSentry(async (request: Request, context: Context) => {
+const handlerGET = withSentry(async (request: Request, context: Context) => {
   try {
     const { productId } = await context.params;
     const store = await resolveStoreContext(
@@ -55,3 +56,7 @@ export const GET = withSentry(async (request: Request, context: Context) => {
     throw error;
   }
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

@@ -1,4 +1,5 @@
-/** GREENPLUS_DOCKER is the only application backend selector. */
+import { currentProvider, runtimeProviderEnabled } from './provider-context.mjs';
+/** Fixed deployment or trusted per-request control-plane snapshot (preview). */
 export const BACKENDS = Object.freeze(['supabase-online','docker-multitenant']);
 const localGateway = 'http://127.0.0.1:4200';
 const privateContainerGateway = 'http://canonical-gateway:4200';
@@ -23,6 +24,11 @@ export function canonicalGatewayBase(env = process.env) {
   return url.origin + url.pathname.replace(/\/$/, '');
 }
 export function selectBackend(env = process.env) {
+  if (env === process.env && runtimeProviderEnabled(env)) {
+    const snapshot = currentProvider();
+    if (!snapshot) throw Error('Runtime provider requires a trusted request snapshot');
+    return snapshot.provider;
+  }
   const canonicalFlag = env.GREENPLUS_DOCKER?.trim();
   const legacyFlag = env.GreenPlus_Docker?.trim();
   if (canonicalFlag !== undefined && legacyFlag !== undefined && canonicalFlag !== legacyFlag)

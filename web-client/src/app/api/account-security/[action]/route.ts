@@ -1,8 +1,12 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { accountAction } from "../../../../../../packages/supabase-shared/src/account-actions.mjs";
 import { identityDb as supabaseServer } from "../../../../../backend/core/identity-db";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 type Context={params:Promise<{action:string}>};
 async function handle(request:Request,context:Context){return accountAction(supabaseServer,"client",request,(await context.params).action);}
-export const GET=handle;
-export const POST=handle;
+const handlerGET=handle;
+const handlerPOST=handle;
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

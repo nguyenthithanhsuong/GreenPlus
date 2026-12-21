@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { requireCustomerIdentity } from "../../../../../backend/core/request-auth";
 import { getIdentityDb as getSupabaseServer } from "../../../../../backend/core/identity-db";
@@ -19,7 +20,7 @@ import { resolveCustomerAddressForSave } from "../../../../../backend/modules/ad
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   try {
     const user = await requireCustomerIdentity(request);
     const items = rpcResult(
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   try {
     const user = await requireCustomerIdentity(request);
     const rawBody = (await businessBody(request)) as Record<string, unknown>;
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function PATCH(request: Request) {
+async function handlerPATCH(request: Request) {
   try {
     const user = await requireCustomerIdentity(request);
     const body = (await businessBody(request)) as { id?: unknown };
@@ -131,7 +132,7 @@ export async function PATCH(request: Request) {
   }
 }
 
-export async function DELETE(request: Request) {
+async function handlerDELETE(request: Request) {
   try {
     const user = await requireCustomerIdentity(request);
     const body = (await businessBody(request)) as { id?: unknown };
@@ -153,3 +154,8 @@ export async function DELETE(request: Request) {
     return businessResponse(request, e);
   }
 }
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);
+export const PATCH = withProviderRoute(handlerPATCH);
+export const DELETE = withProviderRoute(handlerDELETE);

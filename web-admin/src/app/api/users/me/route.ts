@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AuthService } from "../../../../../backend/modules/auth/auth.service";
@@ -18,7 +19,7 @@ function readAccessToken(request: Request): string {
   return cookieMatch ? decodeURIComponent(cookieMatch[1]).trim() : "";
 }
 
-export const GET = withSentry(async (request: Request) => {
+const handlerGET = withSentry(async (request: Request) => {
   logger.info("Get current user profile attempt");
 
   const accessToken = readAccessToken(request);
@@ -58,7 +59,7 @@ export const GET = withSentry(async (request: Request) => {
   return NextResponse.json({ item: user }, { status: 200 });
 });
 
-export const PATCH = withSentry(async (request: Request) => {
+const handlerPATCH = withSentry(async (request: Request) => {
   const accessToken = readAccessToken(request);
 
   if (!accessToken) {
@@ -105,3 +106,8 @@ export const PATCH = withSentry(async (request: Request) => {
 
   return NextResponse.json({ item: updated }, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const PATCH = withProviderRoute(handlerPATCH);

@@ -1,9 +1,10 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { VN_PROVINCES_2025 } from "../../../../../backend/modules/addresses/vn-admin-units";
 
 export const runtime = "nodejs";
 
-export async function GET() {
+async function handlerGET() {
   return NextResponse.json(
     {
       version: "vn-2025-2tier",
@@ -16,3 +17,7 @@ export async function GET() {
     },
   );
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

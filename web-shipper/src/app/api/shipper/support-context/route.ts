@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import {
   requireShipper,
@@ -11,7 +12,7 @@ import { canAi } from "../../../../../../packages/ai-core/policy.mjs";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "no-store" };
-export async function GET() {
+async function handlerGET() {
   try {
     const user = await requireShipper();
     if (user.role_name === "admin")
@@ -62,3 +63,7 @@ export async function GET() {
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

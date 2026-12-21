@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import {AppError} from "../../../../../../backend/core/errors";
@@ -10,7 +11,7 @@ type Params = {
   }>;
 };
 
-export const GET = withSentry(async (_: Request, context: Params) => {
+const handlerGET = withSentry(async (_: Request, context: Params) => {
   const { batchId } = await context.params;
   const normalizedBatchId = decodeURIComponent(batchId ?? "").trim();
 
@@ -46,3 +47,7 @@ export const GET = withSentry(async (_: Request, context: Params) => {
     throw error;
   }
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { categoryFacade } from "../../../../backend/modules/categories/facades/category.facade";
@@ -21,7 +22,7 @@ function parseSort(value: string | null): CategorySort {
   return "name_asc";
 }
 
-export const GET = withSentry(async (request: Request) => {
+const handlerGET = withSentry(async (request: Request) => {
   let sort: CategorySort = "name_asc";
 
   const { searchParams } = new URL(request.url);
@@ -62,3 +63,7 @@ export const GET = withSentry(async (request: Request) => {
 
   return NextResponse.json(result, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

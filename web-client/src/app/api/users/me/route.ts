@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "crypto";
@@ -93,7 +94,7 @@ function buildDisplayNameFromEmail(email: string): string {
     .join(" ");
 }
 
-export const GET = withSentry(async (request: Request) => {
+const handlerGET = withSentry(async (request: Request) => {
   const cookieHeader = request.headers.get("cookie") ?? "";
   const cookies = parseCookieHeader(cookieHeader);
   const roleCookie = cookies.gp_role_name;
@@ -159,3 +160,7 @@ export const GET = withSentry(async (request: Request) => {
   logger.info("Get session success - minimal response", { roleName });
   return NextResponse.json({ item: { role_name: roleName } }, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

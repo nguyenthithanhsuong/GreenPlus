@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { withSentry } from "@/lib/with-sentry";
 import { assertCustomerId, requireCustomerIdentity } from "../../../../../backend/core/request-auth";
@@ -7,7 +8,7 @@ import { AppError } from "../../../../../backend/core/errors";
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store", Vary: "Cookie, Authorization" };
 
-export const GET = withSentry(async (request: Request) => {
+const handlerGET = withSentry(async (request: Request) => {
   try {
     const identity = await requireCustomerIdentity(request);
     const params = new URL(request.url).searchParams;
@@ -21,3 +22,7 @@ export const GET = withSentry(async (request: Request) => {
     throw error;
   }
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

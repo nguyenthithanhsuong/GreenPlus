@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 
@@ -106,12 +107,17 @@ const dockerPost = withSentry(async (request: Request) =>
 
 const routeContext = { params: Promise.resolve({}) };
 
-export const GET = (request: Request) =>
+const handlerGET = (request: Request) =>
   selectBackend() === "docker-multitenant"
     ? dockerGet(request, routeContext)
     : onlineGet(request, routeContext);
 
-export const POST = (request: Request) =>
+const handlerPOST = (request: Request) =>
   selectBackend() === "docker-multitenant"
     ? dockerPost(request, routeContext)
     : onlinePost(request, routeContext);
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

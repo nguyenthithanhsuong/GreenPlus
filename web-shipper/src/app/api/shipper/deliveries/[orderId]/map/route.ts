@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import {
   requireShipper,
@@ -6,7 +7,7 @@ import {
 import { getShipperMapDetails } from "../../../../../../server/shipper-deliveries";
 import { roadRoute } from "../../../../../../../../packages/location/road-routing.mjs";
 export const runtime = "nodejs";
-export async function GET(
+async function handlerGET(
   request: Request,
   ctx: { params: Promise<{ orderId: string }> },
 ) {
@@ -34,3 +35,7 @@ export async function GET(
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { authFacade } from "../../../../../../backend/modules/admin-auth/facades/auth.facade";
 import {
@@ -6,7 +7,7 @@ import {
 } from "../../../../../../backend/modules/delivery-tracking/shipper-delivery.service";
 import { AppError } from "../../../../../../backend/core/errors";
 export const runtime = "nodejs";
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   try {
     const data = await request.json().catch(() => null);
     if (
@@ -56,3 +57,7 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

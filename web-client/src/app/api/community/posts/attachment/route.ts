@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { communityPostFacade } from "../../../../../../backend/modules/community-posts/facades/community-post.facade";
@@ -7,7 +8,7 @@ import {
   requireCustomerIdentity,
 } from "../../../../../../backend/core/request-auth";
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   let userId = "";
   let postId = "";
@@ -89,3 +90,7 @@ export const POST = withSentry(async (request: Request) => {
     { status: 201 },
   );
 });
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

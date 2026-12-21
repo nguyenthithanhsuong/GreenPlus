@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { readOwnedAddress } from "../../../../../backend/modules/addresses/saved-address.mjs";
 import { resolveCustomerAddressFallback } from "../../../../../backend/modules/addresses/vn-address-resolver";
@@ -32,7 +33,7 @@ type BuyNowBody = {
   expectedTotal?: number;
 };
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   let userId = "";
 
@@ -165,3 +166,7 @@ export const POST = withSentry(async (request: Request) => {
     throw error;
   }
 });
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

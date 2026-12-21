@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AuthService } from "../../../../../backend/modules/auth/auth.service";
@@ -15,7 +16,7 @@ function readAccessToken(request: Request): string {
   return cookieMatch ? decodeURIComponent(cookieMatch[1]).trim() : "";
 }
 
-export const POST = withSentry(async (request) => {
+const handlerPOST = withSentry(async (request) => {
   const start = Date.now();
   let userId = "";
 
@@ -58,3 +59,7 @@ export const POST = withSentry(async (request) => {
 
   return NextResponse.json(result, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { selectBackend } from "../../../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { canonicalAction } from "../../../../../../../packages/supabase-shared/src/canonical-request.mjs";
 import { businessBody, businessResponse } from "../../../../../../../packages/supabase-shared/src/business-api.mjs";
@@ -27,7 +28,7 @@ type CancelBody = {
   storeId?: string;
 };
 
-export async function PUT(request: Request, context: Context) {
+async function handlerPUT(request: Request, context: Context) {
   let userId = "";
   let orderId = "";
 
@@ -107,3 +108,7 @@ export async function PUT(request: Request, context: Context) {
     return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const PUT = withProviderRoute(handlerPUT);

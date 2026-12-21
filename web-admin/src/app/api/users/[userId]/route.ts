@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { userManagementFacade } from "../../../../../backend/modules/users/facades/user-management.facade";
@@ -20,7 +21,7 @@ type Context = {
   }>;
 };
 
-export const PUT = withSentry(async (request: Request, context: Context) => {
+const handlerPUT = withSentry(async (request: Request, context: Context) => {
   const { userId } = await context.params;
   const actor = await portalActor(request);
   if (actor.role === "manager")
@@ -96,7 +97,7 @@ export const PUT = withSentry(async (request: Request, context: Context) => {
   return NextResponse.json(updated, { status: 200 });
 });
 
-export const PATCH = withSentry(async (request: Request, context: Context) => {
+const handlerPATCH = withSentry(async (request: Request, context: Context) => {
   const { userId } = await context.params;
   const actor = await portalActor(request);
   if (actor.role === "manager")
@@ -170,7 +171,7 @@ export const PATCH = withSentry(async (request: Request, context: Context) => {
   );
 });
 
-export const DELETE = withSentry(async (request: Request, context: Context) => {
+const handlerDELETE = withSentry(async (request: Request, context: Context) => {
   const { userId } = await context.params;
   const actor = await portalActor(request);
   if (actor.role !== "admin")
@@ -192,3 +193,9 @@ export const DELETE = withSentry(async (request: Request, context: Context) => {
 
   return NextResponse.json({ deleted: true }, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const PUT = withProviderRoute(handlerPUT);
+export const PATCH = withProviderRoute(handlerPATCH);
+export const DELETE = withProviderRoute(handlerDELETE);

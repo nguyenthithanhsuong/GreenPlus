@@ -1,14 +1,15 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { requireAiActor } from "../../../../../backend/modules/ai-assist/actor";
 import { aiErrorResponse, checkOrigin } from "../../../../../backend/modules/ai-assist/errors";
 import { listKnowledge, updateKnowledge, importKnowledgeDrafts } from "../../../../../backend/modules/ai-assist/knowledge";
 export const runtime="nodejs";
-export async function GET(request:Request) {
+async function handlerGET(request:Request) {
   try { const actor=await requireAiActor(request,"knowledge.read",new URL(request.url).searchParams.get("storeId"));
     const reviewer = actor.role === "manager" || actor.role === "admin";
     return Response.json({items:await listKnowledge(actor.storeId,!reviewer,reviewer ? undefined : actor.role,reviewer)},{headers:{"Cache-Control":"no-store"}});
   } catch(error) { return aiErrorResponse(error); }
 }
-export async function POST(request:Request) {
+async function handlerPOST(request:Request) {
   try { checkOrigin(request); const value=await request.json() as {storeId?:string};
     const actor=await requireAiActor(request,"knowledge.read",value.storeId);
     return Response.json(await updateKnowledge(actor,value));
@@ -16,7 +17,7 @@ export async function POST(request:Request) {
 }
 
 /** Import reviewed CSV rows as disabled drafts; server never accepts enabled from input. */
-export async function PUT(request:Request) {
+async function handlerPUT(request:Request) {
   try {
     checkOrigin(request);
     const raw = await request.text();
@@ -26,3 +27,9 @@ export async function PUT(request:Request) {
     return Response.json(await importKnowledgeDrafts(actor,value));
   } catch(error) { return aiErrorResponse(error); }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);
+export const PUT = withProviderRoute(handlerPUT);

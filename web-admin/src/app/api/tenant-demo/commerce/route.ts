@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { portalActor } from "../../../../../backend/core/manager-scope";
@@ -8,6 +9,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Read-only commerce inspection; mutations are restricted to the separate sandbox actions.
 export async function GET(request: Request) {
+  return withProviderRoute(async(request: Request) => {
   try {
     if (process.env.GREENPLUS_TENANCY_DEMO !== "true") return NextResponse.json({error:"Docker disabled"},{status:404});
     const actor = await portalActor(request);
@@ -26,10 +28,12 @@ export async function GET(request: Request) {
   } catch (error) {
     return NextResponse.json({error:error instanceof DockerGatewayError ? error.message : "Docker request failed"},{status:503});
   }
+  })(request);
 }
 
 // Sandbox-only actions. Production Supabase checkout and real payment processors are untouched.
 export async function POST(request: Request) {
+  return withProviderRoute(async(request: Request) => {
   try {
     if (process.env.GREENPLUS_TENANCY_DEMO !== "true") return NextResponse.json({error:"Docker disabled"},{status:404});
     const actor = await portalActor(request);
@@ -78,4 +82,7 @@ export async function POST(request: Request) {
   } catch (error) {
     return NextResponse.json({error:error instanceof DockerGatewayError ? error.message : "Docker request failed"},{status:503});
   }
+  })(request);
 }
+
+export const dynamic = "force-dynamic";

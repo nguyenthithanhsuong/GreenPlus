@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import {
   requireShipper,
@@ -5,7 +6,7 @@ import {
   ShipperDeliveryError,
 } from "../../../../../../../backend/modules/delivery-tracking/shipper-delivery.service";
 export const runtime = "nodejs";
-export async function PATCH(
+async function handlerPATCH(
   request: Request,
   context: { params: Promise<{ orderId: string }> },
 ) {
@@ -32,3 +33,7 @@ export async function PATCH(
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const PATCH = withProviderRoute(handlerPATCH);

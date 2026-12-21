@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import {
   resolveSelectedStoreAddress,
   LocationError,
@@ -23,7 +24,7 @@ type Context = {
   }>;
 };
 
-export async function PUT(request: Request, context: Context) {
+async function handlerPUT(request: Request, context: Context) {
   let storeId = "";
   try {
     if (request.headers.get("origin") !== new URL(request.url).origin)
@@ -167,7 +168,7 @@ export async function PUT(request: Request, context: Context) {
   }
 }
 
-export async function PATCH(request: Request, context: Context) {
+async function handlerPATCH(request: Request, context: Context) {
   let storeId = "";
   try {
     const actor = await portalActor(request);
@@ -247,7 +248,7 @@ export async function PATCH(request: Request, context: Context) {
   }
 }
 
-export async function DELETE(request: Request, context: Context) {
+async function handlerDELETE(request: Request, context: Context) {
   let storeId = "";
   try {
     if (request.headers.get("origin") !== new URL(request.url).origin) {
@@ -328,3 +329,9 @@ export async function DELETE(request: Request, context: Context) {
     return NextResponse.json({ error: "Lỗi hệ thống, vui lòng thử lại sau" }, { status: 500 });
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const PUT = withProviderRoute(handlerPUT);
+export const PATCH = withProviderRoute(handlerPATCH);
+export const DELETE = withProviderRoute(handlerDELETE);

@@ -79,3 +79,7 @@ Deliver actual worktree changes, concise status, tested commands and elapsed/exi
 START NOW: verify baseline and open the first P0 failure. Implement, test, checkpoint, repeat.
 
 GPS and AI repair acceptance, GP01–GP05 and AI01–AI03, is specified in [docs/cutover/GPS_AI_ACCEPTANCE.md](docs/cutover/GPS_AI_ACCEPTANCE.md). This addendum supplements the existing cutover requirements.
+
+
+## Owner addendum — independent Control Plane Preview
+The owner requested an independent third Control Plane database and runtime provider switching. Existing fixed-mode production and all acceptance gates remain unchanged. An isolated Preview-only pilot may use server-trusted Control Plane routing snapshots with per-request leases, pause/drain/CAS activation, a separate Auth + MFA control administrator, and default denial of business mutation HTTP methods. No browser selector, data migration, automatic fallback, or full parity claim. The static GREENPLUS_DOCKER selector applies to fixed-mode deployments and launch tools; it does not determine application requests inside the opt-in Preview context. See control-plane/README.md. Do not enable on production until full parity, live provider/security/session/transaction tests and owner authorization.

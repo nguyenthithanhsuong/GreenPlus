@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { portalActor } from "../../../../backend/core/manager-scope";
@@ -37,5 +38,10 @@ async function proxy(request: Request, method: "GET" | "POST") {
     return NextResponse.json({ error: error instanceof DockerGatewayError ? error.message : "Cannot access Docker demo" }, { status: 503 });
   }
 }
-export async function GET(request: Request) { return proxy(request, "GET"); }
-export async function POST(request: Request) { return proxy(request, "POST"); }
+async function handlerGET(request: Request) { return proxy(request, "GET"); }
+async function handlerPOST(request: Request) { return proxy(request, "POST"); }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

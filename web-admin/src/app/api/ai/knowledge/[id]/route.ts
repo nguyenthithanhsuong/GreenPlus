@@ -1,8 +1,9 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { requireAiActor } from "../../../../../../backend/modules/ai-assist/actor";
 import { aiErrorResponse, checkOrigin } from "../../../../../../backend/modules/ai-assist/errors";
 import { removeKnowledge } from "../../../../../../backend/modules/ai-assist/knowledge";
 export const runtime="nodejs";
-export async function DELETE(request:Request,{params}:{params:Promise<{id:string}>}) {
+async function handlerDELETE(request:Request,{params}:{params:Promise<{id:string}>}) {
   try { const actor=await requireAiActor(request,"knowledge.write",new URL(request.url).searchParams.get("storeId"));
     checkOrigin(request); return Response.json(await removeKnowledge(actor,(await params).id));
   } catch(error) { return aiErrorResponse(error); }
@@ -12,7 +13,7 @@ export async function DELETE(request:Request,{params}:{params:Promise<{id:string
 import { aiDb } from "../../../../../../backend/modules/ai-assist/db";
 import { validUuid } from "../../../../../../../packages/ai-core/policy.mjs";
 import { readBoundedJson } from "../../../../../../../packages/ai-core/response.mjs";
-export async function PATCH(request:Request,{params}:{params:Promise<{id:string}>}) {
+async function handlerPATCH(request:Request,{params}:{params:Promise<{id:string}>}) {
   try {
     const body=await readBoundedJson(request,{maxBytes:4096});
     const actor=await requireAiActor(request,"knowledge.write",typeof body.storeId==="string"?body.storeId:null);
@@ -25,3 +26,8 @@ export async function PATCH(request:Request,{params}:{params:Promise<{id:string}
     return Response.json(data,{headers:{"Cache-Control":"no-store"}});
   }catch(error){return aiErrorResponse(error);}
 }
+
+export const dynamic = "force-dynamic";
+
+export const DELETE = withProviderRoute(handlerDELETE);
+export const PATCH = withProviderRoute(handlerPATCH);

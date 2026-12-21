@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { canonicalAction } from "../../../../../packages/supabase-shared/src/canonical-request.mjs";
 import { businessResponse } from "../../../../../packages/supabase-shared/src/business-api.mjs";
@@ -12,7 +13,7 @@ import {
 import { logger } from "@/lib/logger";
 import { resolveStoreContext } from "../../../../backend/core/store-context";
 
-export const GET = withSentry(async (request: Request) => {
+const handlerGET = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   let userId = "";
 
@@ -78,3 +79,7 @@ export const GET = withSentry(async (request: Request) => {
     throw error;
   }
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

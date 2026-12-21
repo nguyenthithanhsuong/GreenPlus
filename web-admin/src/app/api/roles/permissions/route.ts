@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { portalActor } from "../../../../../backend/core/manager-scope";
 import { controlPlaneDb } from "../../../../../backend/core/identity-db";
 import { AppError } from "../../../../../backend/core/errors";
@@ -6,7 +7,7 @@ export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
 
 /** Inspection only. Custom grants must not be confused with active legacy flags. */
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   try {
     const actor = await portalActor(request);
     if (actor.role !== "admin") return Response.json({ error: "Forbidden" }, { status: 403, headers });
@@ -27,3 +28,7 @@ export async function GET(request: Request) {
     return Response.json({ error: "Không thể xác minh phiên quản trị" }, { status: 401, headers });
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

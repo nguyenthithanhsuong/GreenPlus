@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
@@ -36,7 +37,7 @@ async function dockerCart(
   }
 }
 
-export const GET = withSentry(async (request: Request) => {
+const handlerGET = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   const { searchParams } = new URL(request.url);
   const store = await resolveStoreContext(
@@ -73,7 +74,7 @@ export const GET = withSentry(async (request: Request) => {
   return NextResponse.json(cart, { status: 200 });
 });
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   const body = (await request.json()) as CartMutationBody;
   const store = await resolveStoreContext(body.storeId, identity);
@@ -132,7 +133,7 @@ export const POST = withSentry(async (request: Request) => {
   return NextResponse.json(cart, { status: 200 });
 });
 
-export const PUT = withSentry(async (request: Request) => {
+const handlerPUT = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   const body = (await request.json()) as CartMutationBody;
   const store = await resolveStoreContext(body.storeId, identity);
@@ -191,7 +192,7 @@ export const PUT = withSentry(async (request: Request) => {
   return NextResponse.json(cart, { status: 200 });
 });
 
-export const DELETE = withSentry(async (request: Request) => {
+const handlerDELETE = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   const body = (await request.json()) as CartMutationBody;
   const store = await resolveStoreContext(body.storeId, identity);
@@ -233,3 +234,10 @@ export const DELETE = withSentry(async (request: Request) => {
 
   return NextResponse.json(cart, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);
+export const PUT = withProviderRoute(handlerPUT);
+export const DELETE = withProviderRoute(handlerDELETE);

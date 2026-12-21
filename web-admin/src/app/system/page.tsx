@@ -5,6 +5,7 @@ import AiServiceStatus from "../../../frontend/settings/AiServiceStatus";
 
 type Section = { href: string; title: string; description: string; icon: LucideIcon };
 const sections: Section[] = [
+  ...(process.env.GREENPLUS_CONTROL_PLANE_MODE === "preview" && process.env.VERCEL_ENV !== "production" ? [{ href: "/control", title: "Control Plane (Preview)", description: "Independent control login and runtime database routing.", icon: Database }] : []),
   { href: "/system/data-sources", title: "Nguồn dữ liệu", description: "Kiểm tra nhà cung cấp dữ liệu nghiệp vụ đang hoạt động.", icon: Database },
   { href: "/system/infrastructure", title: "Hạ tầng Docker", description: "Xem dịch vụ Canonical và trạng thái tenant.", icon: Server },
   { href: "/settings/stores", title: "Cửa hàng trên nền tảng", description: "Quản lý tenant và trạng thái cửa hàng.", icon: Building2 },

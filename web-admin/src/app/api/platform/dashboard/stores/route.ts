@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { portalActor } from "../../../../../../backend/core/manager-scope";
 import { createServiceRoleSupabaseClient } from "../../../../../../backend/core/supabase";
@@ -10,7 +11,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store" };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   try {
     const actor = await portalActor(request);
     if (actor.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403, headers });
@@ -42,3 +43,5 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Không có quyền hoặc phiên hết hạn" }, { status: 403, headers });
   }
 }
+
+export const GET = withProviderRoute(handlerGET);

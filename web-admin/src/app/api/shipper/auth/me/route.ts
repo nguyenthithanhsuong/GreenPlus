@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import {
   requireShipper,
@@ -5,7 +6,7 @@ import {
 } from "../../../../../../backend/modules/delivery-tracking/shipper-delivery.service";
 import { createServiceRoleSupabaseClient } from "../../../../../../backend/core/supabase";
 export const runtime = "nodejs";
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   try {
     const id = await requireShipper(request);
     const { data, error } = await createServiceRoleSupabaseClient()
@@ -29,3 +30,7 @@ export async function GET(request: Request) {
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

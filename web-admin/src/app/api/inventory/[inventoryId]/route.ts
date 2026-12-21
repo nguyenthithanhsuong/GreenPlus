@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { AppError, toErrorMessage } from "../../../../../backend/core/errors";
@@ -97,5 +98,10 @@ async function handleDELETE(_: Request, context: Context) {
   }
 }
 
-export const PUT = withSentry(handlePUT);
-export const DELETE = withSentry(handleDELETE);
+const handlerPUT = withSentry(handlePUT);
+const handlerDELETE = withSentry(handleDELETE);
+
+export const dynamic = "force-dynamic";
+
+export const PUT = withProviderRoute(handlerPUT);
+export const DELETE = withProviderRoute(handlerDELETE);

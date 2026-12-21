@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { activeTenantScope } from "../../../../../../web-admin/backend/core/tenant-store";
 import { requireStorePermissionForUser } from "../../../../../../web-admin/backend/core/authorization";
@@ -48,5 +49,8 @@ const fleet = withSentry(async (request: Request) => {
   }
 });
 
-export const GET = fleet;
-export const POST = fleet;
+const handlerGET = fleet;
+const handlerPOST = fleet;
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

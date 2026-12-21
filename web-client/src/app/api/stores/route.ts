@@ -1,7 +1,8 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { identityDb as supabaseServer } from "../../../../backend/core/identity-db";
 export const runtime = "nodejs";
-export async function GET() {
+async function handlerGET() {
   try {
     const { data, error } = await supabaseServer
       .from("stores")
@@ -22,3 +23,7 @@ export async function GET() {
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

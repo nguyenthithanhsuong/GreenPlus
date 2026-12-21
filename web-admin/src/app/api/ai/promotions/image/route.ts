@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { storageFor } from "../../../../../../../packages/supabase-shared/src/storage-provider.mjs";
 import { randomUUID } from "node:crypto";
 import { requireAiActor } from "../../../../../../backend/modules/ai-assist/actor";
@@ -6,7 +7,7 @@ import { aiDb } from "../../../../../../backend/modules/ai-assist/db";
 export const runtime = "nodejs";
 const types: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const BUCKET = "Product-Image";
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   try {
     checkOrigin(request);
     if (Number(request.headers.get("content-length") || 0) > 5_500_000)
@@ -25,3 +26,7 @@ export async function POST(request: Request) {
     return Response.json({ imageUrl: data.publicUrl }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return aiErrorResponse(error); }
 }
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

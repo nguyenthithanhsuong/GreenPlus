@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { traceabilityFacade } from "../../../../../backend/modules/traceability/facades/traceability.facade";
@@ -7,7 +8,7 @@ type ScanBody = {
   qrCode?: string;
 };
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const body = (await request.json()) as ScanBody;
 
   const qrCode = body.qrCode?.trim() ?? "";
@@ -35,3 +36,7 @@ export const POST = withSentry(async (request: Request) => {
     status: 200,
   });
 });
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

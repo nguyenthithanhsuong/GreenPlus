@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { userManagementFacade } from "../../../../backend/modules/users/facades/user-management.facade";
@@ -25,7 +26,7 @@ import {
   LocationError,
 } from "../../../../../packages/location/index.mjs";
 
-export const GET = withSentry(async (request: Request) => {
+const handlerGET = withSentry(async (request: Request) => {
   const actor = await portalActor(request);
   logger.info("List users attempt");
 
@@ -271,7 +272,7 @@ export const GET = withSentry(async (request: Request) => {
   );
 });
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const actor = await portalActor(request);
   const body = (await request.json()) as {
     roleId?: string | null;
@@ -359,3 +360,8 @@ export const POST = withSentry(async (request: Request) => {
 
   return NextResponse.json(created, { status: 201 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

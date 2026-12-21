@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import {
   resolveDeliveryAddress,
   LocationError,
@@ -11,7 +12,7 @@ import {
 } from "../../../../../backend/core/request-auth";
 import { logger } from "@/lib/logger";
 
-export const GET = withSentry(async (request: Request) => {
+const handlerGET = withSentry(async (request: Request) => {
   const { searchParams } = new URL(request.url);
   const identity = await requireCustomerIdentity(request);
   const userId = assertCustomerId(
@@ -39,7 +40,7 @@ export const GET = withSentry(async (request: Request) => {
   return NextResponse.json(data, { status: 200 });
 });
 
-export const PUT = withSentry(async (request: Request) => {
+const handlerPUT = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   const body = (await request.json()) as {
     userId?: string;
@@ -97,3 +98,8 @@ export const PUT = withSentry(async (request: Request) => {
 
   return NextResponse.json(data, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const PUT = withProviderRoute(handlerPUT);

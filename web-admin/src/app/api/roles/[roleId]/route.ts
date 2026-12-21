@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { roleManagementFacade } from "../../../../../backend/modules/roles/facades/role-management.facade";
@@ -10,7 +11,7 @@ type Context = {
   }>;
 };
 
-export const PUT = withSentry(async (request: Request, context: Context) => {
+const handlerPUT = withSentry(async (request: Request, context: Context) => {
   const { roleId } = await context.params;
 
   const body = (await request.json()) as {
@@ -50,7 +51,7 @@ export const PUT = withSentry(async (request: Request, context: Context) => {
   return NextResponse.json(updated, { status: 200 });
 });
 
-export const PATCH = withSentry(async (request: Request, context: Context) => {
+const handlerPATCH = withSentry(async (request: Request, context: Context) => {
   const { roleId } = await context.params;
 
   const body = (await request.json()) as {
@@ -100,7 +101,7 @@ export const PATCH = withSentry(async (request: Request, context: Context) => {
   return NextResponse.json(updated, { status: 200 });
 });
 
-export const DELETE = withSentry(async (request: Request, context: Context) => {
+const handlerDELETE = withSentry(async (request: Request, context: Context) => {
   const { roleId } = await context.params;
 
   logger.info("Delete role attempt", { roleId });
@@ -117,3 +118,9 @@ export const DELETE = withSentry(async (request: Request, context: Context) => {
 
   return NextResponse.json({ deleted: true }, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const PUT = withProviderRoute(handlerPUT);
+export const PATCH = withProviderRoute(handlerPATCH);
+export const DELETE = withProviderRoute(handlerDELETE);

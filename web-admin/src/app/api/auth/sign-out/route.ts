@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { staffCookieName, staffStoreCookieName } from "@/lib/staff-surface";
 import { cookieToken, revokeSession } from "../../../../../../packages/supabase-shared/src/account-security.mjs";
 import { identityDb as supabaseServer } from "../../../../../backend/core/identity-db";
@@ -5,7 +6,7 @@ import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) {
     return NextResponse.json({ error: "Nguồn yêu cầu không hợp lệ" }, { status: 403 });
@@ -32,3 +33,7 @@ export async function POST(request: Request) {
   });
   return response;
 }
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

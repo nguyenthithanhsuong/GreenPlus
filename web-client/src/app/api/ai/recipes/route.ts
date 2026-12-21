@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { requireCustomerAi } from "../../../../../backend/modules/ai-assist/actor";
 import { clientTenantDb } from "../../../../../backend/core/portal-db";
 import { callAiService } from "../../../../../../packages/ai-core/ai-client.mjs";
@@ -6,7 +7,7 @@ import { safeText } from "../../../../../../packages/ai-core/policy.mjs";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   try {
     requireJsonOrigin(request);
     const input = (await readBoundedJson(request)) as {
@@ -104,3 +105,7 @@ export async function POST(request: Request) {
     return apiFailure(error);
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

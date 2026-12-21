@@ -1,10 +1,11 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { LocationError } from "../../../../../packages/location/index.mjs";
 import { geocodeCustomerAddress } from "../../../../backend/modules/addresses/vn-address-resolver";
 
 export const runtime = "nodejs";
 
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   try {
     const params = new URL(request.url).searchParams;
     const q = params.get("q") ?? "";
@@ -28,3 +29,7 @@ export async function GET(request: Request) {
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);

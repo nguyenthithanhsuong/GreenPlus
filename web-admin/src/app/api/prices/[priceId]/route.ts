@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { priceManagementFacade } from "../../../../../backend/modules/prices/facades/price-management.facade";
@@ -9,7 +10,7 @@ type Context = {
   }>;
 };
 
-export const PUT = withSentry(async (request: Request, context: Context) => {
+const handlerPUT = withSentry(async (request: Request, context: Context) => {
   const { priceId } = await context.params;
   const force = new URL(request.url).searchParams.get("force") === "true";
 
@@ -46,7 +47,7 @@ export const PUT = withSentry(async (request: Request, context: Context) => {
   return NextResponse.json(updated, { status: 200 });
 });
 
-export const DELETE = withSentry(async (request: Request, context: Context) => {
+const handlerDELETE = withSentry(async (request: Request, context: Context) => {
   const { priceId } = await context.params;
   const force = new URL(request.url).searchParams.get("force") === "true";
 
@@ -63,3 +64,8 @@ export const DELETE = withSentry(async (request: Request, context: Context) => {
 
   return NextResponse.json({ deleted: true }, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const PUT = withProviderRoute(handlerPUT);
+export const DELETE = withProviderRoute(handlerDELETE);

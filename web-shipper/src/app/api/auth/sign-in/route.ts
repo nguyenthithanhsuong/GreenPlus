@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { readBoundedJson } from "../../../../../../packages/ai-core/response.mjs";
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE } from "../../../../lib/shipper-session";
@@ -9,7 +10,7 @@ import { SESSION_HOURS } from "../../../../lib/shipper-shared-auth.mjs";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   // Prevent browser-based cross-origin login and cookie injection.
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) {
@@ -67,3 +68,7 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
@@ -22,7 +23,7 @@ type NoteBody = {
   storeId?: string;
 };
 
-export const PUT = withSentry(async (request: Request) => {
+const handlerPUT = withSentry(async (request: Request) => {
   const identity = await requireCustomerIdentity(request);
   const body = (await request.json()) as NoteBody;
   const store = await resolveStoreContext(body.storeId, identity);
@@ -94,3 +95,7 @@ export const PUT = withSentry(async (request: Request) => {
 
   return NextResponse.json(cart, { status: 200 });
 });
+
+export const dynamic = "force-dynamic";
+
+export const PUT = withProviderRoute(handlerPUT);

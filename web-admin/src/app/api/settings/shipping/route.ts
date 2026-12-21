@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { portalActor, managerStoreIds } from '../../../../../backend/core/manager-scope';
 import { AppError } from '../../../../../backend/core/errors';
 import { createServiceRoleSupabaseClient } from '../../../../../backend/core/supabase';
@@ -23,7 +24,7 @@ async function actorStores(request:Request, write = false) {
   if(error)throw Error('Stores unavailable');
   return {db,stores:data??[],docker,canEdit:actor.role==='manager'};
 }
-export async function GET(request:Request) {
+async function handlerGET(request:Request) {
   try {
     const {db,stores,docker,canEdit}=await actorStores(request);
     const storeId=new URL(request.url).searchParams.get('storeId')??stores[0]?.store_id;
@@ -39,7 +40,7 @@ export async function GET(request:Request) {
     return Response.json({error:'Không thể đọc cấu hình phí vận chuyển'},{status:503});
   }
 }
-export async function PUT(request:Request) {
+async function handlerPUT(request:Request) {
   try {
     const origin=request.headers.get('origin');
     if(origin && origin!==new URL(request.url).origin)return Response.json({error:'Origin không hợp lệ'},{status:403});
@@ -72,3 +73,8 @@ export async function PUT(request:Request) {
     return Response.json({error:error instanceof TypeError?'Cấu hình phí ship không hợp lệ':'Không lưu được cài đặt phí vận chuyển'},{status:error instanceof TypeError?400:503});
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const PUT = withProviderRoute(handlerPUT);

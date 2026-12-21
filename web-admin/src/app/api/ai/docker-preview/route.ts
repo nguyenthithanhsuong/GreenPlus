@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { cookies } from "next/headers";
 import { portalActor } from "../../../../../backend/core/manager-scope";
 import { fetchDockerGateway } from "../../../../../backend/core/docker-gateway.mjs";
@@ -9,7 +10,7 @@ export const dynamic="force-dynamic";
 
 type Inventory={store_id:string;product_id:string;available:number};
 type Product={product_id:string;store_id:string;name:string};
-export async function GET(request:Request){
+async function handlerGET(request:Request){
  try{
   if(process.env.GREENPLUS_TENANCY_DEMO!=="true")return Response.json({error:"Docker sandbox chưa được bật"},{status:404});
   const actor=await portalActor(request);
@@ -34,3 +35,5 @@ export async function GET(request:Request){
   return Response.json({source:"docker-three-tier-sandbox",previewOnly:true,partial:inventory.items.length>200,items:data.items,notice:"Sandbox không có dữ liệu lô và lịch sử 90 ngày. Mọi dự báo có độ tin cậy thấp. Không lưu đề xuất hoặc ghi Supabase."},{headers:{"Cache-Control":"no-store"}});
  }catch(error){return apiFailure(error);}
 }
+
+export const GET = withProviderRoute(handlerGET);

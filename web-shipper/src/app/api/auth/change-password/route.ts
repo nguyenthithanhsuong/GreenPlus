@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import {
   requireShipper,
@@ -14,7 +15,7 @@ import {
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "no-store" };
 
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin)
     return NextResponse.json(
@@ -86,3 +87,7 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

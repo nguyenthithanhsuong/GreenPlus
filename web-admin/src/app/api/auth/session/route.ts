@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { currentStaffSurface, isStaffRole, staffCookieName } from "@/lib/staff-surface";
 import { NextResponse } from "next/server";
 import { cookieToken } from "../../../../../../packages/supabase-shared/src/account-security.mjs";
@@ -11,7 +12,7 @@ const noStore = { "Cache-Control": "private, no-store" };
 
 type RoleRow = { role_name?: string | null };
 
-export async function GET(request: Request) {
+async function handlerGET(request: Request) {
   // Avoid the legacy Admin cookie alias and read the current portal's HttpOnly cookie.
   const token = cookieToken(request, staffCookieName);
   if (!token) {
@@ -61,3 +62,5 @@ export async function GET(request: Request) {
   }
   return NextResponse.json({ userId: data.user_id, role: currentRole }, { headers: noStore });
 }
+
+export const GET = withProviderRoute(handlerGET);

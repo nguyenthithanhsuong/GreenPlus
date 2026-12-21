@@ -1,10 +1,11 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
 import {AppError} from "../../../../backend/core/errors";
 import { batchManagementFacade } from "../../../../backend/modules/batches/facades/batch-management.facade";
 import { logger } from "@/lib/logger";
 
-export const GET = withSentry(async () => {
+const handlerGET = withSentry(async () => {
   logger.info("List batches attempt");
 
   const start = Date.now();
@@ -18,7 +19,7 @@ export const GET = withSentry(async () => {
   return NextResponse.json({ items, total: items.length }, { status: 200 });
 });
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
   const body = (await request.json()) as {
     productId?: string;
     supplierId?: string;
@@ -70,3 +71,8 @@ export const POST = withSentry(async (request: Request) => {
     throw error;
   }
 });
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);

@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { portalActor } from "../../../../../backend/core/manager-scope";
@@ -40,7 +41,14 @@ async function proxy(request: Request, method: "GET" | "POST" | "PATCH" | "DELET
     return NextResponse.json({ error: error instanceof DockerGatewayError ? error.message : "Docker request failed" }, { status: 503 });
   }
 }
-export async function GET(request: Request) { return proxy(request, "GET"); }
-export async function POST(request: Request) { return proxy(request, "POST"); }
-export async function PATCH(request: Request) { return proxy(request, "PATCH"); }
-export async function DELETE(request: Request) { return proxy(request, "DELETE"); }
+async function handlerGET(request: Request) { return proxy(request, "GET"); }
+async function handlerPOST(request: Request) { return proxy(request, "POST"); }
+async function handlerPATCH(request: Request) { return proxy(request, "PATCH"); }
+async function handlerDELETE(request: Request) { return proxy(request, "DELETE"); }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);
+export const PATCH = withProviderRoute(handlerPATCH);
+export const DELETE = withProviderRoute(handlerDELETE);

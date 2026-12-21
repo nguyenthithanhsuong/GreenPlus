@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { selectBackend } from "../../../../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { canonicalAction } from "../../../../../../../../packages/supabase-shared/src/canonical-request.mjs";
 import { requireShipper, requireDeliveryOperator } from "../../../../../../server/shipper-auth";
@@ -7,7 +8,7 @@ import { validDeliveryFix } from "../../../../../../../../packages/location/deli
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 
-export async function POST(request: Request, context: { params: Promise<{ orderId: string }> }) {
+async function handlerPOST(request: Request, context: { params: Promise<{ orderId: string }> }) {
   try {
     const origin = request.headers.get("origin");
     if (!origin || origin !== new URL(request.url).origin) throw failure("FORBIDDEN", 403);
@@ -32,3 +33,5 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
     return businessResponse(request, error);
   }
 }
+
+export const POST = withProviderRoute(handlerPOST);

@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { readOwnedAddress } from "../../../../../backend/modules/addresses/saved-address.mjs";
 import { getSupabaseServer } from "../../../../../backend/core/supabase";
 import { LocationError } from '../../../../../../packages/location/index.mjs';
@@ -12,7 +13,7 @@ import { selectBackend } from '../../../../../../packages/supabase-shared/src/ba
 import { canonicalAction } from '../../../../../../packages/supabase-shared/src/canonical-request.mjs';
 import { businessResponse } from '../../../../../../packages/supabase-shared/src/business-api.mjs';
 export const runtime='nodejs';
-export async function POST(request:Request) {
+async function handlerPOST(request:Request) {
   try {
     const identity=await requireCustomerIdentity(request);
     const input=await readBoundedJson(request,{maxBytes:8192}) as {storeId?:string;deliveryAddress?:string;deliveryAddressId?:string} & CheckoutIntentInput;
@@ -39,3 +40,7 @@ export async function POST(request:Request) {
     return Response.json({error:status===500?'Không thể tính phí giao hàng':(error instanceof Error?error.message:'Dữ liệu không hợp lệ')},{status});
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

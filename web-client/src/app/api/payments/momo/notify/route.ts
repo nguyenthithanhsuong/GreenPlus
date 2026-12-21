@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { NextResponse } from "next/server";
 import { getSupabaseServer } from "../../../../../../backend/core/supabase";
 import { parseMomoNotification } from "../../../../../../../packages/payment-gateways/momo.mjs";
@@ -5,7 +6,7 @@ import { parseMomoNotification } from "../../../../../../../packages/payment-gat
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   try {
     const length = Number(request.headers.get("content-length") ?? 0);
     if (length > 8192) return NextResponse.json({ message: "invalid" }, { status: 413 });
@@ -26,3 +27,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "invalid" }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
 }
+
+export const POST = withProviderRoute(handlerPOST);

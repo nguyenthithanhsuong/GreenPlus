@@ -1,0 +1,41 @@
+{
+  "baseline": {
+    "total": 706,
+    "pass": 681,
+    "fail": 25
+  },
+  "candidate": {
+    "total": 714,
+    "pass": 689,
+    "fail": 25
+  },
+  "new_failures": [],
+  "baseline_existing_failures": [
+    "AI support payload spread accepts only object-shaped arguments",
+    "Shipper dashboard avoids duplicate polling during slow API calls",
+    "Shipper has a Sentry global error boundary",
+    "Shipper help and live support routes remain available",
+    "Web Client retains its full chat route while the assistant leaves primary navigation",
+    "all product browsing surfaces allow changing store and reload when changed",
+    "all seven ShipperShell callers use serializable, mapped icon identifiers",
+    "all update dependencies from split migration patches are present",
+    "desktop storefront has separate responsive product/category grids",
+    "detail and related product requests carry selected store, and reload on store change",
+    "general support UI is accessible from all three help pages and does not require an order ID",
+    "minimal root command aliases stay consistent with dev runner",
+    "product browse availability uses actual per-store sellable stock",
+    "promotions cancel superseded network requests and avoid untrusted remote-image optimization",
+    "public auth/health must not require an existing admin cookie",
+    "read-only CI gate and Client workspace tests are wired into root and Actions",
+    "read-only status accepts an npm-style PATH executable end-to-end on Unix",
+    "root command surface stays small without breaking CI aliases",
+    "shipper supports image QR fallback without uploading photos and still searches only assigned deliveries",
+    "store selector starts auto recommendation after async store loading, not synchronously in an effect",
+    "tests/canonical-demo-bootstrap.test.mjs",
+    "tests/customer-commerce-summary.test.mjs",
+    "tests/customer-reminder-store.test.mjs",
+    "the status gate accepts a real-looking Supabase v3 Markdown table end-to-end",
+    "three web applications use the shared theme controller and CSS"
+  ],
+  "note": "Node offline tests only. 8 new tests passed. Full dependency-installed typecheck/build and actual SQL/Auth/Vercel/Docker not run. Final documentation/conditional link edits after suite. No production operations."
+}

@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { readBoundedJson } from "../../../../../../packages/ai-core/response.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
@@ -6,7 +7,7 @@ import { authFacade } from "../../../../../backend/modules/customer-auth/facades
 import { AuthRepository } from "../../../../../backend/modules/customer-auth/auth.repository";
 import { logger } from "@/lib/logger";
 
-export const POST = withSentry(async (request: Request) => {
+const handlerPOST = withSentry(async (request: Request) => {
     const origin = request.headers.get("origin");
     if (origin && origin !== new URL(request.url).origin) return NextResponse.json({error:"Invalid origin"},{status:403});
   const body = (await readBoundedJson(request,{maxBytes:8192}).catch(error=>{
@@ -86,3 +87,7 @@ export const POST = withSentry(async (request: Request) => {
     return NextResponse.json(errorResponse, { status: error.statusCode });
   }
 });
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

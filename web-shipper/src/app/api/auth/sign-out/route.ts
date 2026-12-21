@@ -1,8 +1,9 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { cookieToken, revokeSession } from "../../../../../../packages/supabase-shared/src/account-security.mjs";
 import { shipperIdentityDb as shipperDb } from "../../../../server/identity-db";
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE } from "../../../../lib/shipper-session";
-export async function POST(request: Request) {
+async function handlerPOST(request: Request) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) {
     return NextResponse.json(
@@ -25,3 +26,7 @@ export async function POST(request: Request) {
   });
   return response;
 }
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);

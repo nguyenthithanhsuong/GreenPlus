@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { withSentry } from "@/lib/with-sentry";
 import { assertCustomerId, requireCustomerIdentity } from "../../../../backend/core/request-auth";
 import { resolveStoreContext } from "../../../../backend/core/store-context";
@@ -6,7 +7,7 @@ import { selectBackend } from "../../../../../packages/supabase-shared/src/backe
 import { canonicalAction } from "../../../../../packages/supabase-shared/src/canonical-request.mjs";
 import { businessBody,businessResponse,failure,rpcResult,uuid,ok } from "../../../../../packages/supabase-shared/src/business-api.mjs";
 
-export const POST = withSentry(async (request:Request) => {
+const handlerPOST = withSentry(async (request:Request) => {
   try {
     const origin=request.headers.get("origin");
     if(origin&&origin!==new URL(request.url).origin)throw failure("FORBIDDEN",403);
@@ -29,7 +30,7 @@ export const POST = withSentry(async (request:Request) => {
   }catch(error){return businessResponse(request,error);}
 });
 
-export const GET = withSentry(async (request:Request) => {
+const handlerGET = withSentry(async (request:Request) => {
   try {
     const actor=await requireCustomerIdentity(request), params=new URL(request.url).searchParams;
     const userId=assertCustomerId(params.get("userId")??params.get("user_id")??undefined,actor.userId);
@@ -41,3 +42,8 @@ export const GET = withSentry(async (request:Request) => {
     return ok({items});
   }catch(error){return businessResponse(request,error);}
 });
+
+export const dynamic = "force-dynamic";
+
+export const POST = withProviderRoute(handlerPOST);
+export const GET = withProviderRoute(handlerGET);

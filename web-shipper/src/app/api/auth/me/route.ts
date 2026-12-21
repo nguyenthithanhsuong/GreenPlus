@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import {
   resolveDeliveryAddress,
   LocationError,
@@ -15,7 +16,7 @@ import { normalizeShipperProfile } from "../../../../lib/shipper-profile.mjs";
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "no-store" };
 
-export async function GET() {
+async function handlerGET() {
   try {
     const user = await requireShipper();
     return NextResponse.json({ user }, { headers: noStore });
@@ -29,7 +30,7 @@ export async function GET() {
 }
 
 /** Only profile contact data can change; identity, email, status, role and store permissions cannot. */
-export async function PATCH(request: Request) {
+async function handlerPATCH(request: Request) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin)
     return NextResponse.json(
@@ -83,3 +84,8 @@ export async function PATCH(request: Request) {
     );
   }
 }
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const PATCH = withProviderRoute(handlerPATCH);

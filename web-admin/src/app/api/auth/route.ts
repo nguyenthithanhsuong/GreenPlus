@@ -1,3 +1,4 @@
+import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { isStaffRole } from "@/lib/staff-surface";
 import { withSentry } from "@/lib/with-sentry";
 import { NextResponse } from "next/server";
@@ -13,7 +14,7 @@ function readAccessToken(request: Request, fallbackToken?: string): string {
   return (fallbackToken ?? bearerToken).trim();
 }
 
-export const GET = withSentry(
+const handlerGET = withSentry(
   async () => {
     logger.info("Auth API health check");
 
@@ -29,7 +30,7 @@ export const GET = withSentry(
   { publicRoute: true },
 );
 
-export const POST = withSentry(
+const handlerPOST = withSentry(
   async (request) => {
     const start = Date.now();
     let userId = "";
@@ -62,3 +63,8 @@ export const POST = withSentry(
   },
   { publicRoute: true },
 );
+
+export const dynamic = "force-dynamic";
+
+export const GET = withProviderRoute(handlerGET);
+export const POST = withProviderRoute(handlerPOST);
