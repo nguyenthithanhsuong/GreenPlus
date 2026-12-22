@@ -1,3 +1,4 @@
+import { staffCookiePattern } from "../../../../packages/supabase-shared/src/staff-surface.mjs";
 import { canonicalAction } from "../../../../packages/supabase-shared/src/canonical-request.mjs";
 import { AppError } from "../../core/errors";
 import { resolveTenantScope } from "../../core/tenant-request";
@@ -19,7 +20,7 @@ type BusinessAction =
 
 export function selectedStoreId(request: Request): string {
   const cookie = request.headers.get("cookie") ?? "";
-  const cookieStore = cookie.match(/(?:^|;\s*)gp_current_store=([^;]+)/)?.[1];
+  const cookieStore = cookie.match(staffCookiePattern("store"))?.[1];
   let storeId: string;
   try {
     storeId = decodeURIComponent(request.headers.get("x-greenplus-store-id") ?? cookieStore ?? "");
@@ -34,7 +35,7 @@ export function selectedStoreId(request: Request): string {
 export async function resolveSelectedStoreId(request: Request): Promise<string> {
   const headerStore = request.headers.get("x-greenplus-store-id");
   const cookie = request.headers.get("cookie") ?? "";
-  const cookieStore = cookie.match(/(?:^|;\s*)gp_current_store=([^;]+)/)?.[1];
+  const cookieStore = cookie.match(staffCookiePattern("store"))?.[1];
   if (headerStore || cookieStore) return selectedStoreId(request);
   const scope = await resolveTenantScope(request);
   if (scope?.storeIds[0]) return scope.storeIds[0];

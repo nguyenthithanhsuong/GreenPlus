@@ -1,3 +1,4 @@
+import { staffCookiePattern } from "../../../packages/supabase-shared/src/staff-surface.mjs";
 import { AppError } from "./errors";
 import { controlPlaneDb } from "./identity-db";
 import { AuthService } from "../modules/auth/auth.service";
@@ -6,7 +7,7 @@ export function portalActor(request: Request): Promise<{ id: string; role: "admi
 export function portalActor(request: Request, options: { allowEmployee: true }): Promise<{ id: string; role: "admin" | "manager" | "employee" }>;
 export async function portalActor(request: Request, options?: { allowEmployee: true }): Promise<{ id: string; role: "admin" | "manager" | "employee" }> {
   const cookie = request.headers.get("cookie") ?? "";
-  const token = cookie.match(/(?:^|;\s*)gp_admin_auth=([^;]+)/)?.[1];
+  const token = cookie.match(staffCookiePattern("auth"))?.[1];
   if (!token) throw new AppError("Unauthorized", 401);
   let identity;
   try {

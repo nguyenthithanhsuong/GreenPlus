@@ -22,9 +22,9 @@ for (const path of ['/api/auth/session', '/api/auth/sign-out']) {
     assert.equal(cookieToken(request,STAFF_SURFACES.admin.cookie),'admin-token');
   });
 }
-test('Manager shared business routes retain the legacy internal alias safely',()=>{
+test('Manager shared business routes preserve native cookies',()=>{
   const headers=staffRequestHeaders(both,'manager','/api/orders');
-  assert.equal(headers.get('cookie'),'other=x; gp_admin_auth=manager-token; gp_current_store=B');
+  assert.equal(headers.get('cookie'),'gp_manager_auth=manager-token; gp_manager_current_store=B; other=x');
   assert.equal(staffRequestHeaders(new Headers({cookie:'gp_admin_auth=admin-token'}),'manager','/api/orders').get('cookie'),null);
 });
 test('Session and logout handlers use the real staff cookie and session keeps authorization checks',()=>{
@@ -42,4 +42,29 @@ test('Session and logout handlers use the real staff cookie and session keeps au
  assert.equal(staffRoleAllowed('manager','admin'),false);
  assert.equal(staffRoleAllowed('manager','manager'),true);
  assert.equal(staffRoleAllowed('manager','employee'),true);
+});
+
+test('Native cookie resolution works even if middleware did not rewrite the header', async () => {
+  const {staffCookiePattern, staffCookieNameFor} = await import('../packages/supabase-shared/src/staff-surface.mjs');
+  const {canonicalSession} = await import('../packages/supabase-shared/src/canonical-request.mjs');
+  const original = process.env.NEXT_PUBLIC_STAFF_SURFACE;
+  try {
+    const request = new Request('https://manager.example/api/orders', {
+      headers: {cookie: 'gp_admin_auth=gpv1.admin.sig; gp_current_store=A; gp_manager_auth=gpv1.manager.sig; gp_manager_current_store=B'}
+    });
+    const adminOnly = new Request(request.url, {headers: {cookie: 'gp_admin_auth=gpv1.admin.sig; gp_current_store=A'}});
+    process.env.NEXT_PUBLIC_STAFF_SURFACE = 'manager';
+    assert.equal(staffCookieNameFor(), 'gp_manager_auth');
+    assert.equal(request.headers.get('cookie').match(staffCookiePattern('auth'))?.[1], 'gpv1.manager.sig');
+    assert.equal(request.headers.get('cookie').match(staffCookiePattern('store'))?.[1], 'B');
+    assert.equal(canonicalSession(request, 'admin'), 'gpv1.manager.sig');
+    assert.equal(adminOnly.headers.get('cookie').match(staffCookiePattern('auth')), null);
+    assert.throws(() => canonicalSession(adminOnly, 'admin'), /UNAUTHORIZED/);
+    process.env.NEXT_PUBLIC_STAFF_SURFACE = 'admin';
+    assert.equal(canonicalSession(request, 'admin'), 'gpv1.admin.sig');
+    assert.equal(request.headers.get('cookie').match(staffCookiePattern('store'))?.[1], 'A');
+  } finally {
+    if (original === undefined) delete process.env.NEXT_PUBLIC_STAFF_SURFACE;
+    else process.env.NEXT_PUBLIC_STAFF_SURFACE = original;
+  }
 });

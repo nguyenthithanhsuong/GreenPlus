@@ -1,3 +1,4 @@
+import { staffCookiePattern } from "@/lib/staff-surface";
 import { withProviderRoute } from "../../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { selectBackend } from "../../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { canonicalSession } from "../../../../../../packages/supabase-shared/src/canonical-request.mjs";
@@ -28,7 +29,7 @@ async function dockerStream(request: Request) {
     if (!user || user.status !== "active" || !role || role !== identity.role?.toLowerCase() || !["admin", "manager", "employee"].includes(role))
       return new Response(null, { status: 403 });
     const explicit = new URL(request.url).searchParams.get("storeId") ?? request.headers.get("x-greenplus-store-id");
-    const cookie = request.headers.get("cookie")?.match(/(?:^|;\s*)gp_current_store=([^;]+)/)?.[1];
+    const cookie = request.headers.get("cookie")?.match(staffCookiePattern("store"))?.[1];
     const chosen = explicit ?? (cookie ? decodeURIComponent(cookie) : null);
     let stores: string[];
     if (chosen) {
@@ -79,7 +80,7 @@ function idleStream(request: Request) {
 
 async function handlerGET(request: Request) {
   if (selectBackend() === "docker-multitenant") return dockerStream(request);
-  const token = request.headers.get("cookie")?.match(/(?:^|;\s*)gp_admin_auth=([^;]+)/)?.[1];
+  const token = request.headers.get("cookie")?.match(staffCookiePattern("auth"))?.[1];
   if (!token) return new Response(null, { status: 401 });
   const db = createServiceRoleSupabaseClient();
   try {

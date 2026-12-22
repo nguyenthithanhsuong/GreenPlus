@@ -15,7 +15,7 @@ test('staff roles and cookie names are isolated between portals',()=>{
  assert.notEqual(STAFF_SURFACES.admin.cookie,STAFF_SURFACES.manager.cookie);
  const source=new Headers({cookie:'gp_admin_auth=admin; gp_current_store=A; gp_manager_auth=manager; gp_manager_current_store=B; other=x'});
  const forwarded=staffRequestHeaders(source,'manager');
- assert.equal(forwarded.get('cookie'),'other=x; gp_admin_auth=manager; gp_current_store=B');
+ assert.equal(forwarded.get('cookie'),'gp_manager_auth=manager; gp_manager_current_store=B; other=x');
  assert.equal(staffRequestHeaders(new Headers({cookie:'gp_admin_auth=admin'}),'manager').get('cookie'),null);
  assert.equal(staffRequestHeaders(source,'admin').get('cookie'),source.get('cookie'));
 });

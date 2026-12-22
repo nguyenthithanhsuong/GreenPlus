@@ -1,3 +1,4 @@
+import { staffCookiePattern } from "../../../packages/supabase-shared/src/staff-surface.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { createCanonicalPortalFetch } from "../../../packages/supabase-shared/src/canonical-client.mjs";
 import { AppError } from "./errors";
@@ -7,7 +8,7 @@ const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function extractAdminToken(request: Request): string {
   const cookie = request.headers.get("cookie") ?? "";
-  const cookieMatch = cookie.match(/(?:^|;\s*)gp_admin_auth=([^;]+)/);
+  const cookieMatch = cookie.match(staffCookiePattern("auth"));
   if (cookieMatch?.[1]) {
     try {
       const decoded = decodeURIComponent(cookieMatch[1]).trim();
@@ -25,7 +26,7 @@ export function extractAdminToken(request: Request): string {
 export function extractExplicitStoreId(request: Request): string | null {
   const headerStore = request.headers.get("x-greenplus-store-id");
   const cookie = request.headers.get("cookie") ?? "";
-  const cookieMatch = cookie.match(/(?:^|;\s*)gp_current_store=([^;]+)/);
+  const cookieMatch = cookie.match(staffCookiePattern("store"));
   const raw = headerStore ?? cookieMatch?.[1] ?? null;
   if (raw === null) return null;
   let value: string;

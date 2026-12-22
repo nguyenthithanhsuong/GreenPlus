@@ -1,3 +1,4 @@
+import { staffCookiePattern } from "../../../packages/supabase-shared/src/staff-surface.mjs";
 import { AuthService } from "../modules/auth/auth.service";
 import { AppError } from "./errors";
 import { controlPlaneDb } from "./identity-db";
@@ -19,7 +20,7 @@ export async function resolveTenantScope(
   request: Request,
 ): Promise<TenantScope | null> {
   const cookie = request.headers.get("cookie") ?? "";
-  const cookieMatch = cookie.match(/(?:^|;\s*)gp_admin_auth=([^;]+)/);
+  const cookieMatch = cookie.match(staffCookiePattern("auth"));
   let cookieToken = "";
   if (cookieMatch?.[1]) {
     try {
@@ -86,7 +87,7 @@ export async function resolveTenantScope(
   }
   if (!allowed.size) throw new AppError("No authorized store is assigned", 403);
 
-  const cookieStore = cookie.match(/(?:^|;\s*)gp_current_store=([^;]+)/)?.[1];
+  const cookieStore = cookie.match(staffCookiePattern("store"))?.[1];
   const explicit = request.headers.get("x-greenplus-store-id");
   if (explicit && !allowed.has(explicit))
     throw new AppError("Store access denied", 403);

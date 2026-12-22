@@ -7,19 +7,22 @@ export function staffSurface(value) { return value === 'manager' ? 'manager' : '
 export function staffRoleAllowed(surface, role) {
   return typeof role === 'string' && STAFF_SURFACES[staffSurface(surface)].roles.includes(role.toLowerCase());
 }
-/** Map the manager's private cookies to the shared staff handlers' internal names. */
-export function staffRequestHeaders(headers, surface, pathname = '') {
+/** Resolve cookie names using the portal's build-time identity, never a request header. */
+export function staffCookiePattern(kind, surface = staffSurface(process.env.NEXT_PUBLIC_STAFF_SURFACE)) {
+  const name = STAFF_SURFACES[surface][kind === 'store' ? 'storeCookie' : 'cookie'];
+  return new RegExp('(?:^|;\\s*)' + name + '=([^;]+)');
+}
+export function staffCookieNameFor(surface = staffSurface(process.env.NEXT_PUBLIC_STAFF_SURFACE)) {
+  return STAFF_SURFACES[surface].cookie;
+}
+/** Preserve native portal cookies; do not forward Admin credentials to Manager. */
+export function staffRequestHeaders(headers, surface, _pathname = '') {
   const result = new Headers(headers);
   if (staffSurface(surface) !== 'manager') return result;
-  // Auth session/logout use the actual portal cookie, never the shared legacy alias.
-  const nativeAuthCookie = pathname === '/api/auth/session' || pathname === '/api/auth/sign-out';
   const pairs = (headers.get('cookie') || '').split(';').map(p => p.trim()).filter(Boolean);
-  const values = new Map(pairs.map(p => { const i=p.indexOf('='); return i<0 ? [p,''] : [p.slice(0,i),p.slice(i+1)]; }));
-  const token=values.get('gp_manager_auth'), store=values.get('gp_manager_current_store');
-  for (const name of ['gp_admin_auth','gp_current_store','gp_manager_auth','gp_manager_current_store']) values.delete(name);
-  if(token) values.set(nativeAuthCookie ? STAFF_SURFACES.manager.cookie : STAFF_SURFACES.admin.cookie,token);
-  if(store) values.set(nativeAuthCookie ? STAFF_SURFACES.manager.storeCookie : STAFF_SURFACES.admin.storeCookie,store);
-  if(values.size) result.set('cookie',[...values].map(([k,v])=>`${k}=${v}`).join('; '));
+  const excluded = new Set([STAFF_SURFACES.admin.cookie, STAFF_SURFACES.admin.storeCookie]);
+  const kept = pairs.filter(p => !excluded.has(p.split('=', 1)[0]));
+  if (kept.length) result.set('cookie', kept.join('; '));
   else result.delete('cookie');
   return result;
 }

@@ -1,3 +1,4 @@
+import { staffCookiePattern } from "@/lib/staff-surface";
 import { withProviderRoute } from "../../../../../packages/supabase-shared/src/control-plane.mjs";
 import { selectBackend } from "../../../../../packages/supabase-shared/src/backend-provider.mjs";
 import { canonicalCatalogRoute } from "../../../../../packages/supabase-shared/src/canonical-catalog.mjs";
@@ -18,7 +19,7 @@ function readAccessToken(request: Request): string {
   }
 
   const cookieHeader = request.headers.get("cookie") ?? "";
-  const cookieMatch = cookieHeader.match(/(?:^|;\s*)gp_admin_auth=([^;]+)/);
+  const cookieMatch = cookieHeader.match(staffCookiePattern("auth"));
 
   return cookieMatch ? decodeURIComponent(cookieMatch[1]).trim() : "";
 }
