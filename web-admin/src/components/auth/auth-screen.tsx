@@ -1,5 +1,6 @@
 "use client";
 
+import { verifyLoginSession } from "../../../../packages/support-ui/verify-login-session.mjs";
 import { AuthOptions, OtpField } from "../../../../packages/support-ui/AuthOptions";
 import { needsOtp, loginFeedback } from "../../../../packages/support-ui/auth-feedback.mjs";
 
@@ -186,6 +187,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           throw new Error("Phản hồi đăng nhập thiếu dữ liệu phiên.");
         }
 
+        await verifyLoginSession("/api/auth/session", user.user_id, response);
         logger.info("Admin login success", { roleName, duration_ms });
 
         setAuth(
@@ -202,7 +204,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           },
         );
 
-        router.replace("/dashboard");
+        window.location.assign("/dashboard");
         return;
       }
 

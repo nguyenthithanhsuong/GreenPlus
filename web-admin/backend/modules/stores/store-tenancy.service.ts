@@ -180,7 +180,8 @@ export async function enrichStoresWithTenancy(
     }
   }
   const isPlatformAdmin = actor.role === "admin";
-  const items: StoreRow[] = stores.map((store) => {
+  const visibleStores = isPlatformAdmin ? stores : stores.filter((store) => byStore.get(store.store_id)?.registryStatus === "ACTIVE");
+  const items: StoreRow[] = visibleStores.map((store) => {
     const entry = byStore.get(store.store_id);
     const displayTier = mapRawTierToDisplay(entry?.tier);
     const rawTier = (entry?.tier ?? null) as StoreRawTier;

@@ -1,5 +1,6 @@
 "use client";
 
+import { verifyLoginSession } from "../../../../packages/support-ui/verify-login-session.mjs";
 import {
   AuthOptions,
   OtpField,
@@ -13,7 +14,6 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useShipperPwa } from "../PwaRegister";
-import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
@@ -31,7 +31,6 @@ import {
 import styles from "./login.module.css";
 
 export default function ShipperLogin() {
-  const router = useRouter();
   const { online } = useShipperPwa();
   const locked = useRef(false),
     mounted = useRef(true);
@@ -76,8 +75,8 @@ export default function ShipperLogin() {
             : loginFeedback(response.status, data.error);
         throw new Error(feedback);
       }
-      router.replace("/");
-      router.refresh();
+      await verifyLoginSession("/api/auth/me", data?.user?.user_id, response);
+      if (mounted.current) window.location.assign("/");
     } catch (e) {
       if (mounted.current)
         setError(

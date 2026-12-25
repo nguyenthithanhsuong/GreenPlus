@@ -1,5 +1,5 @@
 import { canUseClientPortal } from "../../../packages/supabase-shared/src/client-portal-policy.mjs";
-import { sessionIsActive } from "../../../packages/supabase-shared/src/account-security.mjs";
+import { sessionIsActive, customerSessionToken } from "../../../packages/supabase-shared/src/account-security.mjs";
 import { identityDb as supabaseServer } from "./identity-db";
 import { createHmac, timingSafeEqual } from "crypto";
 import { AppError } from "./errors";
@@ -23,26 +23,10 @@ function getSessionSecret(): string {
   return secret;
 }
 
-function readCookie(request: Request, name: string): string {
-  const cookieHeader = request.headers.get("cookie") ?? "";
-  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
-  return match ? decodeURIComponent(match[1]).trim() : "";
-}
-
-function readAccessToken(request: Request): string {
-  const authorization = request.headers.get("authorization") ?? "";
-
-  if (authorization.toLowerCase().startsWith("bearer ")) {
-    return authorization.slice("bearer ".length).trim();
-  }
-
-  return readCookie(request, "gp_customer_auth");
-}
-
 export async function requireCustomerIdentity(
   request: Request,
 ): Promise<CustomerTokenPayload> {
-  const token = readAccessToken(request);
+  const token = customerSessionToken(request);
   const [prefix, payloadEncoded, signature] = token.split(".");
 
   if (token.split(".").length !== 3 || prefix !== "gpc1" || !payloadEncoded || !signature) {

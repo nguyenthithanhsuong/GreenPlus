@@ -73,24 +73,12 @@ export class AuthRepository {
     const { data, error } = await supabaseServer
       .from("roles")
       .select("role_id")
+      .ilike("role_name", "customer")
       .eq("is_customer", true)
       .maybeSingle();
 
-    if (!error && data?.role_id) {
-      return String(data.role_id);
-    }
-
-    const { data: fallbackData, error: fallbackError } = await supabaseServer
-      .from("roles")
-      .select("role_id")
-      .ilike("role_name", "customer")
-      .maybeSingle();
-
-    if (fallbackError) {
-      return null;
-    }
-
-    return fallbackData?.role_id ? String(fallbackData.role_id) : null;
+    if (error || !data?.role_id) return null;
+    return String(data.role_id);
   }
 
   async createUser(input: {

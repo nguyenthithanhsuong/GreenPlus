@@ -86,7 +86,11 @@ export class AuthService {
 
     if (!accessToken.startsWith(`${CUSTOM_TOKEN_PREFIX}.`)) throw new Error("Unsupported session token");
     const identity=this.verifyCustomToken(accessToken);
-    const portal=identity.role.toLowerCase()==="shipper"?"shipper":"admin";
+    const normalizedRole = identity.role.toLowerCase();
+    const portal =
+      normalizedRole === "shipper" ? "shipper" :
+      normalizedRole === "manager" || normalizedRole === "employee" ? "manager" :
+      "admin";
     if(!(await sessionIsActive(supabaseServer,accessToken,identity.id,portal))) throw new Error("Session revoked");
     const {data,error}=await supabaseServer.from("users").select("status,roles(role_name)").eq("user_id",identity.id).maybeSingle();
     const roles=data?.roles as {role_name?:string}|{role_name?:string}[]|null|undefined;

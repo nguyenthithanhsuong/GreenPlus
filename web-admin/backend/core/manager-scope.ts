@@ -1,4 +1,4 @@
-import { staffCookiePattern } from "../../../packages/supabase-shared/src/staff-surface.mjs";
+import { staffCookiePattern, staffRoleAllowed, staffSurface } from "../../../packages/supabase-shared/src/staff-surface.mjs";
 import { AppError } from "./errors";
 import { controlPlaneDb } from "./identity-db";
 import { AuthService } from "../modules/auth/auth.service";
@@ -28,6 +28,7 @@ export async function portalActor(request: Request, options?: { allowEmployee: t
   const role = (
     Array.isArray(relation) ? relation[0]?.role_name : relation?.role_name
   )?.toLowerCase();
+  if (!staffRoleAllowed(staffSurface(process.env.NEXT_PUBLIC_STAFF_SURFACE), role)) throw new AppError("Forbidden", 403);
   if (role !== identity.role.toLowerCase()) throw new AppError("Forbidden", 403);
   if (role !== "admin" && role !== "manager" && !(options?.allowEmployee && role === "employee"))
     throw new AppError("Forbidden", 403);

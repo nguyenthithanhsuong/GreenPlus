@@ -5,6 +5,7 @@ import { resolve, join } from 'node:path';
 import { homedir } from 'node:os';
 import { parseEnv } from 'node:util';
 import { pathToFileURL } from 'node:url';
+import { registry, resumeDynamic } from './tenant-runtime-inventory.mjs';
 import { readRootEnv, PROJECT_ROOT } from './lib/root-env.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -28,8 +29,16 @@ export function extractTunnel(text) {
   const match = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com(?=[\s|]|$)/i);
   return match ? tunnelOrigin(match[0]) : null;
 }
-export function hostedUrls(origin) {
-  const base = tunnelOrigin(origin);
+export function namedTunnelOrigin(value) {
+  const u=new URL(value);
+  if(u.protocol!=='https:'||u.username||u.password||u.port||u.pathname!=='/'||u.search||u.hash||
+     !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(u.hostname)||
+     !/[a-z]{2,}$/i.test(u.hostname)||/\.(?:trycloudflare\.com|local|internal|localhost|test|invalid|example)$/i.test(u.hostname))
+    throw Error('Expected configured public HTTPS named tunnel origin');
+  return u.origin;
+}
+export function hostedUrls(origin, named=false) {
+  const base = named ? namedTunnelOrigin(origin) : tunnelOrigin(origin);
   return {
     GREENPLUS_CANONICAL_GATEWAY_URL: base+'/gateway',
     GREENPLUS_PROVISIONER_URL: base+'/orchestrator/v1/provision',
@@ -93,11 +102,17 @@ function cloudflaredBinary() {
 }
 export async function main(args=process.argv.slice(2)) {
   if (args.some(a=>!a.startsWith('--url=')) || args.length>1) throw Error('Usage: npm run docker:live [-- --url=https://...trycloudflare.com]');
-  const existing = args.length ? tunnelOrigin(args[0].slice(6)) : null;
+  const quick = args.length ? tunnelOrigin(args[0].slice(6)) : null;
   const infraFile = resolve(PROJECT_ROOT,'docker/three-tier/.env');
   if (!existsSync(infraFile)) throw Error('Generated Docker infrastructure env missing; prepare canonical Docker first.');
   const infra=parseEnv(readFileSync(infraFile,'utf8'));
   const env=readRootEnv(PROJECT_ROOT,{...infra,...process.env});
+  const named=env.GREENPLUS_NAMED_TUNNEL_ORIGIN?.trim() ? namedTunnelOrigin(env.GREENPLUS_NAMED_TUNNEL_ORIGIN.trim()) : null;
+  if(named && quick) throw Error('Remove --url when named tunnel is configured');
+  const existing=named||quick;
+  const cfId=env.GREENPLUS_BRIDGE_CF_ACCESS_CLIENT_ID?.trim(),cfSecret=env.GREENPLUS_BRIDGE_CF_ACCESS_CLIENT_SECRET?.trim();
+  if(Boolean(cfId)!==Boolean(cfSecret))throw Error('Configure both Cloudflare Access service token fields or neither');
+  const accessHeaders=cfId?{'CF-Access-Client-Id':cfId,'CF-Access-Client-Secret':cfSecret}:{};
   const bridgeToken=env.GREENPLUS_BRIDGE_TOKEN;
   const identityKey=env.GREENPLUS_CANONICAL_IDENTITY_KEY || env.CANONICAL_IDENTITY_KEY;
   if (!hex(bridgeToken)) throw Error('GREENPLUS_BRIDGE_TOKEN must be 64 lowercase hex characters in root .env');
@@ -140,10 +155,11 @@ export async function main(args=process.argv.slice(2)) {
     await waitFor(label,()=>get(base+'/health'),r=>live(r)&&r.body.service===service,20000);
   }
   async function checks(base) {
-    await waitFor('Bridge liveness',()=>get(base+'/health'),r=>live(r)&&r.body.service==='greenplus-remote-bridge');
-    await waitFor('Gateway via bridge',()=>get(base+'/gateway/health'),live);
-    await waitFor('Authenticated identity via bridge',()=>get(base+'/gateway'+identityPath,bridgeHeaders),identityReady);
-    const denied=await get(base+'/gateway'+identityPath);
+    const access=base===bridge?{}:accessHeaders;
+    await waitFor('Bridge liveness',()=>get(base+'/health',access),r=>live(r)&&r.body.service==='greenplus-remote-bridge');
+    await waitFor('Gateway via bridge',()=>get(base+'/gateway/health',access),live);
+    await waitFor('Authenticated identity via bridge',()=>get(base+'/gateway'+identityPath,{...access,...bridgeHeaders}),identityReady);
+    const denied=await get(base+'/gateway'+identityPath,access);
     if(denied.status!==401)throw Error('Bridge unauthenticated request was not denied; refusing tunnel');
     console.log('[PASS] Unauthenticated identity access denied');
   }
@@ -153,10 +169,17 @@ export async function main(args=process.argv.slice(2)) {
       catch{throw Error('cloudflared not found. Install at %USERPROFILE%/cloudflared/cloudflared.exe or on PATH.');}
     }
     assertLocalDocker();
-    for(const [project,services] of FIXED) ensureGroup(project,services);
+    // Fixed infrastructure is required by /ready. Resume dynamic tenant resources only when catalog-bound.
+    ensureGroup(...FIXED[0]);
+    let tenantRows;
+    const catalogDeadline=Date.now()+180000;
+    do { try { tenantRows=registry(); break; } catch { await sleep(1500); } } while(Date.now()<catalogDeadline);
+    if(!tenantRows)throw Error('Catalog DB not ready; no tenant resources started');
+    resumeDynamic(tenantRows);
+    for(const [project,services] of FIXED.slice(1)) ensureGroup(project,services);
     for(const [project,services] of EXTRAS) ensureGroup(project,services,false);
     await waitFor('Canonical Gateway',()=>get(loopback+':4200/health'),live);
-    await waitFor('Canonical identity DB',()=>get(loopback+':4200'+identityPath,identityHeaders),identityReady);
+    await waitFor('Canonical identity DB',()=>get(loopback+':4200'+identityPath,identityHeaders),identityReady,240000);
     await ensureHttp('Provisioner',provision,'canonical-provision-orchestrator','canonical-provision-service.mjs');
     await ensureHttp('Remote Bridge',bridge,'greenplus-remote-bridge','canonical-remote-bridge.mjs');
     await checks(bridge);
@@ -179,10 +202,10 @@ export async function main(args=process.argv.slice(2)) {
       const deadline=Date.now()+45000;
       while(!origin&&!stopping&&!childFailed&&Date.now()<deadline)await sleep(200);
       if(!origin)throw Error(childFailed||'Cloudflare URL not received within 45 seconds');
-    } else console.log('[REUSE] Existing Quick Tunnel URL (external process)');
+    } else console.log(named?'[REUSE] Named Cloudflare Tunnel (Windows service/external connector)':'[REUSE] Existing Quick Tunnel URL (external process)');
     await checks(origin);
-    console.log('\n[VERCEL] Copy these public URLs to your Vercel project env and redeploy if changed:');
-    for(const [key,value] of Object.entries(hostedUrls(origin)))console.log(key+'='+value);
+    console.log('\n[VERCEL] Set these public URLs once for a named tunnel (redeploy only when configuration changes):');
+    for(const [key,value] of Object.entries(hostedUrls(origin,Boolean(named))))console.log(key+'='+value);
     console.log('\n[BRIDGE LIVE] Transport verified, not full Vercel/application parity. Keep this terminal open. Ctrl+C stops only launcher-owned processes; Docker is left running.');
     while(!stopping&&!childFailed)await sleep(500);
     if(childFailed)throw Error(childFailed);

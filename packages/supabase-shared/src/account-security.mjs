@@ -33,3 +33,11 @@ export async function revokeSession(db,token) {
 export function cookieToken(request,name) {
  try { return decodeURIComponent((request.headers.get('cookie')||'').match(new RegExp('(?:^|;\\s*)'+name+'=([^;]+)'))?.[1]||''); } catch {return '';}
 }
+
+/** Native cookie is authoritative for browsers. Bearer remains supported for cookie-less clients. */
+export function customerSessionToken(request) {
+ const header=request.headers.get('cookie')||'';
+ if (/(?:^|;\s*)gp_customer_auth=/.test(header)) return cookieToken(request,'gp_customer_auth').trim();
+ const auth=request.headers.get('authorization')||'';
+ return auth.toLowerCase().startsWith('bearer ')?auth.slice(7).trim():'';
+}

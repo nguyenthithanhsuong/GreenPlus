@@ -1,4 +1,4 @@
-import { staffCookiePattern } from "../../../packages/supabase-shared/src/staff-surface.mjs";
+import { staffCookiePattern, staffRoleAllowed, staffSurface } from "../../../packages/supabase-shared/src/staff-surface.mjs";
 import { AuthService } from "../modules/auth/auth.service";
 import { AppError } from "./errors";
 import { controlPlaneDb } from "./identity-db";
@@ -46,6 +46,7 @@ export async function resolveTenantScope(
     throw new AppError("Unauthorized", 401);
   }
 
+  if (!staffRoleAllowed(staffSurface(process.env.NEXT_PUBLIC_STAFF_SURFACE), sessionRole)) throw new AppError("Forbidden", 403);
   const db = controlPlaneDb();
   const { data: user, error } = await db
     .from("users")

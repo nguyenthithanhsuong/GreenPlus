@@ -2,6 +2,7 @@
 
 import styles from "./auth-screen.module.css";
 import typography from "../../../frontend/shared/CustomerAccessTypography.module.css";
+import { verifyLoginSession } from "../../../../packages/support-ui/verify-login-session.mjs";
 import { AuthOptions, OtpField } from "../../../../packages/support-ui/AuthOptions";
 import { needsOtp, loginFeedback } from "../../../../packages/support-ui/auth-feedback.mjs";
 
@@ -84,7 +85,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
     return () => { active = false; };
   }, [initialized, isAuthenticated, isLogin, router, clearAuth]);
 
-  const applyLoginResponse = (data: unknown) => {
+  const applyLoginResponse = async (data: unknown, response: Response) => {
     if (typeof data !== "object" || data === null) {
       throw new Error("Phản hồi đăng nhập không hợp lệ.");
     }
@@ -115,6 +116,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
       throw new Error("Phản hồi đăng nhập không hợp lệ.");
     }
 
+    await verifyLoginSession("/api/auth/customer-session", userId, response);
     setAuth({
       session: {
         session_id: sessionId,
@@ -133,7 +135,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
       token: payload.session?.access_token ?? sessionId,
     });
 
-    router.replace("/dashboard");
+    window.location.assign("/dashboard");
   };
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -209,8 +211,8 @@ export function AuthScreen({ mode }: AuthScreenProps) {
         }
 
         logger.info("Login success", { duration_ms });
+        await applyLoginResponse(signInData, signInResponse);
         setSuccess("Đăng nhập thành công.");
-        applyLoginResponse(signInData);
         return;
       }
 
@@ -326,8 +328,8 @@ export function AuthScreen({ mode }: AuthScreenProps) {
       }
 
       logger.info("Login after unlock success");
+      await applyLoginResponse(retryData, retryResponse);
       setSuccess("Tài khoản đã được mở khóa và đăng nhập thành công.");
-      applyLoginResponse(retryData);
     } catch (e) {
       logger.error("Unlock flow error", {
         error: e instanceof Error ? e.message : String(e),

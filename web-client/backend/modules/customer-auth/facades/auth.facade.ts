@@ -157,6 +157,7 @@ export class AuthFacade {
 
     const passwordHash = await this.hasher.hash(input.password);
     const customerRoleId = await this.repository.findCustomerRoleId();
+    if (!customerRoleId) throw new AppError("Customer role is not configured", 503);
 
     const user = await this.repository.createUser({
       roleId: customerRoleId,

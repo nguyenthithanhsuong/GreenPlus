@@ -6,3 +6,4 @@ export function registerSession(db:SupabaseClient,token:string,userId:string,por
 export function sessionIsActive(db:SupabaseClient,token:string,userId:string,portal?:'admin'|'client'|'shipper'):Promise<boolean>;
 export function revokeSession(db:SupabaseClient,token:string):Promise<void>;
 export function cookieToken(request:Request,name:string):string;
+export function customerSessionToken(request:Request):string;

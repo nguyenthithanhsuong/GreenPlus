@@ -195,7 +195,12 @@ export class AuthFacade {
     });
 
     try { await enforceTotp(supabaseServer,user.user_id,roleName!.toLowerCase(),input.otp); } catch(error) { throw new AppError(error instanceof Error?error.message:"MFA unavailable",Number((error as {status?:number}).status)||503); }
-    await registerSession(supabaseServer,session.access_token!,user.user_id,roleName.toLowerCase()==="shipper"?"shipper":"admin",28800);
+    const normalizedRole = roleName.toLowerCase();
+    const sessionPortal =
+      normalizedRole === "shipper" ? "shipper" :
+      normalizedRole === "manager" || normalizedRole === "employee" ? "manager" :
+      "admin";
+    await registerSession(supabaseServer, session.access_token!, user.user_id, sessionPortal, 28800);
     await this.authSubject.notify({
       type: "sign_in_succeeded",
       userId: user.user_id,
